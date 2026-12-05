@@ -150,6 +150,7 @@
         <p>일정표, 준비물, 경비를<br>여행별로 한곳에 모아 보세요.</p>
         <button class="btn primary" data-act="start">시작하기</button>
         <a class="btn line" href="#/diary">세줄일기</a>
+        <a class="btn ghost" href="account.html">로그인 · 회원가입</a>
         ${store.trips.length ? '<a class="btn ghost" href="#/home">내 여행으로 가기</a>' : ''}
       </div>
       <div class="welcome-tools">
@@ -495,6 +496,10 @@
         <span class="sub">여행 ${n}번 · 국내 ${dom} · 해외 ${n - dom}</span></div>
         <button class="link" data-act="editProfile">프로필 편집</button>
       </div>
+      <section class="col"><h2>계정</h2><div class="list">
+        <a class="item" href="account.html"><span class="title">로그인 · 내 계정</span></a>
+        <a class="item" href="account.html?view=signup"><span class="title">회원가입</span></a>
+      </div></section>
       <section class="col"><h2>내 여행 목록</h2>
         ${n ? `<div class="list">${store.trips.slice().reverse().map((t) => `<div class="item">
           <button class="grow" style="text-align:left" data-act="switch" data-v="${t.id}"><span class="title">${esc(t.dest)}${t.id === store.currentId ? ' <span class="current-trip small">· 지금 여행</span>' : ''}</span>
@@ -510,7 +515,7 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.4.1 · 데이터는 이 휴대폰에만 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.4.2 · 데이터는 이 휴대폰에만 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }

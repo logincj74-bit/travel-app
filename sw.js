@@ -1,9 +1,10 @@
 // 오프라인에서도 열리도록 앱 파일을 저장해 둬요.
 // 앱 파일을 고쳐서 다시 올릴 때는 VERSION 숫자를 하나 올리세요.
-const VERSION = 'v0.4.1';
+const VERSION = 'v0.4.2';
 const CACHE = 'travel-' + VERSION;
 const FILES = [
-  './', 'index.html', 'app.css?v=0.4.1', 'data.js?v=0.2.1', 'diary.js?v=0.4.1', 'app.js?v=0.4.1', 'manifest.webmanifest?v=0.4.0',
+  './', 'index.html', 'app.css?v=0.4.1', 'data.js?v=0.2.1', 'diary.js?v=0.4.1', 'app.js?v=0.4.2', 'manifest.webmanifest?v=0.4.0',
+  'account.html', 'account.css?v=0.4.2', 'account-native.js?v=0.4.2', 'supabase-2.120.0.js',
   'icon-192.png?v=0.4.0', 'icon-512.png?v=0.4.0', 'icon-maskable-512.png?v=0.4.0', 'apple-touch-icon.png?v=0.4.0'
 ];
 
@@ -25,6 +26,7 @@ self.addEventListener('fetch', (e) => {
   const sameOrigin = url.origin === location.origin;
   const isFont = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
   if (!sameOrigin && !isFont) return;
+  if (sameOrigin && url.pathname.endsWith('/account.html') && url.searchParams.has('code')) return;
   // 앱 파일: 새 버전을 먼저 받아 보고, 인터넷이 없으면 저장해 둔 것을 써요
   e.respondWith(
     fetch(e.request)
