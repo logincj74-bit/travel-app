@@ -4,6 +4,10 @@
   const places = window.travelPlaces;
   let roomTrips = [];
   let selectedPlace;
+  let replyTarget;
+  let touchStart;
+  let placeSearch;
+  let lastSearchAt = 0;
   const content = document.querySelector('#group-content');
   const title = document.querySelector('#group-heading');
   const status = document.querySelector('#message');
@@ -119,13 +123,17 @@
       '<div class="group-messages" id="group-messages" role="log" aria-label="모임 대화" aria-live="polite"></div>' +
       '<p id="empty-chat" class="muted">첫 대화를 남겨보세요.</p>' +
       '<details id="place-share"><summary>＋ 장소 공유</summary>' +
-      '<form data-action="send-place"><label>장소 검색 또는 이름<input name="name" maxlength="100" placeholder="예: 용산역 근처 한식"></label>' +
+      actionForm('place-search','<label>장소 검색<input name="query" maxlength="100" minlength="2" placeholder="예: 전주 한옥마을" required></label>','검색') +
+      '<div id="place-results"></div><p id="place-search-status" class="muted" role="status"></p>' +
+      '<details id="place-paste"><summary>지도에서 더 찾거나 링크 붙여넣기</summary>' +
+      '<form data-action="send-place"><label>장소 이름 (선택)<input name="name" maxlength="100"></label>' +
       '<div class="group-actions">' + Object.entries(places.providers).map(([key,provider]) =>
         '<button type="button" class="btn line" data-place-search="' + key + '">' + provider.name + '</button>').join('') + '</div>' +
-      '<label>지도 공유 링크<input name="url" maxlength="850" placeholder="지도에서 링크를 복사해 붙여넣기"></label>' +
+      '<label>지도 공유 문구<textarea name="url" maxlength="1500" placeholder="이름과 주소가 들어 있는 공유 문구도 붙여넣을 수 있어요." required></textarea></label>' +
       '<label>주소 (선택)<input name="address" maxlength="140"></label>' +
-      '<button class="btn primary" type="submit">채팅방에 보내기</button></form></details>' +
-      '<form data-action="send"><label for="group-message">메시지</label><div class="group-send">' +
+      '<button class="btn primary" type="submit">채팅방에 보내기</button></form></details></details>' +
+      '<form data-action="send"><div id="reply-draft" class="group-quote" hidden><div></div><button type="button" data-cancel-reply aria-label="답장 취소">×</button></div>' +
+      '<label for="group-message">메시지</label><div class="group-send">' +
       '<textarea id="group-message" name="body" rows="2" maxlength="1000" required></textarea>' + button('보내기','primary') +
       '</div></form></section><div id="group-room-details"></div>' +
       '<dialog id="place-schedule"><h2>모임 여행 일정에 추가</h2><form data-action="place-schedule">' +
@@ -186,9 +194,35 @@
     } finally { if (request === roomRead) roomReading = false; }
   }
 
+  function quoteText(body) {
+    const place = places.fromMessage(body);
+    return place ? '장소 · ' + place.name : body.replace(/\s+/g,' ').slice(0,120);
+  }
+
+  function selectReply(id,label,body) {
+    replyTarget = id ? {id,label,body} : null;
+    const draft = content.querySelector('#reply-draft');
+    draft.hidden = !replyTarget;
+    draft.firstElementChild.textContent = replyTarget ? label + ' 님에게 답장 · ' + quoteText(body) : '';
+    if (replyTarget) content.querySelector('#group-message').focus();
+  }
+
   function renderMessage(message) {
     const item = document.createElement('article');
     item.dataset.mid = message.id;
+    item.addEventListener('touchstart',event => {
+      if (event.touches.length !== 1 || event.target.closest('a,button')) return;
+      const {clientX,clientY} = event.touches[0];
+      touchStart = {id:message.id,clientX,clientY};
+    },{passive:true});
+    item.addEventListener('touchend',event => {
+      const start = touchStart;
+      touchStart = null;
+      if (!start || start.id !== message.id || event.changedTouches.length !== 1 || getSelection()?.toString()) return;
+      const {clientX,clientY} = event.changedTouches[0];
+      if (clientX-start.clientX >= 55 && Math.abs(clientY-start.clientY) < 30)
+        selectReply(message.id,message.label,message.body);
+    },{passive:true});
     item.classList.toggle('mine', message.mine);
     const label = document.createElement('strong');
     label.textContent = message.mine ? message.label + ' · 나' : message.label;
@@ -213,7 +247,22 @@
       body.classList.add('group-place-card');
       body.append(heading);
       if (place.address) body.append(address);
-      body.append(link,schedule);
+      body.append(link);
+      const coordinates = new URL(place.url).searchParams.get('query');
+      if (place.provider === 'google' && /^-?\d{1,2}\.\d+,-?\d{1,3}\.\d+$/.test(coordinates || '')) {
+        for (const [text,url] of [
+          ['네이버지도에서 검색',places.providers.naver.search([place.name,place.address].filter(Boolean).join(' '))],
+          ['카카오맵에서 열기','https://map.kakao.com/link/map/' + encodeURIComponent(place.name) + ',' + coordinates],
+        ]) {
+          const map = document.createElement('a');
+          map.href = url;
+          map.target = '_blank';
+          map.rel = 'noopener noreferrer';
+          map.textContent = text;
+          body.append(map);
+        }
+      }
+      body.append(schedule);
     } else {
       body.textContent = message.body;
     }
@@ -225,8 +274,25 @@
     unread.className = 'group-unread';
     unread.dataset.unread = '';
     unread.hidden = true;
-    meta.append(unread,time);
-    item.append(label,body,meta);
+    const reply = document.createElement('button');
+    reply.type = 'button';
+    reply.className = 'group-reply';
+    reply.textContent = '답장';
+    reply.setAttribute('aria-label',message.label + ' 님의 메시지에 답장');
+    reply.addEventListener('click',() => selectReply(message.id,message.label,message.body));
+    meta.append(reply,unread,time);
+    item.append(label);
+    if (message.reply) {
+      const quote = document.createElement('blockquote');
+      quote.className = 'group-quote';
+      const author = document.createElement('b');
+      author.textContent = message.reply.label + ' 님에게 답장';
+      const preview = document.createElement('span');
+      preview.textContent = quoteText(message.reply.body);
+      quote.append(author,preview);
+      item.append(quote);
+    }
+    item.append(body,meta);
     return item;
   }
 
@@ -324,11 +390,59 @@
     dialog.showModal();
   }
 
+  async function searchPlaces(query) {
+    const statusLine = content.querySelector('#place-search-status');
+    const results = content.querySelector('#place-results');
+    if (Date.now()-lastSearchAt < 1000) return;
+    lastSearchAt = Date.now();
+    placeSearch?.abort();
+    const controller = new AbortController();
+    placeSearch = controller;
+    const timeout = setTimeout(() => controller.abort(),8000);
+    results.replaceChildren();
+    statusLine.textContent = '장소를 찾고 있어요.';
+    try {
+      const found = await places.search(query,controller.signal);
+      if (placeSearch !== controller) return;
+      statusLine.textContent = found.length ? '' : '검색 결과가 없어요. 상호명이나 주소를 확인하거나 아래에서 지도 앱을 열어 주세요.';
+      if (!found.length) return;
+      for (const place of found) {
+        const result = document.createElement('article');
+        result.className = 'group-card';
+        const title = document.createElement('b');
+        title.textContent = place.name;
+        const address = document.createElement('small');
+        address.textContent = place.address;
+        const form = document.createElement('form');
+        form.dataset.action = 'send-place';
+        form.innerHTML = '<input type="hidden" name="name"><input type="hidden" name="address"><input type="hidden" name="url">' +
+          '<button type="submit" class="btn line">채팅에 올리기</button>';
+        form.elements.name.value = place.name;
+        form.elements.address.value = place.address;
+        form.elements.url.value = place.url;
+        result.append(title,address,form);
+        results.append(result);
+      }
+      const credit = document.createElement('a');
+      credit.href = 'https://www.openstreetmap.org/copyright';
+      credit.target = '_blank';
+      credit.rel = 'noopener noreferrer';
+      credit.className = 'muted';
+      credit.textContent = '© OpenStreetMap 기여자';
+      results.append(credit);
+    } catch {
+      if (placeSearch === controller) statusLine.textContent = '장소를 불러오지 못했어요. 다시 검색하거나 아래에서 지도 앱을 열어 주세요.';
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
   content.addEventListener('click', event => {
+    if (event.target.closest('[data-cancel-reply]')) selectReply(null);
     const search = event.target.closest('[data-place-search]');
     if (search) {
       const form = search.form;
-      const query = form.elements.name.value.trim();
+      const query = form.elements.name.value.trim() || content.querySelector('[name=query]')?.value.trim();
       if (!query) {
         form.elements.name.setCustomValidity('검색할 장소 이름이나 지역을 적어 주세요.');
         form.elements.name.reportValidity();
@@ -354,18 +468,28 @@
     const action = form.dataset.action;
     const sending = action === 'send' || action === 'send-place';
     const fields = Object.fromEntries(new FormData(form));
+    if (action === 'place-search') {
+      const query = fields.query.trim();
+      if (query.length >= 2) void searchPlaces(query);
+      return;
+    }
     if (action === 'send-place') {
       const entered = fields.url.trim();
       const name = fields.name.trim();
-      const link = entered ? places.mapLink(entered) : null;
-      if (!link || (entered && !name)) {
-        const input = link ? form.elements.name : form.elements.url;
-        input.setCustomValidity(link ? '채팅방에 표시할 장소 이름을 적어 주세요.' : '네이버지도, 카카오맵 또는 구글 지도의 공유 링크를 붙여넣어 주세요.');
+      const link = places.fromSharedText(entered);
+      if (!link) {
+        const input = form.elements.url;
+        input.setCustomValidity('네이버지도, 카카오맵 또는 구글 지도의 공유 링크를 붙여넣어 주세요.');
         input.reportValidity();
         input.setCustomValidity('');
         return;
       }
-      fields.body = places.encodePlace({url:link.url,name,address:fields.address.trim(),search:false});
+      fields.body = places.encodePlace({
+        url:link.url,
+        name:name || link.name || places.providers[link.provider].name + ' 장소',
+        address:fields.address.trim() || link.address,
+        search:false,
+      });
       if (!fields.body) {
         form.elements.url.setCustomValidity('장소 카드가 너무 길어요. 지도 앱에서 짧은 공유 링크를 복사해 주세요.');
         form.elements.url.reportValidity();
@@ -376,7 +500,10 @@
     if (sending) {
       fields.body = fields.body.trim();
       if (!fields.body) return;
-      if (messageAttempt?.body !== fields.body) messageAttempt = {body:fields.body,id:crypto.randomUUID()};
+      fields.reply_to = replyTarget?.id ?? null;
+      if (messageAttempt?.body !== fields.body || messageAttempt.reply !== fields.reply_to) {
+        messageAttempt = {body:fields.body,reply:fields.reply_to,id:crypto.randomUUID()};
+      }
       fields.client_message_id = messageAttempt.id;
     }
     if (action === 'remove' && !confirm('이 멤버를 모임과 모임 여행에서 내보낼까요?')) return;
@@ -418,7 +545,7 @@
         return;
       }
       const result = sending
-        ? await rpc('send',{body:fields.body,client_message_id:fields.client_message_id})
+        ? await rpc('send',{body:fields.body,client_message_id:fields.client_message_id,reply_to:fields.reply_to})
         : await rpc(action,fields);
       if (action === 'create') { location.assign(roomLink(result.id) + '&invite=1'); return; }
       if (action === 'trip') { location.assign('shared.html?trip=' + encodeURIComponent(result.id)); return; }
@@ -429,7 +556,11 @@
       }
       if (sending) {
         form.reset();
-        if (action === 'send-place') form.closest('details').open = false;
+        if (action === 'send-place') {
+          content.querySelector('#place-share').open = false;
+          content.querySelector('#place-paste').open = false;
+        }
+        selectReply(null);
         messageAttempt = null;
         await readChat().catch(error => fail(error,'messages'));
         chatInput?.focus();

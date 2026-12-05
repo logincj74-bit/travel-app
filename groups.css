@@ -30,3 +30,11 @@
 .groups-screen .group-place-card .btn { justify-self:start; }
 .groups-screen #place-schedule { max-width:min(26rem,90vw); color:var(--text); background:var(--card); border:1px solid var(--line); border-radius:1rem; }
 .groups-screen #place-schedule::backdrop { background:rgb(0 0 0 / .45); }
+
+.groups-screen #place-results { display:grid; gap:.45rem; }
+.groups-screen #place-results form { padding:0; border:0; background:transparent; }
+.groups-screen .group-quote { margin:.15rem 0 .3rem; padding:.3rem .55rem; border-inline-start:3px solid var(--accent); font-size:.88rem; overflow-wrap:anywhere; }
+.groups-screen .group-quote b,.groups-screen .group-quote span { display:block; }
+.groups-screen #reply-draft { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+.groups-screen #reply-draft button,.groups-screen .group-reply { background:transparent; color:var(--accent); border:0; padding:.3rem; font:inherit; cursor:pointer; }
+.groups-screen .group-reply { font-size:.78rem; }
