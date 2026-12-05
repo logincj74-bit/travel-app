@@ -1,0 +1,18 @@
+.shared-screen{max-width:37rem;margin:auto;padding:1.25rem 1rem 3rem}
+.shared-screen h1{margin:0.9rem 0}
+.shared-screen section,.shared-screen article,.shared-screen form,.shared-screen label{display:grid;gap:.55rem}
+.shared-screen section{margin-bottom:1rem}
+.shared-screen article,.shared-screen form{padding:1rem;border:1px solid var(--line);border-radius:1rem;background:var(--card)}
+.shared-screen input,.shared-screen select{width:100%;min-width:0;font:inherit;padding:.65rem;border-radius:.6rem;border:1px solid var(--line);background:var(--card);color:inherit}
+.shared-screen summary{cursor:pointer;padding:.6rem 0}
+.shared-screen .shared-photo{width:100%;max-height:24rem;object-fit:contain;border-radius:.75rem}
+.shared-screen .journal-line{border-bottom:1px solid var(--line);padding:.55rem 0;overflow-wrap:anywhere}
+.shared-screen .journal-line small{display:block;color:var(--muted)}
+.shared-screen .tag{justify-self:start}
+.shared-screen #message:not(:empty){margin:.7rem 0;color:var(--accent)}
+.shared-screen .shared-check{display:flex;align-items:center}
+.shared-screen .shared-check input{width:auto}
+
+#travel-call[hidden]{display:none}
+#travel-call iframe{width:100%;height:min(65vh,640px);min-height:330px;border:0;border-radius:14px;background:#26372e}
+.shared-call-actions{display:flex;flex-wrap:wrap;gap:.6rem}

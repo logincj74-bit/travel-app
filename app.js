@@ -357,6 +357,7 @@
     return `<div class="screen">
       ${brand()}
       <div class="between"><h1>내 여행</h1><div class="inline-tools"><button class="link" data-act="editTrip">편집</button><button class="btn primary sm" data-act="start">+ 새 여행</button></div></div>
+      <a class="btn line" href="shared.html?local=${encodeURIComponent(t.id)}">이 여행 공유 · 가족 또는 친구</a>
       <div class="card grid3" style="padding:14px 16px">
         <div class="col" style="gap:2px"><span class="sub" style="font-size:12px">여행지</span><b>${esc(t.dest)}</b></div>
         <div class="col" style="gap:2px"><span class="sub" style="font-size:12px">기간</span><b>${n != null ? `${n}박 ${n + 1}일` : '미정'}</b></div>
@@ -538,7 +539,7 @@
         <a class="item" href="account.html"><span class="title">로그인 · 내 계정</span></a>
         <a class="item" href="account.html?view=signup"><span class="title">회원가입</span></a>
       </div></section>
-      <section class="col"><h2>내 여행 목록</h2>
+      <section class="col"><h2>내 여행 목록</h2><a class="btn line" href="shared.html">공유받은 여행</a>
         ${n ? `<div class="list">${store.trips.slice().reverse().map((t) => `<div class="item">
           <button class="grow" style="text-align:left" data-act="switch" data-v="${t.id}"><span class="title">${esc(t.dest)}${t.id === store.currentId ? ' <span class="current-trip small">· 지금 여행</span>' : ''}</span>
           <span class="sub" style="font-size:12px">${t.start ? esc(t.start.replace(/-/g, '.')) : '날짜 미정'} · ${t.people}명</span></button>
@@ -553,7 +554,7 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.4.5 · 데이터는 이 휴대폰에만 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.5.1 · 데이터는 이 휴대폰에만 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }

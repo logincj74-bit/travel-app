@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>여행 공유 · 이청 TRIP</title>
+<link rel="stylesheet" href="app.css?v=0.4.1">
+<link rel="stylesheet" href="shared.css?v=0.5.1">
+<script defer src="data.js?v=0.5.1"></script>
+<script defer src="supabase-2.120.0.js"></script>
+<script defer src="auth-client.js?v=0.5.1"></script>
+<script defer src="shared.js?v=0.5.1"></script>
+</head>
+<body><main class="shared-screen">
+<a href="./#/trip">‹ 내 여행으로</a>
+<h1>여행 공유</h1>
+<p id="message" role="status"></p>
+<section id="travel-call" hidden>
+<h2>단체 통화</h2>
+<iframe title="여행 단체 통화" referrerpolicy="no-referrer"></iframe>
+<button class="btn line" type="button">통화 화면 닫기</button>
+</section>
+<div id="content">여행을 불러오는 중이에요.</div>
+</main></body>
+</html>
