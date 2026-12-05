@@ -17,6 +17,7 @@
   let roomReading = false;
   let lastRoom = '';
   let lastInbox = '';
+  let focusInbox = params.has('inbox');
   let lastList = '';
   let messageAttempt;
   let timer;
@@ -55,11 +56,16 @@
     const signature = JSON.stringify(items);
     if (signature === lastInbox) return;
     lastInbox = signature;
-    box.hidden = !items.length;
+    box.hidden = !items.length && !focusInbox;
     box.innerHTML = '<h2>받은 모임 초대</h2>' + items.map(item =>
       '<article class="group-card"><span>' + escape(item.title) + '</span><div class="group-actions">' +
       actionForm('direct-accept', '', '참여', item.room, 'room') +
       actionForm('direct-decline', '', '거절', item.room, 'room') + '</div></article>').join('');
+    if (focusInbox) {
+      focusInbox = false;
+      if (!items.length) box.insertAdjacentHTML('beforeend', '<p>확인할 초대가 없어요.</p>');
+      box.focus();
+    }
   }
 
   function renderMatches(result) {
@@ -90,12 +96,13 @@
       '<p>' + escape(entry.title) + ' · 가입 승인 대기 중</p>').join('');
   }
 
-  const notifications = room ? window.createGroupNotifications({api,room,content,say}) : null;
+  const notifications = window.createGroupNotifications({api,room,content,say});
   let nextSettingsCheck = 0;
   const manager = window.createCollectionManager({ kind:'group', content, say, refresh: () => refreshList(true) });
 
   function showList() {
-    content.innerHTML = '<section id="direct-inbox" class="group-section" hidden></section><section><h2>모임 만들기</h2>' +
+    content.innerHTML = '<section id="direct-inbox" class="group-section" tabindex="-1" hidden></section>' +
+      notifications.settingsMarkup() + '<section><h2>모임 만들기</h2>' +
       actionForm('create', field('모임 이름','title',80) + field('내가 쓸 이름','label',40), '새 모임 만들기') + '</section>' +
       '<section class="group-section"><h2>내가 참여한 모임</h2><div id="group-list"></div><div id="group-pending"></div>' +
       manager.trashLink + '</section>';
@@ -255,6 +262,10 @@
       }
       if (document.querySelector('#group-room-details')) await refreshRoom().catch(error => fail(error,'detail'));
     } else if (!invite && !busy) await Promise.allSettled([refreshList(), refreshInbox()]);
+    if (!room && Date.now() >= nextSettingsCheck) {
+      nextSettingsCheck = Date.now() + 60000;
+      void notifications.refreshSettings().catch(() => {});
+    }
   }
 
   content.addEventListener('click', event => {
@@ -366,8 +377,10 @@
     } else {
       if (params.has('trash')) { await manager.showTrash(); return; }
       showList();
-      await refreshList();
-      await refreshInbox().catch(() => {});
+      notifications.attach();
+      void notifications.prepare().catch(() => {});
+      if (params.has('alerts')) document.querySelector('#group-alert-settings').open = true;
+      await Promise.all([refreshList(), refreshInbox().catch(() => {})]);
       void directory('profile').then(profile => {
         const label = content.querySelector('form[data-action="create"] input[name="label"]');
         if (label && !label.value) label.value = profile.nickname || profile.name || '';

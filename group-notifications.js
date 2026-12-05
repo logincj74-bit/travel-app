@@ -31,21 +31,27 @@
       const muted = state?.muted_until;
       enable.hidden = !!state?.enabled || !pushSupported || (onPhone && !homeScreen);
       enable.disabled = !registration?.active || !state?.key || Notification.permission === 'denied';
-      mute.disabled = !state;
-      resume.hidden = !muted;
-      mute.hidden = !!muted;
+      if (room) {
+        mute.disabled = !state;
+        resume.hidden = !muted;
+        mute.hidden = !!muted;
+      }
       if (muted) line.textContent = muted === 'infinity' ? '이 모임 알림을 꺼뒀어요.' : timeFormat.format(new Date(muted)) + '까지 알림을 쉬어요.';
       else if (onPhone && !homeScreen) line.textContent = '아이폰·아이패드는 Safari에서 홈 화면에 추가한 뒤 앱에서 알림을 켜 주세요.';
       else if (!pushSupported) line.textContent = '이 브라우저에서는 기기 알림을 받을 수 없어요.';
       else if (Notification.permission === 'denied') line.textContent = '기기 설정에서 이청 Trip의 알림을 허용해 주세요.';
       else if (state?.enabled) line.textContent = '이 기기에서 알림을 받아요.';
-      else if (state?.key && registration?.active) line.textContent = '새 메시지와 모임 여행 소식을 받을 수 있어요.';
+      else if (state?.key && registration?.active) line.textContent = room
+        ? '새 메시지와 모임 여행 소식을 받을 수 있어요.'
+        : '새 모임 초대를 이 기기에서 받을 수 있어요.';
       else line.textContent = '기기 알림을 준비하고 있어요.';
     }
 
     async function prepare() {
-      await refreshSettings();
-      if (!pushSupported || (onPhone && !homeScreen)) return;
+      if (!pushSupported || (onPhone && !homeScreen)) {
+        await refreshSettings();
+        return;
+      }
       try {
         await navigator.serviceWorker.register('sw.js');
         registration = await navigator.serviceWorker.ready;
@@ -87,14 +93,14 @@
     }
 
     function settingsMarkup() {
-      return '<details id="group-alert-settings"><summary>모임 알림</summary>' +
+      return '<details id="group-alert-settings"><summary>' + (room ? '모임 알림' : '모임 초대 알림') + '</summary>' +
         '<p class="muted small" data-alert-status>알림 상태를 확인하고 있어요.</p>' +
         '<button type="button" class="btn line" id="group-alert-enable" hidden>이 기기에서 알림 받기</button>' +
-        '<form id="group-alert-mute" data-action="group-mute"><label>알림 쉬기<select name="seconds">' +
+        (!room ? '</details>' : '<form id="group-alert-mute" data-action="group-mute"><label>알림 쉬기<select name="seconds">' +
         '<option value="1800">30분</option><option value="3600">1시간</option><option value="28800">8시간</option>' +
         '<option value="86400">24시간</option><option value="off">다시 켤 때까지</option>' +
         '</select></label><button class="btn line" type="submit">끄기</button></form>' +
-        '<button type="button" class="btn line" id="group-alert-resume" hidden>알림 다시 켜기</button></details>';
+        '<button type="button" class="btn line" id="group-alert-resume" hidden>알림 다시 켜기</button></details>');
     }
 
     function visibleRows(list) {
@@ -143,13 +149,14 @@
     }
 
     function attach() {
+      content.querySelector('#group-alert-enable').addEventListener('click',() => { void enable(); });
+      if (!room) return;
       const list = content.querySelector('#group-messages');
       list.addEventListener('scroll',scheduleReceipts,{passive:true});
       window.addEventListener('scroll',scheduleReceipts,{passive:true});
       document.addEventListener('visibilitychange',() => {
         if (!document.hidden) { scheduleReceipts(); void refreshSettings().catch(() => {}); }
       });
-      content.querySelector('#group-alert-enable').addEventListener('click',() => { void enable(); });
       content.querySelector('#group-alert-resume').addEventListener('click',() => { void mute('0'); });
       content.querySelector('#group-alert-mute').addEventListener('submit',event => {
         event.preventDefault();

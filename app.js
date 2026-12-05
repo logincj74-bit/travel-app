@@ -176,15 +176,19 @@
   let draft = null;
   function newDraft() { draft = { kind: 'abroad', dest: '도쿄', country: 'japan', start: '', end: '', people: 2, who: { '친구': true } }; }
 
+  const inviteBanner = '<div data-invite-banner hidden><a class="btn primary" href="groups.html?inbox=1"></a></div>';
+
   function vWelcome() {
     return `<div class="welcome">
       ${brand(false)}
+      ${inviteBanner}
       <div class="welcome-intro">
         <h1>다음 여행을<br>준비해 볼까요?</h1>
         <p>일정표, 준비물, 경비를<br>여행별로 한곳에 모아 보세요.</p>
         <button class="btn primary" data-act="start">시작하기</button>
         <a class="btn line" href="#/diary">세줄일기</a>
         <a class="btn ghost" href="account.html">로그인 · 회원가입</a>
+        <a class="btn ghost" href="groups.html?alerts=1">모임 초대 알림 설정</a>
         ${store.trips.length ? '<a class="btn ghost" href="#/home">내 여행으로 가기</a>' : ''}
       </div>
       <div class="welcome-tools">
@@ -269,6 +273,7 @@
     const next = nextDay == null ? null : orderedPlan(t, nextDay).find((p) => !p.done);
     return `<div class="screen dashboard">
       ${brand()}
+      ${inviteBanner}
       <div class="between dashboard-title"><h1>여행 홈</h1><div class="inline-tools"><button class="link" data-act="editTrip">여행 편집</button><a class="link" href="#/my">여행 바꾸기</a></div></div>
       <section class="hero dashboard-hero">
         <div class="between" style="align-items:flex-start">
@@ -532,6 +537,7 @@
     const n = store.trips.length;
     const dom = store.trips.filter((t) => t.kind === 'home').length;
     return `<div class="screen">
+      ${inviteBanner}
       <div class="row account-profile">
         <button class="profile-avatar" data-act="editProfile" aria-label="프로필 사진 편집">
           <span class="profile-avatar-image">${avatar(profilePhoto(store.profile?.photo))}</span><span class="profile-camera">${svg('camera', 15)}</span>
@@ -546,6 +552,7 @@
       </div></section>
       <section class="col"><h2>내 여행 목록</h2><a class="btn line" href="shared.html">공유받은 여행</a>
         <a class="btn line" href="groups.html">내 모임</a>
+        <a class="btn line" href="groups.html?alerts=1">모임 초대 알림 설정</a>
         ${n ? `<div class="list">${store.trips.slice().reverse().map((t) => `<div class="item">
           <button class="grow" style="text-align:left" data-act="switch" data-v="${esc(t.id)}"><span class="title">${esc(t.dest)}${t.id === store.currentId ? ' <span class="current-trip small">· 지금 여행</span>' : ''}</span>
           <span class="sub" style="font-size:12px">${t.start ? esc(t.start.replace(/-/g, '.')) : '날짜 미정'} · ${t.people}명</span></button>
@@ -561,7 +568,7 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.5 · 개인 여행 데이터는 이 기기에 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.6 · 개인 여행 데이터는 이 기기에 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -635,6 +642,55 @@
     }
     return accountClient;
   }
+
+  let inviteCount = 0;
+  let inviteRequest = false;
+
+  function showInviteCount() {
+    const area = $app.querySelector('[data-invite-banner]');
+    if (!area) return;
+    area.hidden = !inviteCount;
+    if (inviteCount) area.querySelector('a').textContent = '받은 모임 초대 ' + inviteCount + '건';
+  }
+
+  async function refreshInviteCount() {
+    if (inviteRequest || document.hidden || !navigator.onLine || !$app.querySelector('[data-invite-banner]')) return;
+    inviteRequest = true;
+    try {
+      const storedSession = localStorage.getItem('travel-account-v3');
+      if (!storedSession) {
+        inviteCount = 0;
+        return;
+      }
+      const client = await loadAccountClient();
+      const session = (await client.auth.getSession()).data.session;
+      if (!session || session.user.is_anonymous) {
+        inviteCount = 0;
+        return;
+      }
+      const { data, error } = await client.rpc('travel_member_directory', { input: { action:'inbox' } });
+      if (!error && Array.isArray(data) && localStorage.getItem('travel-account-v3') === storedSession) {
+        inviteCount = data.length;
+      }
+    } catch {
+      // A temporary connection error should leave the last known count visible.
+    } finally {
+      inviteRequest = false;
+      showInviteCount();
+    }
+  }
+
+  window.addEventListener('pageshow', refreshInviteCount);
+  window.addEventListener('online', refreshInviteCount);
+  window.addEventListener('storage', (event) => {
+    if (event.key === 'travel-account-v3' || event.key === null) {
+      inviteCount = 0;
+      showInviteCount();
+      void refreshInviteCount();
+    }
+  });
+  document.addEventListener('visibilitychange', refreshInviteCount);
+  setInterval(refreshInviteCount, 15000);
 
   // ---------- 동작 ----------
   const actions = {
@@ -1042,6 +1098,8 @@
       <button type="button" data-history="1" ${position >= trail.end ? 'disabled' : ''}>${svg('forward', 17)}<span>앞으로</span></button>
       <a href="#${home}" aria-label="홈 화면 가기">${svg('home', 17)}<span>홈 화면</span></a>
     </nav>${html}`;
+    showInviteCount();
+    void refreshInviteCount();
     diary.mount($app.querySelector('#diary-view'));
     if (route !== lastRoute) {
       document.querySelector('.sheet-bg')?.remove();
