@@ -12,7 +12,3 @@
 .shared-screen #message:not(:empty){margin:.7rem 0;color:var(--accent)}
 .shared-screen .shared-check{display:flex;align-items:center}
 .shared-screen .shared-check input{width:auto}
-
-#travel-call[hidden]{display:none}
-#travel-call iframe{width:100%;height:min(65vh,640px);min-height:330px;border:0;border-radius:14px;background:#26372e}
-.shared-call-actions{display:flex;flex-wrap:wrap;gap:.6rem}

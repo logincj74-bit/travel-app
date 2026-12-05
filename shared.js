@@ -3,26 +3,6 @@
   const app = window.travelAuth;
   const content = document.querySelector('#content');
   const message = document.querySelector('#message');
-  const callPanel = document.querySelector('#travel-call');
-  const callFrame = callPanel.querySelector('iframe');
-  const callTitle = callPanel.querySelector('h2');
-  function closeCall() {
-    callFrame.removeAttribute('src');
-    callPanel.hidden = true;
-  }
-  callPanel.querySelector('button').addEventListener('click', closeCall);
-
-  async function joinCall(mode) {
-    const {data,error} = await app.functions.invoke('travel-group-call', {body:{trip:active,mode}});
-    if (error) throw error;
-    const url = new URL(data.url);
-    if (url.protocol !== 'https:' || !/^[a-z0-9-]+\.daily\.co$/i.test(url.hostname)) throw new Error('incorrect call link');
-    callTitle.textContent = mode === 'audio' ? '음성으로 단체 통화' : '영상으로 단체 통화';
-    callFrame.allow = mode === 'audio' ? 'microphone; autoplay' : 'camera; microphone; autoplay';
-    callFrame.src = url.href;
-    callPanel.hidden = false;
-    callPanel.scrollIntoView({block:'start'});
-  }
   const localId = new URLSearchParams(location.search).get('local');
   const audienceName = { family: '가족여행', friends: '친구여행' };
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char =>
@@ -106,16 +86,12 @@
     const requests = (view.requests || []).map(r => '<article><b>' + escape(r.label) + '</b><small>초대 링크로 참여 신청</small>' +
       form('approve',input('member',r.id,'hidden')+button('이 여행 공유 승인')) +
       form('decline',input('member',r.id,'hidden')+button('신청 거절')) + '</article>').join('');
-    const callOptions = '<form data-action="call"><div class="shared-call-actions">' +
-      '<button class="btn primary" type="submit" name="mode" value="video">영상으로 참여</button>' +
-      '<button class="btn line" type="submit" name="mode" value="audio">음성으로 참여</button>' +
-      (view.owner ? '<button class="btn line" type="submit" name="mode" value="end">통화방 닫기</button>' : '') + '</div></form>';
     content.innerHTML = '<p><a href="shared.html">모든 공유 여행</a>' +
       (view.room ? ' · <a href="groups.html?room=' + encodeURIComponent(view.room) + '">모임으로 돌아가기</a>' : '') + '</p>' +
       '<section><span class="tag">' + audienceName[view.audience] + '</span><h2>' + escape(view.title) + '</h2></section>' +
       (view.owner && !view.room ? section('이 여행에만 초대', form('invite',field('초대할 사람 이름',input('label','','text','required maxlength="40"')) + button('초대 링크 만들기')) +
         '<div id="invite-link"></div><details><summary>참여 신청과 공유 중인 사람</summary>' + requests + members + invites + '</details>') : '') +
-      section('일행과 단체 통화',callOptions) + section('공동 일정표',collection(view.items,'plan')) + section('공동 준비물',collection(view.items,'pack')) +
+      section('공동 일정표',collection(view.items,'plan')) + section('공동 준비물',collection(view.items,'pack')) +
       section('함께 쓰는 세줄일기',byDay + '<article>' +
         (safePhoto ? '<img class="shared-photo" alt="이날의 대표 사진" src="' + safePhoto + '">' : '<p>오늘의 대표 사진을 남겨보세요.</p>') +
         lines + '</article>' +
@@ -131,7 +107,6 @@
       const signature = JSON.stringify(view);
       if (force || signature !== lastView) { lastView = signature; renderTrip(view); }
     } catch {
-      closeCall();
       content.textContent='공유 여행을 볼 수 없어요. 여행 접근 권한과 인터넷 연결을 확인해 주세요.';
     }
   }
@@ -204,20 +179,6 @@
     buttons.forEach(button => { button.disabled = true; });
     say('');
     try {
-      if (action === 'call') {
-        const mode = event.submitter?.value || 'audio';
-        if (mode === 'end') {
-          if (!confirm('일행 전체의 통화방을 닫을까요?')) return;
-          const {error} = await app.functions.invoke('travel-group-call', {body:{trip:active,mode}});
-          if (error) throw error;
-          closeCall();
-          say('통화방을 닫았어요.');
-          return;
-        }
-        if (!callPanel.hidden) { say('참여 방식을 바꾸려면 통화에서 먼저 나가주세요.'); return; }
-        await joinCall(mode);
-        return;
-      }
       if (target.id === 'note-date') {
         unsaved = false;
         day = fields.day;
@@ -256,7 +217,6 @@
       say(error.code === '40001' ? '다른 사람이 먼저 수정했어요. 최신 항목을 불러온 뒤 다시 수정해 주세요.' :
         action === 'join' ? '사용했거나 만료된 링크예요. 여행장에게 새 초대 링크를 요청해 주세요.' :
         error.message === 'three lines full' ? '다른 일행이 먼저 기록해 오늘의 세 줄이 모두 찼어요.' :
-        action === 'call' ? '지금은 단체 통화에 연결할 수 없어요.' :
         '저장할 수 없어요. 입력 내용과 연결 상태를 확인해 주세요.');
       if (error.code === '40001') { unsaved = false; await refresh(true); }
     } finally {

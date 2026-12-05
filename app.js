@@ -43,9 +43,13 @@
     try { return JSON.parse(localStorage.getItem(KEY)) || { trips: [], currentId: null }; }
     catch (e) { return { trips: [], currentId: null }; }
   }
-  function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { toast('저장 공간이 부족해요'); }
+  function save(next = store) {
+    try { localStorage.setItem(KEY, JSON.stringify(next)); }
+    catch (e) { toast('저장 공간이 부족해요'); return false; }
+    store = next;
+    return true;
   }
+  const trashedTrips = (data = store) => Array.isArray(data.trash) ? data.trash : [];
   const trip = () => store.trips.find((t) => t.id === store.currentId) || null;
 
   // ---------- 도구 ----------
@@ -543,11 +547,12 @@
       <section class="col"><h2>내 여행 목록</h2><a class="btn line" href="shared.html">공유받은 여행</a>
         <a class="btn line" href="groups.html">내 모임</a>
         ${n ? `<div class="list">${store.trips.slice().reverse().map((t) => `<div class="item">
-          <button class="grow" style="text-align:left" data-act="switch" data-v="${t.id}"><span class="title">${esc(t.dest)}${t.id === store.currentId ? ' <span class="current-trip small">· 지금 여행</span>' : ''}</span>
+          <button class="grow" style="text-align:left" data-act="switch" data-v="${esc(t.id)}"><span class="title">${esc(t.dest)}${t.id === store.currentId ? ' <span class="current-trip small">· 지금 여행</span>' : ''}</span>
           <span class="sub" style="font-size:12px">${t.start ? esc(t.start.replace(/-/g, '.')) : '날짜 미정'} · ${t.people}명</span></button>
           <button class="link" data-act="editTrip" data-v="${esc(t.id)}" aria-label="${esc(t.dest)} 여행 편집">편집</button>
-          <button class="small muted" style="padding:6px" data-act="delTrip" data-v="${t.id}" aria-label="${esc(t.dest)} 여행 지우기">삭제</button></div>`).join('')}</div>` : '<div class="card empty">아직 여행이 없어요</div>'}
+          <button class="small muted" style="padding:6px" data-act="delTrip" data-v="${esc(t.id)}" aria-label="${esc(t.dest)} 여행 휴지통으로 이동">삭제</button></div>`).join('')}</div>` : '<div class="card empty">아직 여행이 없어요</div>'}
         <button class="btn line" data-act="start">+ 새 여행 만들기</button>
+        <a class="btn line" href="#/trash">여행 휴지통 (${trashedTrips().length})</a>
       </section>
       <section class="col"><h2>설정</h2>
         <div class="list">
@@ -556,8 +561,29 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.0 · 개인 여행 데이터는 이 기기에 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.1 · 개인 여행 데이터는 이 기기에 저장돼요</p>
       </section>
+    </div>${tabs('my')}`;
+  }
+
+  function vTrash() {
+    const trips = trashedTrips();
+    return `<div class="screen">
+      <div class="between"><h1>여행 휴지통</h1><a class="link" href="#/my">내 여행 목록</a></div>
+      ${trips.length ? `<form id="trip-trash" class="col">
+        <div class="between card">
+          <label class="row trash-check"><input type="checkbox" data-trash-all>전체 선택</label>
+          <button class="btn sm outline trash-delete" type="submit" disabled>선택 영구 삭제</button>
+        </div>
+        <div class="list">${trips.slice().reverse().map((t) => `<div class="item">
+          <label class="row trash-check">
+            <input type="checkbox" name="trip" value="${esc(t.id)}" aria-label="${esc(t.dest)} 여행 선택">
+            <span class="grow"><span class="title">${esc(t.dest)}</span>
+              <span class="sub">${t.start ? esc(t.start.replace(/-/g, '.')) : '날짜 미정'} · ${esc(t.people)}명</span></span>
+          </label>
+          <button class="link" type="button" data-act="restoreTrip" data-v="${esc(t.id)}" aria-label="${esc(t.dest)} 여행 복원">복원</button>
+        </div>`).join('')}</div>
+      </form>` : '<div class="card empty">휴지통이 비어 있어요</div>'}
     </div>${tabs('my')}`;
   }
 
@@ -804,10 +830,24 @@
     },
     switch(v) { store.currentId = v; save(); toast('이 여행으로 바꿨어요'); go('#/home'); },
     delTrip(v) {
-      if (!confirm('이 여행을 지울까요? 일정과 경비도 함께 지워져요.')) return;
-      store.trips = store.trips.filter((t) => t.id !== v);
-      if (store.currentId === v) store.currentId = store.trips.length ? store.trips[store.trips.length - 1].id : null;
-      save(); render();
+      const latest = load();
+      const selected = latest.trips.find((t) => t.id === v);
+      if (!selected || !confirm(`‘${selected.dest}’ 여행을 휴지통으로 옮길까요?`)) return;
+      const trips = latest.trips.filter((t) => t.id !== v);
+      const currentId = latest.currentId === v ? trips.at(-1)?.id ?? null : latest.currentId;
+      if (!save({ ...latest, trips, currentId, trash: [...trashedTrips(latest), selected] })) return;
+      render();
+      toast('여행을 휴지통으로 옮겼어요');
+    },
+    restoreTrip(v) {
+      const latest = load();
+      const trash = trashedTrips(latest);
+      const selected = trash.find((t) => t.id === v);
+      if (!selected || latest.trips.some((t) => t.id === v)) return;
+      const trips = [...latest.trips, selected];
+      if (!save({ ...latest, trips, currentId: latest.currentId ?? v, trash: trash.filter((t) => t.id !== v) })) return;
+      render();
+      toast('여행을 복원했어요');
     },
     backup() {
       const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' });
@@ -827,7 +867,7 @@
       inp.click();
     },
     reset() {
-      if (!confirm('모든 여행과 경비 기록을 지울까요? 되돌릴 수 없어요.')) return;
+      if (!confirm('휴지통을 포함한 모든 여행과 경비 기록을 지울까요? 되돌릴 수 없어요.')) return;
       store = { trips: [], currentId: null }; save(); go('#/welcome');
     }
   };
@@ -863,6 +903,32 @@
       if (label) label.textContent = v || draft.dest;
     }
   });
+  $app.addEventListener('change', (e) => {
+    const form = e.target.closest('#trip-trash');
+    if (!form) return;
+    const all = form.querySelector('[data-trash-all]');
+    const boxes = [...form.querySelectorAll('input[name="trip"]')];
+    if (e.target === all) boxes.forEach((box) => { box.checked = all.checked; });
+    const count = boxes.filter((box) => box.checked).length;
+    all.checked = count === boxes.length;
+    all.indeterminate = count > 0 && !all.checked;
+    const submit = form.querySelector('button[type="submit"]');
+    submit.disabled = count === 0;
+    submit.textContent = count ? `${count}개 영구 삭제` : '선택 영구 삭제';
+  });
+  $app.addEventListener('submit', (e) => {
+    if (e.target.id !== 'trip-trash') return;
+    e.preventDefault();
+    const selected = new Set(new FormData(e.target).getAll('trip'));
+    const latest = load();
+    const before = trashedTrips(latest);
+    const trash = before.filter((t) => !selected.has(t.id));
+    const count = before.length - trash.length;
+    if (!count || !confirm(`선택한 여행 ${count}개와 해당 일정·경비를 영구 삭제할까요? 되돌릴 수 없어요.`)) return;
+    if (!save({ ...latest, trash })) return;
+    render();
+    toast(`여행 ${count}개를 영구 삭제했어요`);
+  });
 
   // ---------- 화면 전환 ----------
   const diary = window.createDiary({ esc, notify: toast, icon: (size) => svg('camera', size) });
@@ -873,7 +939,7 @@
   </div>${tabs('diary')}`;
   const routes = {
     '/welcome': vWelcome, '/start/place': vPlace, '/start/when': vWhen, '/home': vHome,
-    '/trip': vTrip, '/kit': vKit, '/apps': vApps, '/money': vMoney, '/diary': vDiary, '/my': vMy
+    '/trip': vTrip, '/kit': vKit, '/apps': vApps, '/money': vMoney, '/diary': vDiary, '/my': vMy, '/trash': vTrash
   };
   const historyKey = 'travel-navigation';
   const homeRoute = () => store.trips.length ? '/home' : '/welcome';
