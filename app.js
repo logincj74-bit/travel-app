@@ -2,14 +2,39 @@
   'use strict';
   const D = window.DATA;
   const KEY = 'travel-app-v1';
-  const THEME_KEY = 'travel-app-theme';
-  let theme = 'light';
-  try { if (localStorage.getItem(THEME_KEY) === 'dark') theme = 'dark'; } catch (e) {}
+  function seasonalTheme(date = new Date()) {
+    const month = date.getMonth() + 1;
+    const summer = month >= 6 && month <= 8;
+    const winter = month === 12 || month <= 2;
+    const start = winter ? 7 : 6;
+    const end = summer ? 19 : 18;
+    const hour = date.getHours();
+    return {
+      mode: hour >= start && hour < end ? 'light' : 'dark',
+      hours: (summer ? '하절기' : winter ? '동절기' : '봄·가을') + ' ' +
+        String(start).padStart(2, '0') + ':00–' + String(end).padStart(2, '0') + ':00'
+    };
+  }
+  let theme = seasonalTheme();
+  let themeTimer;
+  const themeStatus = () => '자동 · ' + (theme.mode === 'dark' ? '어두운 화면' : '밝은 화면');
+  const themeIcon = () => svg(theme.mode === 'dark' ? 'moon' : 'sun', 19);
   function applyTheme() {
-    document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#202724' : '#F3F1E9';
+    theme = seasonalTheme();
+    document.documentElement.dataset.theme = theme.mode;
+    document.querySelector('meta[name="theme-color"]').content = theme.mode === 'dark' ? '#202724' : '#F3F1E9';
+    document.querySelectorAll('[data-theme-status]').forEach(node => { node.textContent = themeStatus(); });
+    document.querySelectorAll('[data-theme-hours]').forEach(node => { node.textContent = theme.hours; });
+    document.querySelectorAll('[data-theme-icon]').forEach(node => { node.innerHTML = themeIcon(); });
+    clearTimeout(themeTimer);
+    themeTimer = setTimeout(applyTheme, 60000 - Date.now() % 60000);
   }
   applyTheme();
+  window.addEventListener('pageshow', applyTheme);
+  window.addEventListener('focus', applyTheme);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) applyTheme();
+  });
   const $app = document.getElementById('app');
 
   // ---------- 저장 ----------
@@ -58,7 +83,11 @@
     const appname = encodeURIComponent(location.host);
     return query ? `nmap://search?query=${encodeURIComponent(query)}&appname=${appname}` : `nmap://map?appname=${appname}`;
   }
+  const taxiGuide = 'https://www.kakaomobility.com/service-kakaot/taxi';
+  const naverWebMap = (query) => 'https://map.naver.com/p/search/' + encodeURIComponent(query);
+  const naverWebSearch = (query) => 'https://search.naver.com/search.naver?query=' + encodeURIComponent(query);
   function appLink(name) {
+    if (name === '카카오T') return mobileMaps ? 'kakaot://taxi?' : taxiGuide;
     if (name === '네이버지도' && mobileMaps) return naverAppURL();
     return Object.hasOwn(D.appSites, name) ? D.appSites[name] : 'https://www.google.com/search?q=' + encodeURIComponent(name);
   }
@@ -80,11 +109,12 @@
     return `<a class="${cssClass}" href="${esc(url)}" ${externalTarget(url)}>${esc(label)}</a>`;
   }
   function externalTarget(url) {
-    return url.startsWith('nmap://') ? '' : 'target="_blank" rel="noopener noreferrer"';
+    return url.startsWith('nmap://') || url.startsWith('kakaot://') ? '' : 'target="_blank" rel="noopener noreferrer"';
   }
   function appTile(name) {
     const url = appLink(name);
-    return `<a class="tile" href="${esc(url)}" ${externalTarget(url)}>${appIcon(name)}${esc(name)}</a>`;
+    const label = name === '카카오T' ? '카카오 T 택시' : name;
+    return `<a class="tile" href="${esc(url)}" ${externalTarget(url)}>${appIcon(name)}${esc(label)}</a>`;
   }
   function telephoneLink(value, label = value, cssClass = 'text-link') {
     const url = telephoneURL(value);
@@ -135,7 +165,7 @@
   function brand(backToHome = true) {
     const mark = `<span class="brand-mark">${svg('plane', 19)}</span><span>${esc(D.appName)}</span>`;
     return `<header class="app-header">${backToHome ? `<a class="brand" href="#/home">${mark}</a>` : `<div class="brand">${mark}</div>`}
-      <button class="theme-button" data-act="theme" aria-label="${theme === 'dark' ? '밝은 화면으로 전환' : '어두운 화면으로 전환'}">${svg(theme === 'dark' ? 'sun' : 'moon', 19)}</button></header>`;
+      <a class="theme-button" href="#/my" aria-label="자동 화면 색상 설정" data-theme-icon>${themeIcon()}</a></header>`;
   }
 
   // ---------- 시작 화면 ----------
@@ -368,10 +398,17 @@
     const domestic = t.kind === 'home';
     const hotline = domestic ? '1330' : D.consular;
     const guide = domestic ? D.domesticHelp : D.appSites['해외안전여행'];
+    const localLinks = domestic ? {
+      '여행 지원금': [naverWebSearch(t.dest + ' 지자체 여행 지원금 공고'), '지역 공고 검색'],
+      '지역 축제': ['https://www.mcst.go.kr/site/s_culture/festival/festivalList.jsp', '지역 축제 일정 보기'],
+      '공영주차장': [naverWebMap(t.dest + ' 공영주차장'), '네이버지도에서 검색']
+    } : {};
     return `<div class="screen">
       <div class="col" style="gap:4px;padding-top:8px"><h1>생존 키트</h1><p class="sub">${esc(t.dest)} · ${esc(k.label)}에서 꼭 알아야 할 것</p></div>
       <div class="grid2">${k.facts.map(([label, value]) => {
         const number = /^[0-9]{3,4}$/.test(value) ? telephoneURL(value) : '';
+        const link = localLinks[label];
+        if (link) return `<a class="card col contact-card" href="${esc(link[0])}" ${externalTarget(link[0])}><span class="sub">${esc(label)}</span><b>${esc(link[1])}</b></a>`;
         const content = `<span class="sub">${esc(label)}</span><b>${esc(value)}</b>`;
         return number ? `<a class="card col contact-card" href="${number}" aria-label="${esc(label)} ${esc(value)} 전화">${content}<span class="contact-action">전화</span></a>`
           : `<div class="card col contact-card">${content}</div>`;
@@ -383,6 +420,7 @@
       <section class="col" style="gap:10px">
         <div class="between"><h2>이 지역 필수 앱</h2><a class="link" href="#/apps">전체 앱 보기</a></div>
         <div class="grid4">${k.apps.map(appTile).join('')}</div>
+        ${k.apps.includes('카카오T') && mobileMaps ? `<p class="small">${externalLink(taxiGuide, '카카오 T 택시 이용 안내')}</p>` : ''}
       </section>
       <section class="col">
         <div class="between"><h2>내 연락처와 링크</h2><button class="link" data-act="editContact">추가</button></div>
@@ -402,7 +440,7 @@
     const cats = [...new Set(D.apps.map((a) => a.cat))];
     return `<div class="screen">
       <a class="link" href="#/kit" style="padding-top:10px">‹ 생존 키트</a>
-      <div class="col" style="gap:4px"><h1>여행 필수 앱</h1><p class="sub">누르면 스토어에서 바로 찾아요</p></div>
+      <div class="col" style="gap:4px"><h1>여행 필수 앱</h1><p class="sub">앱 또는 서비스 페이지로 연결돼요</p></div>
       <div class="chips">${['전체', '국내', '해외'].map((r) => `<button class="chip ${r === appRegion ? 'on' : ''}" data-act="region" data-v="${r}">${r}</button>`).join('')}</div>
       ${cats.map((c) => {
         const list = D.apps.filter((a) => a.cat === c && keep(a.region));
@@ -510,12 +548,12 @@
       </section>
       <section class="col"><h2>설정</h2>
         <div class="list">
-          <button class="item" data-act="theme"><span class="grow"><span class="title">화면 색상</span><span class="sub">${theme === 'dark' ? '어두운 화면' : '밝은 화면'}</span></span>${svg(theme === 'dark' ? 'sun' : 'moon', 19)}</button>
+          <div class="item"><span class="grow"><span class="title">화면 색상</span><span class="sub" data-theme-status>${themeStatus()}</span><span class="sub small" data-theme-hours>${esc(theme.hours)}</span></span><span data-theme-icon aria-hidden="true">${themeIcon()}</span></div>
           <button class="item" data-act="backup"><span class="grow"><span class="title">데이터 내보내기</span><span class="sub" style="font-size:12px">휴대폰을 바꿀 때 쓰는 백업 파일</span></span></button>
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.4.2 · 데이터는 이 휴대폰에만 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.4.5 · 데이터는 이 휴대폰에만 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -646,12 +684,6 @@
       save(); render();
     },
     start() { newDraft(); go('#/start/place'); },
-    theme() {
-      theme = theme === 'dark' ? 'light' : 'dark';
-      try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
-      applyTheme();
-      render();
-    },
     openPlan(v) { tripTab = 'plan'; tripDay = Number(v); go('#/trip'); },
     kind(v) { draft.kind = v; const p = D.places[v][0]; draft.dest = p.name; draft.country = p.country; render(); },
     pick(v) { const p = D.places[draft.kind].find((x) => x.name === v); draft.dest = p.name; draft.country = p.country; render(); },
