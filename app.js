@@ -277,6 +277,7 @@
         </div>
         <div class="stages">${names.map((nm, i) => `<div class="${i === si ? 'on' : i < si ? 'past' : ''}">${nm}</div>`).join('')}</div>
       </section>
+      <p><a class="btn line" href="groups.html">내 모임</a></p>
       <section class="col dashboard-next">
         <div class="between"><h2>다음 일정</h2><button class="link" data-act="openPlan" data-v="${nextDay ?? Math.min(focusDay, dayCount(t) - 1)}">일정표 보기</button></div>
         ${next ? `<div class="card col"><span class="sub">${esc(dayLabel(t, nextDay))} · ${esc(planTime(next))}</span><strong>${esc(next.place)}</strong>${next.memo ? `<div class="sub schedule-note">${linkedMemo(next.memo)}</div>` : ''}${planLinks(t, next)}</div>`
@@ -540,6 +541,7 @@
         <a class="item" href="account.html?view=signup"><span class="title">회원가입</span></a>
       </div></section>
       <section class="col"><h2>내 여행 목록</h2><a class="btn line" href="shared.html">공유받은 여행</a>
+        <a class="btn line" href="groups.html">내 모임</a>
         ${n ? `<div class="list">${store.trips.slice().reverse().map((t) => `<div class="item">
           <button class="grow" style="text-align:left" data-act="switch" data-v="${t.id}"><span class="title">${esc(t.dest)}${t.id === store.currentId ? ' <span class="current-trip small">· 지금 여행</span>' : ''}</span>
           <span class="sub" style="font-size:12px">${t.start ? esc(t.start.replace(/-/g, '.')) : '날짜 미정'} · ${t.people}명</span></button>
@@ -554,7 +556,7 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.5.2 · 데이터는 이 휴대폰에만 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.0 · 개인 여행 데이터는 이 기기에 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }

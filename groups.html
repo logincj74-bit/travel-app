@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f3f0e7">
+<title>내 모임 · 이청 Trip</title>
+<link rel="stylesheet" href="app.css?v=0.4.1">
+<link rel="stylesheet" href="shared.css?v=0.5.1">
+<link rel="stylesheet" href="groups.css?v=0.6.0">
+<script defer src="supabase-2.120.0.js"></script>
+<script defer src="auth-client.js?v=0.5.1"></script>
+<script defer src="groups.js?v=0.6.0"></script>
+</head>
+<body>
+<main class="shared-screen groups-screen">
+  <a id="group-back" href="./#/my">‹ 마이로</a>
+  <h1 id="group-heading">내 모임</h1>
+  <p id="message" class="group-status" role="status" aria-live="polite">모임을 불러오는 중이에요.</p>
+  <div id="group-content"></div>
+</main>
+</body>
+</html>

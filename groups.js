@@ -1,0 +1,309 @@
+(() => {
+  'use strict';
+  const api = window.travelAuth;
+  const content = document.querySelector('#group-content');
+  const title = document.querySelector('#group-heading');
+  const status = document.querySelector('#message');
+  const back = document.querySelector('#group-back');
+  const uuid = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
+  const params = new URLSearchParams(location.search);
+  const room = params.get('room');
+  const tokenFromURL = new URLSearchParams(location.hash.slice(1)).get('invite');
+  const sessionKey = 'travel-group-invite';
+  let invite = uuid.test(tokenFromURL || '') ? tokenFromURL : null;
+  let busy = false;
+  let readingChat = false;
+  let roomRead = 0;
+  let roomReading = false;
+  let lastRoom = '';
+  let lastList = '';
+  let messageAttempt;
+  let timer;
+  const batchSize = 40;
+  const escape = value => String(value ?? '').replace(/[&<>"']/g, char =>
+    ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
+  const timeFormat = new Intl.DateTimeFormat('ko-KR', { month:'numeric', day:'numeric', hour:'numeric', minute:'2-digit' });
+  const field = (label, name, max) => '<label>' + label + '<input name="' + name + '" maxlength="' + max + '" required></label>';
+  const button = (label, style = 'line') => '<button type="submit" class="btn ' + style + '">' + label + '</button>';
+  function say(text, error = false) {
+    status.textContent = text;
+    status.toggleAttribute('data-error', error);
+  }
+
+  function actionForm(action, inner, label, value = '', fieldName = '') {
+    const input = fieldName ? '<input type="hidden" name="' + fieldName + '" value="' + escape(value) + '">' : '';
+    return '<form data-action="' + action + '">' + input + inner + button(label) + '</form>';
+  }
+
+  async function rpc(action, fields = {}) {
+    const { data, error } = await api.rpc('travel_group_action', { input:{ action, room, ...fields } });
+    if (error) throw error;
+    return data;
+  }
+
+  function roomLink(id) {
+    return 'groups.html?room=' + encodeURIComponent(id);
+  }
+
+  async function refreshList() {
+    const list = await rpc('list');
+    const active = document.querySelector('#group-list');
+    const pending = document.querySelector('#group-pending');
+    if (!active || !pending) return;
+    const signature = JSON.stringify(list);
+    if (signature === lastList || active.contains(document.activeElement)) return;
+    lastList = signature;
+    active.innerHTML = list.rooms.length ? list.rooms.map(entry =>
+      '<a class="btn line" href="' + roomLink(entry.id) + '">' + escape(entry.title) +
+      (entry.owner ? ' · 모임장' : '') + '</a>').join('') : '<p>참여한 모임이 없어요.</p>';
+    pending.innerHTML = list.pending.map(entry =>
+      '<p>' + escape(entry.title) + ' · 가입 승인 대기 중</p>').join('');
+  }
+
+  function showList() {
+    content.innerHTML = '<section><h2>모임 만들기</h2>' +
+      actionForm('create', field('모임 이름','title',80) + field('내가 쓸 이름','label',40), '새 모임 만들기') + '</section>' +
+      '<section class="group-section"><h2>내가 참여한 모임</h2><div id="group-list"></div><div id="group-pending"></div></section>';
+  }
+
+  function showRoom() {
+    back.href = 'groups.html';
+    back.textContent = '‹ 내 모임 목록';
+    content.innerHTML = '<section class="group-chat" aria-labelledby="group-chat-heading"><h2 id="group-chat-heading">모임 채팅</h2>' +
+      '<button class="btn line" id="older-messages" type="button" hidden>이전 대화 보기</button>' +
+      '<div class="group-messages" id="group-messages" role="log" aria-label="모임 대화" aria-live="polite"></div>' +
+      '<p id="empty-chat" class="muted">첫 대화를 남겨보세요.</p>' +
+      '<form data-action="send"><label for="group-message">메시지</label><div class="group-send">' +
+      '<textarea id="group-message" name="body" rows="2" maxlength="1000" required></textarea>' + button('보내기','primary') +
+      '</div></form></section><div id="group-room-details"></div>';
+  }
+
+  function renderDetails(view) {
+    const memberList = view.members.map(member => '<li class="group-card"><span>' + escape(member.label) + '</span>' +
+      (view.owner ? '<div class="group-actions">' + actionForm('remove','','내보내기',member.id,'member') + '</div>' : '') + '</li>').join('');
+    const requests = view.requests.map(request => '<div class="group-card"><span>' + escape(request.label) + '</span>' +
+      '<div class="group-actions">' + actionForm('approve','','승인',request.id,'member') +
+      actionForm('decline','','거절',request.id,'member') + '</div></div>').join('');
+    const invites = view.invites.map(entry => '<div class="group-card"><span>' + escape(entry.label) + '</span><div class="group-actions">' +
+      actionForm('share','','링크 보기',entry.id,'token') + actionForm('revoke','','초대 취소',entry.id,'token') + '</div></div>').join('');
+    title.textContent = view.title;
+    const area = document.querySelector('#group-room-details');
+    const opened = new Set([...area.querySelectorAll('details[open]')].map(detail => detail.id));
+    const open = id => opened.has(id) ? ' open' : '';
+    area.innerHTML = '<section class="group-section"><h2>모임 여행</h2>' +
+      (view.trips.length ? view.trips.map(trip => '<a class="btn line" href="shared.html?trip=' + encodeURIComponent(trip.id) + '">' + escape(trip.title) + '</a>').join('')
+        : '<p>아직 모임 여행이 없어요.</p>') +
+      (view.can_create_trip ? '<details id="group-add-trip"' + open('group-add-trip') + '><summary>이 모임에 여행 추가</summary>' +
+        actionForm('trip',field('여행 이름','title',100) + '<label>여행 유형<select name="audience"><option value="friends">친구여행</option><option value="family">가족여행</option></select></label>','공동 여행 만들기') + '</details>' : '') + '</section>' +
+      '<section class="group-section"><h2>멤버</h2><ul><li>' + escape(view.owner_label) + ' · 모임장</li>' + memberList + '</ul>' +
+      (view.owner ? '<details id="group-manage"' + open('group-manage') + '><summary>초대와 참여 승인</summary>' +
+        actionForm('invite',field('초대할 사람 이름','label',40),'초대 링크 만들기') + '<div id="group-share-result" class="group-share-result" hidden></div>' +
+        '<h3>참여 신청</h3>' + (requests || '<p>승인 대기 중인 신청이 없어요.</p>') +
+        '<h3>보낸 초대</h3>' + (invites || '<p>아직 사용하지 않은 초대가 없어요.</p>') + '</details>' +
+        '<details id="group-rename"' + open('group-rename') + '><summary>모임 이름 수정</summary>' +
+        actionForm('rename','<label>모임 이름<input name="title" maxlength="80" value="' + escape(view.title) + '" required></label>','이름 저장') + '</details>'
+        : actionForm('leave','','모임 나가기')) + '</section>';
+  }
+
+  async function refreshRoom(force = false) {
+    const details = document.querySelector('#group-room-details');
+    if (!details || (!force && (roomReading || busy || details.contains(document.activeElement) ||
+      details.querySelector('form[data-dirty],#group-share-result:not([hidden])')))) return;
+    const request = ++roomRead;
+    roomReading = true;
+    try {
+      const view = await rpc('detail');
+      if (request !== roomRead || !details.isConnected) return;
+      const signature = JSON.stringify(view);
+      if (force || (lastRoom !== signature && !details.contains(document.activeElement) && !busy && !details.querySelector('form[data-dirty]'))) {
+        renderDetails(view);
+        lastRoom = signature;
+      }
+    } finally { if (request === roomRead) roomReading = false; }
+  }
+
+  function renderMessage(message) {
+    const item = document.createElement('article');
+    item.dataset.mid = message.id;
+    item.classList.toggle('mine', message.mine);
+    const label = document.createElement('strong');
+    label.textContent = message.mine ? message.label + ' · 나' : message.label;
+    const body = document.createElement('div');
+    body.className = 'group-message-body';
+    body.textContent = message.body;
+    const time = document.createElement('small');
+    time.textContent = timeFormat.format(new Date(message.at));
+    item.append(label,body,time);
+    return item;
+  }
+
+  async function readChat(direction = 'new') {
+    if (readingChat) return;
+    const list = document.querySelector('#group-messages');
+    if (!list) return;
+    const older = document.querySelector('#older-messages');
+    const first = list.firstElementChild?.dataset.mid;
+    const last = list.lastElementChild?.dataset.mid;
+    const previous = direction === 'older';
+    readingChat = true;
+    try {
+      const batch = await rpc('messages', previous ? {before:first} : (last ? {after:last} : {}));
+      if (!list.isConnected) return;
+      const stick = list.scrollHeight - list.clientHeight - list.scrollTop < 80;
+      const previousHeight = list.scrollHeight;
+      const rendered = batch.map(renderMessage);
+      if (previous) list.prepend(...rendered);
+      else list.append(...rendered);
+      if (previous || !first) older.hidden = batch.length < batchSize;
+      if (previous) list.scrollTop += list.scrollHeight - previousHeight;
+      else if (stick || !first || batch.some(message => message.mine)) list.scrollTop = list.scrollHeight;
+      document.querySelector('#empty-chat').hidden = list.children.length > 0;
+    } finally { readingChat = false; }
+  }
+
+  function showInvite(inviteToken) {
+    const output = document.querySelector('#group-share-result');
+    const link = new URL('groups.html',location.href);
+    link.hash = new URLSearchParams({invite:inviteToken}).toString();
+    output.innerHTML = '<label>초대 링크<input readonly></label><div class="group-actions">' +
+      '<button type="button" class="btn line" id="copy-group-link">링크 복사</button>' +
+      (typeof navigator.share === 'function' ? '<button type="button" class="btn line" id="send-group-link">초대 보내기</button>' : '') +
+      '<button type="button" class="btn line" id="hide-group-link">닫기</button></div>';
+    const input = output.querySelector('input');
+    input.value = link.href;
+    output.hidden = false;
+    output.querySelector('#copy-group-link').onclick = async () => {
+      try { await navigator.clipboard.writeText(link.href); say('초대 링크를 복사했어요.'); }
+      catch { input.select(); say('선택된 초대 링크를 복사해 주세요.'); }
+    };
+    output.querySelector('#hide-group-link').onclick = () => { output.hidden = true; say(''); };
+    const share = output.querySelector('#send-group-link');
+    if (share) share.onclick = async () => {
+      try { await navigator.share({title:'이청 Trip 모임 초대',url:link.href}); }
+      catch (error) { if (error.name !== 'AbortError') say('링크 복사로 초대를 보낼 수 있어요.'); }
+    };
+  }
+
+  function fail(error, action) {
+    if (error.code === '42501' && ['messages','detail'].includes(action)) {
+      clearTimeout(timer);
+      content.textContent = '';
+      say('이 모임을 열 수 없어요. 참여 승인과 로그인 상태를 확인해 주세요.',true);
+    } else if (action === 'join' && error.code === '42501') {
+      say('사용했거나 만료된 링크예요. 모임장에게 새 링크를 요청해 주세요.',true);
+    } else if (action === 'trip' && error.code === '42501') {
+      say('공유 여행 만들기 권한을 확인해 주세요.',true);
+    } else say('처리하지 못했어요. 잠시 후 다시 시도해 주세요.',true);
+  }
+
+  async function poll() {
+    if (document.hidden || !navigator.onLine) return;
+    if (room) {
+      await readChat().catch(error => fail(error,'messages'));
+      if (document.querySelector('#group-room-details')) await refreshRoom().catch(error => fail(error,'detail'));
+    } else if (!invite && !busy) await refreshList().catch(() => {});
+  }
+
+  content.addEventListener('click', event => {
+    if (event.target.closest('#older-messages')) void readChat('older').catch(error => fail(error,'messages'));
+  });
+  content.addEventListener('input', event => {
+    const form = event.target.closest('#group-room-details form');
+    if (form) form.toggleAttribute('data-dirty', Array.from(form.elements).some(input =>
+      (input.type === 'text' && input.value !== input.defaultValue) ||
+      (input.tagName === 'SELECT' && input.selectedIndex !== 0)));
+  });
+
+  content.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (busy) return;
+    const form = event.target;
+    const action = form.dataset.action;
+    const fields = Object.fromEntries(new FormData(form));
+    if (action === 'send') {
+      fields.body = fields.body.trim();
+      if (!fields.body) return;
+      if (messageAttempt?.body !== fields.body) messageAttempt = {body:fields.body,id:crypto.randomUUID()};
+      fields.client_message_id = messageAttempt.id;
+    }
+    if (action === 'remove' && !confirm('이 멤버를 모임과 모임 여행에서 내보낼까요?')) return;
+    if (action === 'leave' && !confirm('이 모임과 이 모임의 여행에서 나갈까요?')) return;
+    if (action === 'share') { showInvite(fields.token); return; }
+    if (action === 'join') fields.token = invite;
+    busy = true;
+    const submit = event.submitter;
+    const chatInput = action === 'send' ? form.elements.body : null;
+    if (submit) submit.disabled = true;
+    if (chatInput) chatInput.readOnly = true;
+    say('');
+    try {
+      const result = await rpc(action,fields);
+      if (action === 'create') { location.assign(roomLink(result.id)); return; }
+      if (action === 'trip') { location.assign('shared.html?trip=' + encodeURIComponent(result.id)); return; }
+      if (action === 'leave' || action === 'join') {
+        try { sessionStorage.removeItem(sessionKey); } catch {}
+        location.assign(result.joined ? roomLink(result.id) : 'groups.html' + (action === 'join' ? '?pending=1' : ''));
+        return;
+      }
+      if (action === 'send') {
+        form.reset();
+        messageAttempt = null;
+        await readChat().catch(error => fail(error,'messages'));
+        chatInput.focus();
+        return;
+      }
+      await refreshRoom(true);
+      if (action === 'invite') {
+        showInvite(result.token);
+        say('48시간 동안 한 번 쓸 수 있는 초대 링크를 만들었어요.');
+      } else if (action === 'approve') say('모임 참여를 승인했어요.');
+    } catch (error) { fail(error,action); }
+    finally {
+      if (submit) submit.disabled = false;
+      if (chatInput) chatInput.readOnly = false;
+      busy = false;
+    }
+  });
+
+  async function start() {
+    try {
+      if (invite) {
+        sessionStorage.setItem(sessionKey,invite);
+        history.replaceState(null,'',location.pathname + location.search);
+      } else if (!room && !params.has('pending')) invite = sessionStorage.getItem(sessionKey);
+    } catch {}
+    if (!uuid.test(invite || '')) invite = null;
+    const { data } = await api.auth.getUser();
+    if (!data.user || data.user.is_anonymous) {
+      content.innerHTML = '<p>로그인하면 모임을 만들거나 초대를 받을 수 있어요.</p>' +
+        '<a class="btn primary" href="account.html?return=groups">로그인 또는 회원가입</a>';
+      say('');
+      return;
+    }
+    say('');
+    if (invite) {
+      content.innerHTML = '<section><h2>모임에 초대받았어요</h2><p>모임장이 승인하면 대화와 모임 여행을 볼 수 있어요.</p>' +
+        actionForm('join','','참여 신청') + '<button type="button" class="btn line" id="ignore-invite">나중에 하기</button></section>';
+      document.querySelector('#ignore-invite').onclick = () => {
+        try { sessionStorage.removeItem(sessionKey); } catch {}
+        location.replace('groups.html');
+      };
+      return;
+    }
+    if (room) {
+      showRoom();
+      await refreshRoom(true);
+      await readChat();
+    } else {
+      showList();
+      await refreshList();
+      if (params.has('pending')) say('참여를 신청했어요. 모임장이 승인하면 목록에 나타나요.');
+    }
+    const tick = async () => {
+      await poll();
+      if (document.querySelector('#group-list,#group-room-details')) timer = setTimeout(tick,5000);
+    };
+    timer = setTimeout(tick,5000);
+  }
+  void start().catch(error => fail(error,room ? 'detail' : 'list'));
+})();

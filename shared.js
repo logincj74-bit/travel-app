@@ -110,9 +110,10 @@
       '<button class="btn primary" type="submit" name="mode" value="video">영상으로 참여</button>' +
       '<button class="btn line" type="submit" name="mode" value="audio">음성으로 참여</button>' +
       (view.owner ? '<button class="btn line" type="submit" name="mode" value="end">통화방 닫기</button>' : '') + '</div></form>';
-    content.innerHTML = '<p><a href="shared.html">모든 공유 여행</a></p>' +
+    content.innerHTML = '<p><a href="shared.html">모든 공유 여행</a>' +
+      (view.room ? ' · <a href="groups.html?room=' + encodeURIComponent(view.room) + '">모임으로 돌아가기</a>' : '') + '</p>' +
       '<section><span class="tag">' + audienceName[view.audience] + '</span><h2>' + escape(view.title) + '</h2></section>' +
-      (view.owner ? section('이 여행에만 초대', form('invite',field('초대할 사람 이름',input('label','','text','required maxlength="40"')) + button('초대 링크 만들기')) +
+      (view.owner && !view.room ? section('이 여행에만 초대', form('invite',field('초대할 사람 이름',input('label','','text','required maxlength="40"')) + button('초대 링크 만들기')) +
         '<div id="invite-link"></div><details><summary>참여 신청과 공유 중인 사람</summary>' + requests + members + invites + '</details>') : '') +
       section('일행과 단체 통화',callOptions) + section('공동 일정표',collection(view.items,'plan')) + section('공동 준비물',collection(view.items,'pack')) +
       section('함께 쓰는 세줄일기',byDay + '<article>' +

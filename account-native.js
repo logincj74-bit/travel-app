@@ -3,11 +3,12 @@
   const client = window.travelAuth;
   let returnToSharing = false;
   try { returnToSharing = sessionStorage.getItem('travel-share-return') === 'yes'; } catch {}
-  const appEntry = returnToSharing ? '<a href="shared.html">여행 공유로 돌아가기</a>' : '<a href="./#/home">여행앱 열기</a>';
   const modes = document.querySelector('#modes');
   const panel = document.querySelector('#panel');
   const status = document.querySelector('#message');
   const params = new URLSearchParams(location.search);
+  const appEntry = params.get('return') === 'groups' ? '<a class="account-return" href="groups.html">내 모임으로 돌아가기</a>' :
+    (returnToSharing ? '<a href="shared.html">여행 공유로 돌아가기</a>' : '<a href="./#/home">여행앱 열기</a>');
   const emailField = '<label>이메일<input name="email" type="email" autocomplete="username" required></label>';
   function passwordField(isSignup) {
     const label = isSignup ? '비밀번호 (8자 이상)' : '비밀번호';

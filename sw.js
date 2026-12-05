@@ -1,10 +1,11 @@
 // 오프라인에서도 열리도록 앱 파일을 저장해 둬요.
 // 앱 파일을 고쳐서 다시 올릴 때는 VERSION 숫자를 하나 올리세요.
-const VERSION = 'v0.5.3';
+const VERSION = 'v0.6.0';
 const CACHE = 'travel-' + VERSION;
 const FILES = [
-  './', 'index.html', 'app.css?v=0.4.1', 'data.js?v=0.5.1', 'diary.js?v=0.4.1', 'app.js?v=0.5.2', 'manifest.webmanifest?v=0.4.0',
-  'account.html', 'account.css?v=0.5.2', 'account-native.js?v=0.5.3', 'auth-client.js?v=0.5.1', 'operator.html', 'operator.js?v=0.5.3', 'shared.html', 'shared.css?v=0.5.1', 'shared.js?v=0.5.1', 'supabase-2.120.0.js',
+  './', 'index.html', 'app.css?v=0.4.1', 'data.js?v=0.5.1', 'diary.js?v=0.4.1', 'app.js?v=0.6.0', 'manifest.webmanifest?v=0.4.0',
+  'account.html', 'account.css?v=0.5.2', 'account-native.js?v=0.6.0', 'auth-client.js?v=0.5.1', 'operator.html', 'operator.js?v=0.5.3', 'shared.html', 'shared.css?v=0.5.1', 'shared.js?v=0.6.0', 'supabase-2.120.0.js',
+  'groups.html', 'groups.css?v=0.6.0', 'groups.js?v=0.6.0',
   'icon-192.png?v=0.4.0', 'icon-512.png?v=0.4.0', 'icon-maskable-512.png?v=0.4.0', 'apple-touch-icon.png?v=0.4.0'
 ];
 
