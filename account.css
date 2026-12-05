@@ -15,9 +15,12 @@ input { width: 100%; color: inherit; background: white; }
 button { color: #315949; background: #edf0e9; cursor: pointer; }
 button[disabled] { opacity: .55; cursor: wait; }
 button[aria-current], button[type=submit] { color: white; background: #315949; }
-button.danger { background: #85453c; }
+nav[hidden] { display: none; }
+summary { cursor: pointer; color: #315949; padding: .45rem 0; }
+details form { padding-top: .5rem; }
 #message:empty { display: none; }
 #message { padding: .7rem .9rem; background: #e0e9de; border-radius: .65rem; }
 #message[data-error] { color: #803d33; background: #f6e8e3; }
 small { line-height: 1.55; }
-img { max-width: 12rem; }
+.account-method { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; margin-bottom:.55rem; }
+.account-method button[aria-pressed="true"] { background:#315949; color:#fff; }
