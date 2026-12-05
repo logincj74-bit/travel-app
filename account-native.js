@@ -67,7 +67,12 @@
           '<label>닉네임<input name="nickname" minlength="2" maxlength="30" value="' + escape(profile.nickname) + '"></label>' +
           '<label class="account-check"><input type="checkbox" name="searchable"' + (profile.searchable ? ' checked' : '') +
           '>내 이름이나 닉네임으로 모임 초대를 받을게요</label>', '프로필 저장') : '') +
-        '<small>일정과 일기는 이 기기의 브라우저에 저장돼요.</small><button data-action="signout">로그아웃</button>');
+        '<small>일정과 일기는 이 기기의 브라우저에 저장돼요.</small><button data-action="signout">로그아웃</button>' +
+        '<details><summary>회원탈퇴</summary>' + form('withdraw',
+          '<p class="account-hint">계정과 내가 만든 모임·공유 여행이 삭제돼요. 내가 만든 모임의 채팅과 연결 여행도 삭제되며 복구할 수 없어요.</p>' +
+          '<p class="account-hint">다른 사람이 만든 모임에 보낸 메시지와 이 기기에 저장된 개인 여행·일기는 남아요.</p>' +
+          passwordField(false) + '<label>확인 문구로 ‘탈퇴’ 입력<input name="confirmation" autocomplete="off" required></label>',
+          '회원탈퇴 확정') + '</details>');
     } else {
       const selector = '<div class="account-method" role="group" aria-label="로그인 방식">' +
         ['email','phone'].map(value => '<button type="button" data-method="' + value + '" aria-pressed="' + (value === method) + '">' +
@@ -152,6 +157,22 @@
       profile = next;
       render();
       say('프로필을 저장했어요.');
+    },
+    async withdraw(data) {
+      const confirmation = data.get('confirmation').trim();
+      if (confirmation !== '탈퇴') throw new Error('확인 문구에 ‘탈퇴’를 입력해 주세요.');
+      const result = await client.functions.invoke('travel-self-delete', { body: { password: data.get('password'), confirmation } });
+      if (result.error || result.data?.deleted !== true) {
+        const detail = await result.error?.context?.json?.().catch(() => null);
+        throw new Error(detail?.error || '회원탈퇴를 완료하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+      }
+      await client.auth.signOut({ scope: 'local' }).catch(() => {});
+      user = null;
+      profile = null;
+      loggedIn = false;
+      mode = 'login';
+      render();
+      say('회원탈퇴가 완료됐어요.');
     },
     async signout() {
       if ('serviceWorker' in navigator && 'PushManager' in window) {
