@@ -22,6 +22,7 @@
   let loggedIn = false;
   let mode = params.get('code') ? 'login' : (params.get('view') === 'signup' ? 'signup' : 'login');
   let busy = false;
+  let profile = null;
   let method = 'email';
   const phoneAliasDomain = 'phone.travel-app.invalid';
 
@@ -35,11 +36,7 @@
     if (!/^010\d{8}$/.test(digits)) throw new Error('010으로 시작하는 휴대폰 번호 11자리를 입력해 주세요.');
     return '+82' + digits.slice(1);
   }
-  function phoneIdentity(phone) {
-    return phone.slice(1) + '@' + phoneAliasDomain;
-  }
-  function readIdentity(data, phone) {
-    if (method === 'phone') return { email: phoneIdentity(phone || phoneNumber(data.get('phone'))) };
+  function readIdentity(data) {
     const email = data.get('email').trim().toLowerCase();
     if (email.endsWith('@' + phoneAliasDomain)) throw new Error('휴대폰 번호로 로그인해 주세요.');
     return { email };
@@ -65,15 +62,24 @@
     if (loggedIn) {
       panel.innerHTML = section('로그인한 계정', '<p>' + escape(displayIdentity(user)) + '</p>' + appEntry +
         '<a href="operator.html">앱 운영 · 회원 권한</a>' +
+        (profile ? form('profile', (profile.name ? '<p>성명 <strong>' + escape(profile.name) + '</strong></p>' :
+          '<label>성명<input name="name" autocomplete="name" minlength="2" maxlength="40" required></label>') +
+          '<label>닉네임<input name="nickname" minlength="2" maxlength="30" value="' + escape(profile.nickname) + '"></label>' +
+          '<label class="account-check"><input type="checkbox" name="searchable"' + (profile.searchable ? ' checked' : '') +
+          '>내 이름이나 닉네임으로 모임 초대를 받을게요</label>', '프로필 저장') : '') +
         '<small>일정과 일기는 이 기기의 브라우저에 저장돼요.</small><button data-action="signout">로그아웃</button>');
     } else {
-      const selector = '<div class="account-method" role="group" aria-label="가입 및 로그인 방식">' +
+      const selector = '<div class="account-method" role="group" aria-label="로그인 방식">' +
         ['email','phone'].map(value => '<button type="button" data-method="' + value + '" aria-pressed="' + (value === method) + '">' +
           (value === 'email' ? '이메일' : '휴대폰 번호') + '</button>').join('') + '</div>';
       const identity = method === 'email' ? emailField : phoneField;
       panel.innerHTML = mode === 'signup'
-        ? section('회원가입', selector + form('signup', (method === 'email' ? emailField + phoneField : phoneField) + passwordField(true), '가입하기'))
-        : section('로그인', '<p class="account-hint">이청 Trip에 가입할 때 선택한 방법으로 로그인해 주세요. 처음 이용하신다면 위의 회원가입을 눌러 주세요.</p>' +
+        ? section('회원가입', form('signup',
+          '<label>성명<input name="name" autocomplete="name" minlength="2" maxlength="40" required></label>' +
+          phoneField + emailField.replace('autocomplete="username"', 'autocomplete="email"') + passwordField(true) +
+          '<label class="account-check"><input type="checkbox" name="searchable">내 이름으로 모임 초대를 받을게요</label>' +
+          '<p class="account-hint">가입 후 이메일 또는 휴대폰 번호와 같은 비밀번호로 로그인할 수 있어요.</p>', '가입하기'))
+        : section('로그인', '<p class="account-hint">이메일 또는 휴대폰 번호를 선택하고 비밀번호를 입력하세요.</p>' +
           selector + form('login', identity + passwordField(false), '로그인'));
     }
   }
@@ -86,6 +92,8 @@
         user = verification.data.user;
         loggedIn = true;
         mode = 'member';
+        const result = await client.rpc('travel_member_directory', { input: { action: 'profile' } });
+        profile = result.error ? null : result.data;
       }
     }
     render();
@@ -94,10 +102,12 @@
   const handlers = {
     async signup(data) {
       const phone = phoneNumber(data.get('phone'));
-      const identity = readIdentity(data, phone);
+      const identity = readIdentity(data);
+      const name = data.get('name').trim();
+      if (name.length < 2) throw new Error('성명을 두 글자 이상 입력해 주세요.');
       const password = data.get('password');
       if (password.length < 8) throw new Error('비밀번호를 8자 이상 입력해 주세요.');
-      const result = await client.auth.signUp({ ...identity, password, options: { data: { travel_signup_phone: phone } } });
+      const result = await client.auth.signUp({ ...identity, password, options: { data: { travel_signup_phone: phone, travel_real_name: name, travel_searchable: data.has('searchable') } } });
       checked(result, '가입할 수 없어요. 이미 가입했다면 로그인해 주세요.');
       if (!result.data.session) throw new Error('가입을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.');
       await loadMember();
@@ -105,11 +115,25 @@
       say('가입했어요.');
     },
     async login(data) {
-      const identity = readIdentity(data);
-      const { error } = await client.auth.signInWithPassword({ ...identity, password: data.get('password') });
+      const password = data.get('password');
+      let error;
+      if (method === 'phone') {
+        const phone = phoneNumber(data.get('phone'));
+        const attempt = await client.functions.invoke('travel-phone-login', { body: { phone, password } });
+        if (attempt.error) {
+          const code = attempt.error.context?.status;
+          if (code === 400) error = { code:'invalid_credentials' };
+          else if (code === 429) error = { status:429 };
+          else throw new Error('휴대폰 로그인 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.');
+        } else {
+          ({ error } = await client.auth.setSession(attempt.data));
+        }
+      } else {
+        ({ error } = await client.auth.signInWithPassword({ ...readIdentity(data), password }));
+      }
       if (error) {
         if (error.code === 'invalid_credentials') {
-          throw new Error('로그인할 수 없어요. 여행앱에 가입한 방식과 비밀번호를 확인해 주세요. 처음이라면 회원가입을 눌러 주세요.');
+          throw new Error('로그인할 수 없어요. 입력한 이메일 또는 휴대폰 번호와 비밀번호를 확인해 주세요. 처음이라면 회원가입을 눌러 주세요.');
         }
         if (error.status === 429) throw new Error('로그인 시도가 많아요. 잠시 뒤 다시 시도해 주세요.');
         if (error.code === 'email_not_confirmed') throw new Error('아직 이메일 확인이 필요한 기존 계정이에요. 가입할 때 받은 메일을 확인해 주세요.');
@@ -119,9 +143,20 @@
       if (!loggedIn) throw new Error('로그인 상태를 확인하지 못했어요. 다시 시도해 주세요.');
       say('로그인했어요.');
     },
+    async profile(data) {
+      const { data: next, error } = await client.rpc('travel_member_directory', { input: {
+        action: 'update', name: data.get('name'), nickname: data.get('nickname').trim(), searchable: data.has('searchable'),
+      } });
+      if (error?.code === '23505') throw new Error('이미 사용 중인 닉네임이에요.');
+      if (error) throw new Error('프로필을 저장하지 못했어요. 성명과 닉네임을 확인해 주세요.');
+      profile = next;
+      render();
+      say('프로필을 저장했어요.');
+    },
     async signout() {
       checked(await client.auth.signOut({ scope: 'local' }), '로그아웃하지 못했어요. 다시 시도해 주세요.');
       user = null;
+      profile = null;
       loggedIn = false;
       mode = 'login';
       render();

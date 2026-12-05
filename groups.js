@@ -16,6 +16,7 @@
   let roomRead = 0;
   let roomReading = false;
   let lastRoom = '';
+  let lastInbox = '';
   let lastList = '';
   let messageAttempt;
   let timer;
@@ -41,6 +42,36 @@
     return data;
   }
 
+  async function directory(action, fields = {}) {
+    const { data, error } = await api.rpc('travel_member_directory', { input: { action, room, ...fields } });
+    if (error) throw error;
+    return data;
+  }
+
+  async function refreshInbox() {
+    const box = document.querySelector('#direct-inbox');
+    if (!box || (!busy && box.contains(document.activeElement))) return;
+    const items = await directory('inbox');
+    const signature = JSON.stringify(items);
+    if (signature === lastInbox) return;
+    lastInbox = signature;
+    box.hidden = !items.length;
+    box.innerHTML = '<h2>받은 모임 초대</h2>' + items.map(item =>
+      '<article class="group-card"><span>' + escape(item.title) + '</span><div class="group-actions">' +
+      actionForm('direct-accept', '', '참여', item.room, 'room') +
+      actionForm('direct-decline', '', '거절', item.room, 'room') + '</div></article>').join('');
+  }
+
+  function renderMatches(result) {
+    const box = document.querySelector('#member-matches');
+    if (!box) return;
+    box.innerHTML = result.limited ? '<p>검색 횟수가 많아요. 1분 뒤 다시 시도해 주세요.</p>' :
+      result.length ? result.map(person => '<article class="group-card"><span>' + escape(person.label) +
+        (person.nickname && person.nickname !== person.label ? ' · ' + escape(person.nickname) : '') + '</span>' +
+        actionForm('direct-invite', '', '초대', person.id, 'target') + '</article>').join('') :
+        '<p>찾은 회원이 없어요. 이름을 확인하거나 기존 초대 링크를 이용해 주세요.</p>';
+  }
+
   function roomLink(id) {
     return 'groups.html?room=' + encodeURIComponent(id);
   }
@@ -62,7 +93,7 @@
   const manager = window.createCollectionManager({ kind:'group', content, say, refresh: () => refreshList(true) });
 
   function showList() {
-    content.innerHTML = '<section><h2>모임 만들기</h2>' +
+    content.innerHTML = '<section id="direct-inbox" class="group-section" hidden></section><section><h2>모임 만들기</h2>' +
       actionForm('create', field('모임 이름','title',80) + field('내가 쓸 이름','label',40), '새 모임 만들기') + '</section>' +
       '<section class="group-section"><h2>내가 참여한 모임</h2><div id="group-list"></div><div id="group-pending"></div>' +
       manager.trashLink + '</section>';
@@ -92,7 +123,11 @@
     const area = document.querySelector('#group-room-details');
     const opened = new Set([...area.querySelectorAll('details[open]')].map(detail => detail.id));
     const open = id => opened.has(id) ? ' open' : '';
-    area.innerHTML = '<section class="group-section"><h2>모임 여행</h2>' +
+    const inviteMembers = view.owner ? '<section class="group-section"><details id="group-member-search"' +
+      (open('group-member-search') || (!lastRoom && params.has('invite')) ? ' open' : '') + '><summary>회원 찾아 초대</summary>' +
+      actionForm('direct-search', '<label>성명 또는 닉네임<input name="query" minlength="2" maxlength="40" required></label>', '검색') +
+      '<div id="member-matches" aria-live="polite"></div></details></section>' : '';
+    area.innerHTML = inviteMembers + '<section class="group-section"><h2>모임 여행</h2>' +
       (view.trips.length ? view.trips.map(trip => '<a class="btn line" href="shared.html?trip=' + encodeURIComponent(trip.id) + '">' + escape(trip.title) + '</a>').join('')
         : '<p>아직 모임 여행이 없어요.</p>') +
       (view.can_create_trip ? '<details id="group-add-trip"' + open('group-add-trip') + '><summary>이 모임에 여행 추가</summary>' +
@@ -110,7 +145,7 @@
   async function refreshRoom(force = false) {
     const details = document.querySelector('#group-room-details');
     if (!details || (!force && (roomReading || busy || details.contains(document.activeElement) ||
-      details.querySelector('form[data-dirty],#group-share-result:not([hidden])')))) return;
+      details.querySelector('form[data-dirty],#group-share-result:not([hidden]),#group-member-search[open]')))) return;
     const request = ++roomRead;
     roomReading = true;
     try {
@@ -203,7 +238,7 @@
     if (room) {
       await readChat().catch(error => fail(error,'messages'));
       if (document.querySelector('#group-room-details')) await refreshRoom().catch(error => fail(error,'detail'));
-    } else if (!invite && !busy) await refreshList().catch(() => {});
+    } else if (!invite && !busy) await Promise.allSettled([refreshList(), refreshInbox()]);
   }
 
   content.addEventListener('click', event => {
@@ -239,8 +274,20 @@
     if (chatInput) chatInput.readOnly = true;
     say('');
     try {
+      if (action.startsWith('direct-')) {
+        const directAction = action.slice(7);
+        const result = await directory(directAction, fields);
+        if (directAction === 'search') renderMatches(result);
+        if (directAction === 'invite') {
+          form.innerHTML = '<span>초대 보냄</span>';
+          say('상대의 내 모임에 초대를 보냈어요.');
+        }
+        if (directAction === 'accept') location.assign(roomLink(fields.room));
+        if (directAction === 'decline') await refreshInbox();
+        return;
+      }
       const result = await rpc(action,fields);
-      if (action === 'create') { location.assign(roomLink(result.id)); return; }
+      if (action === 'create') { location.assign(roomLink(result.id) + '&invite=1'); return; }
       if (action === 'trip') { location.assign('shared.html?trip=' + encodeURIComponent(result.id)); return; }
       if (action === 'leave' || action === 'join') {
         try { sessionStorage.removeItem(sessionKey); } catch {}
@@ -295,11 +342,20 @@
     if (room) {
       showRoom();
       await refreshRoom(true);
+      if (params.has('invite')) {
+        const search = document.querySelector('#group-member-search');
+        if (search) { search.open = true; search.scrollIntoView({ block:'center' }); }
+      }
       await readChat();
     } else {
       if (params.has('trash')) { await manager.showTrash(); return; }
       showList();
       await refreshList();
+      await refreshInbox().catch(() => {});
+      void directory('profile').then(profile => {
+        const label = content.querySelector('form[data-action="create"] input[name="label"]');
+        if (label && !label.value) label.value = profile.nickname || profile.name || '';
+      }).catch(() => {});
       if (params.has('pending')) say('참여를 신청했어요. 모임장이 승인하면 목록에 나타나요.');
     }
     const tick = async () => {

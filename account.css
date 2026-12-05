@@ -28,3 +28,6 @@ small { line-height: 1.55; }
 .password-field { display: grid; gap: .35rem; }
 .password-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4rem; }
 .password-control button { padding-inline: .55rem; font-size: .85rem; white-space: nowrap; }
+
+.account-check { display: flex; align-items: center; gap: .65rem; min-height: 44px; }
+.account-check input[type=checkbox] { width: 19px; min-height: 0; height: 19px; margin: 0; flex: none; }

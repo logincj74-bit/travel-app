@@ -561,7 +561,7 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.2 · 개인 여행 데이터는 이 기기에 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.3 · 개인 여행 데이터는 이 기기에 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -599,7 +599,14 @@
     form.setAttribute('aria-label', form.querySelector('h2').textContent);
     bg.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
     bg.addEventListener('click', (e) => { if (e.target === bg || e.target.hasAttribute('data-close')) close(); });
-    form.addEventListener('submit', (e) => { e.preventDefault(); if (onSubmit(new FormData(form)) !== false) close(); });
+    let saving = false;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (saving) return;
+      saving = true;
+      try { if (await onSubmit(new FormData(form)) !== false) close(); }
+      finally { saving = false; }
+    });
     const first = form.querySelector('input:not([hidden])'); if (first) setTimeout(() => first.focus(), 50);
     return form;
   }
@@ -612,11 +619,30 @@
     });
   }
 
+  let accountClient;
+  function loadAccountClient() {
+    if (window.travelAuth) return Promise.resolve(window.travelAuth);
+    if (!accountClient) {
+      const script = (src) => new Promise((resolve, reject) => {
+        const node = document.createElement('script');
+        node.src = src;
+        node.onload = resolve;
+        node.onerror = reject;
+        document.head.append(node);
+      });
+      accountClient = script('supabase-2.120.0.js').then(() => script('auth-client.js?v=0.5.1'))
+        .then(() => window.travelAuth).catch((error) => { accountClient = null; throw error; });
+    }
+    return accountClient;
+  }
+
   // ---------- 동작 ----------
   const actions = {
     editProfile() {
       const profile = store.profile || {};
       let photo = profilePhoto(profile.photo), processing = false;
+      let client, memberProfile;
+      let loadingMember = true;
       const form = sheet(`<h2>프로필 편집</h2>
         <div class="profile-avatar-image profile-preview">${avatar(photo)}</div>
         <div class="grid2 photo-controls">
@@ -626,16 +652,49 @@
         <input type="file" name="camera" accept="image/*" capture="user" hidden>
         <input type="file" name="library" accept="image/*" hidden>
         <button class="btn ghost" type="button" data-remove-photo ${photo ? '' : 'hidden'}>프로필 사진 빼기</button>
-        <label class="field">이름<input class="input" name="name" maxlength="30" value="${esc(profile.name)}" placeholder="여행자님"></label>
-        <p class="small muted">프로필은 이 기기의 여행앱에 저장돼요.</p>`, (f) => {
-        if (processing) return false;
-        const next = { ...profile, name: f.get('name').trim(), photo };
-        try { localStorage.setItem(KEY, JSON.stringify({ ...store, profile: next })); }
-        catch (error) { toast('프로필을 저장하지 못했어요. 기기 저장 공간을 확인해 주세요'); return false; }
-        store.profile = next;
+        <label class="field">닉네임<input class="input" name="name" maxlength="30" value="${esc(profile.name)}" placeholder="여행자님"></label>
+        <div data-member-profile><p class="small muted">회원 프로필을 확인하고 있어요.</p></div>`, async (f) => {
+        if (processing || loadingMember) return false;
+        const name = f.get('name').trim();
+        const realName = f.get('real-name')?.trim();
+        const next = { ...profile, name, photo };
+        if (memberProfile) {
+          if (name && name.length < 2) { toast('닉네임은 두 글자 이상 입력해 주세요'); return false; }
+          const result = await client.rpc('travel_member_directory', { input: { action:'update', name:realName,
+            nickname:name, searchable:f.has('searchable') } });
+          if (result.error) {
+            toast(result.error.code === '23505' ? '이미 사용 중인 닉네임이에요' : '회원 프로필을 저장하지 못했어요');
+            return false;
+          }
+        }
+        if (!save({ ...store, profile: next })) return false;
         toast('프로필을 저장했어요');
         render();
       });
+      const memberFields = form.querySelector('[data-member-profile]');
+      const nickname = form.elements.namedItem('name');
+      const loadMemberProfile = async () => {
+        const authStorageKey = 'travel-account-v3';
+        if (!localStorage.getItem(authStorageKey)) {
+          memberFields.innerHTML = '<p class="small muted">로그인하면 모임 검색에 사용할 닉네임을 등록할 수 있어요.</p>';
+          return;
+        }
+        client = await loadAccountClient();
+        const session = await client.auth.getSession();
+        if (!session.data.session) {
+          memberFields.innerHTML = '<a class="link" href="account.html">로그인하고 모임 검색 설정하기</a>';
+          return;
+        }
+        const result = await client.rpc('travel_member_directory', { input: { action:'profile' } });
+        if (result.error) throw result.error;
+        memberProfile = result.data;
+        if (nickname.value === (profile.name || '') && memberProfile.nickname) nickname.value = memberProfile.nickname;
+        memberFields.innerHTML = `${memberProfile.name ? '' : '<label class="field">성명<input class="input" name="real-name" autocomplete="name" minlength="2" maxlength="40" required></label>'}
+          <label class="row"><input type="checkbox" name="searchable" ${memberProfile.searchable ? 'checked' : ''}>내 이름이나 닉네임으로 모임 초대를 받을게요</label>`;
+      };
+      void loadMemberProfile().catch(() => {
+        memberFields.innerHTML = '<a class="link" href="account.html">내 계정에서 회원 프로필 확인</a>';
+      }).finally(() => { loadingMember = false; });
       const preview = form.querySelector('.profile-preview');
       const remove = form.querySelector('[data-remove-photo]');
       function refreshPhoto() { preview.innerHTML = avatar(photo); remove.hidden = !photo; }
