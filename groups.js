@@ -90,6 +90,8 @@
       '<p>' + escape(entry.title) + ' · 가입 승인 대기 중</p>').join('');
   }
 
+  const notifications = room ? window.createGroupNotifications({api,room,content,say}) : null;
+  let nextSettingsCheck = 0;
   const manager = window.createCollectionManager({ kind:'group', content, say, refresh: () => refreshList(true) });
 
   function showList() {
@@ -102,13 +104,15 @@
   function showRoom() {
     back.href = 'groups.html';
     back.textContent = '‹ 내 모임 목록';
-    content.innerHTML = '<section class="group-chat" aria-labelledby="group-chat-heading"><h2 id="group-chat-heading">모임 채팅</h2>' +
+    content.innerHTML = '<section class="group-chat" aria-labelledby="group-chat-heading"><h2 id="group-chat-heading">모임 채팅</h2>' + notifications.settingsMarkup() +
       '<button class="btn line" id="older-messages" type="button" hidden>이전 대화 보기</button>' +
       '<div class="group-messages" id="group-messages" role="log" aria-label="모임 대화" aria-live="polite"></div>' +
       '<p id="empty-chat" class="muted">첫 대화를 남겨보세요.</p>' +
       '<form data-action="send"><label for="group-message">메시지</label><div class="group-send">' +
       '<textarea id="group-message" name="body" rows="2" maxlength="1000" required></textarea>' + button('보내기','primary') +
       '</div></form></section><div id="group-room-details"></div>';
+    notifications.attach();
+    void notifications.prepare().catch(() => {});
   }
 
   function renderDetails(view) {
@@ -170,7 +174,14 @@
     body.textContent = message.body;
     const time = document.createElement('small');
     time.textContent = timeFormat.format(new Date(message.at));
-    item.append(label,body,time);
+    const meta = document.createElement('div');
+    meta.className = 'group-message-meta';
+    const unread = document.createElement('span');
+    unread.className = 'group-unread';
+    unread.dataset.unread = '';
+    unread.hidden = true;
+    meta.append(unread,time);
+    item.append(label,body,meta);
     return item;
   }
 
@@ -195,6 +206,7 @@
       if (previous) list.scrollTop += list.scrollHeight - previousHeight;
       else if (stick || !first || batch.some(message => message.mine)) list.scrollTop = list.scrollHeight;
       document.querySelector('#empty-chat').hidden = list.children.length > 0;
+      notifications.scheduleReceipts();
     } finally { readingChat = false; }
   }
 
@@ -237,6 +249,10 @@
     if (document.hidden || !navigator.onLine) return;
     if (room) {
       await readChat().catch(error => fail(error,'messages'));
+      if (Date.now()>=nextSettingsCheck) {
+        nextSettingsCheck = Date.now()+60000;
+        void notifications.refreshSettings().catch(() => {});
+      }
       if (document.querySelector('#group-room-details')) await refreshRoom().catch(error => fail(error,'detail'));
     } else if (!invite && !busy) await Promise.allSettled([refreshList(), refreshInbox()]);
   }

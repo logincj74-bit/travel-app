@@ -154,6 +154,16 @@
       say('프로필을 저장했어요.');
     },
     async signout() {
+      if ('serviceWorker' in navigator && 'PushManager' in window) {
+        try {
+          const reg = await navigator.serviceWorker.getRegistration();
+          const subscription = await reg?.pushManager.getSubscription();
+          if (subscription) {
+            await client.rpc('travel_group_notifications', {input:{action:'unregister',endpoint:subscription.endpoint}});
+            await subscription.unsubscribe();
+          }
+        } catch {}
+      }
       checked(await client.auth.signOut({ scope: 'local' }), '로그아웃하지 못했어요. 다시 시도해 주세요.');
       user = null;
       profile = null;

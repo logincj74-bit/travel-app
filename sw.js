@@ -1,11 +1,11 @@
 // 오프라인에서도 열리도록 앱 파일을 저장해 둬요.
 // 앱 파일을 고쳐서 다시 올릴 때는 VERSION 숫자를 하나 올리세요.
-const VERSION = 'v0.6.3';
+const VERSION = 'v0.6.4';
 const CACHE = 'travel-' + VERSION;
 const FILES = [
-  './', 'index.html', 'app.css?v=0.4.1', 'app.css?v=0.6.1', 'data.js?v=0.5.1', 'diary.js?v=0.4.1', 'app.js?v=0.6.3', 'manifest.webmanifest?v=0.4.0',
-  'account.html', 'account.css?v=0.6.3', 'account-native.js?v=0.6.3', 'auth-client.js?v=0.5.1', 'operator.html', 'operator.js?v=0.5.3', 'shared.html', 'shared.css?v=0.6.1', 'shared.js?v=0.6.2', 'supabase-2.120.0.js',
-  'groups.html', 'groups.css?v=0.6.0', 'groups.js?v=0.6.3',
+  './', 'index.html', 'app.css?v=0.4.1', 'app.css?v=0.6.1', 'data.js?v=0.5.1', 'diary.js?v=0.4.1', 'app.js?v=0.6.4', 'manifest.webmanifest?v=0.4.0',
+  'account.html', 'account.css?v=0.6.3', 'account-native.js?v=0.6.4', 'auth-client.js?v=0.5.1', 'operator.html', 'operator.js?v=0.5.3', 'shared.html', 'shared.css?v=0.6.1', 'shared.js?v=0.6.2', 'supabase-2.120.0.js',
+  'groups.html', 'groups.css?v=0.6.4', 'groups.js?v=0.6.4', 'group-notifications.js?v=0.6.4',
   'collection-manager.js?v=0.6.2', 'collection-manager.css?v=0.6.2',
   'icon-192.png?v=0.4.0', 'icon-512.png?v=0.4.0', 'icon-maskable-512.png?v=0.4.0', 'apple-touch-icon.png?v=0.4.0'
 ];
@@ -41,4 +41,31 @@ self.addEventListener('fetch', (e) => {
       })
       .catch(() => caches.match(e.request).then((r) => r || caches.match('index.html')))
   );
+});
+
+self.addEventListener('push', event => {
+  event.waitUntil((async () => {
+    let info = {};
+    try { info = event.data?.json() || {}; } catch {}
+    const room = typeof info.room === 'string' && /^[a-f0-9-]{36}$/i.test(info.room) ? info.room : '';
+    await self.registration.showNotification('이청 Trip', {
+      body: info.chat ? '모임에 새 메시지가 도착했어요.' : '모임 여행에 새 소식이 있어요.',
+      icon: new URL('icon-192.png', self.registration.scope).href,
+      tag: room ? 'travel-room-' + room : 'travel-group',
+      data: { room },
+    });
+  })());
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const room = event.notification.data?.room;
+    const url = new URL('groups.html', self.registration.scope);
+    if (typeof room === 'string' && /^[a-f0-9-]{36}$/i.test(room)) url.searchParams.set('room',room);
+    const tabs = await self.clients.matchAll({ type:'window', includeUncontrolled:true });
+    const match = tabs.find(tab => tab.url === url.href);
+    if (match) return match.focus();
+    return self.clients.openWindow(url.href);
+  })());
 });

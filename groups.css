@@ -19,3 +19,9 @@
 .groups-screen details > summary { font-weight: 700; }
 .groups-screen .group-share-result { margin-top: .65rem; }
 .groups-screen :focus-visible { outline-offset: 2px; }
+
+.groups-screen .group-message-meta { display:flex; align-items:center; justify-content:flex-end; gap:.4rem; }
+.groups-screen .group-unread { color:var(--accent); font-size:.72rem; font-weight:750; font-variant-numeric:tabular-nums; }
+.groups-screen #group-alert-settings { margin-block:0 .25rem; }
+.groups-screen #group-alert-settings p { margin-bottom:.4rem; }
+.groups-screen #group-alert-settings form { margin-top:.4rem; }
