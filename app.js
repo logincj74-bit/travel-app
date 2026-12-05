@@ -52,7 +52,14 @@
     return '다녀옴';
   }
   function kitOf(t) { return D.kits[t.country] || D.kits[t.kind === 'home' ? 'korea' : 'other']; }
+  const mobileMaps = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
+    || (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  function naverAppURL(query = '') {
+    const appname = encodeURIComponent(location.host);
+    return query ? `nmap://search?query=${encodeURIComponent(query)}&appname=${appname}` : `nmap://map?appname=${appname}`;
+  }
   function appLink(name) {
+    if (name === '네이버지도' && mobileMaps) return naverAppURL();
     return Object.hasOwn(D.appSites, name) ? D.appSites[name] : 'https://www.google.com/search?q=' + encodeURIComponent(name);
   }
   function websiteURL(value) {
@@ -70,7 +77,14 @@
     return /^\+?\d{3,15}$/.test(number) ? 'tel:' + number : '';
   }
   function externalLink(url, label, cssClass = 'text-link') {
-    return `<a class="${cssClass}" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
+    return `<a class="${cssClass}" href="${esc(url)}" ${externalTarget(url)}>${esc(label)}</a>`;
+  }
+  function externalTarget(url) {
+    return url.startsWith('nmap://') ? '' : 'target="_blank" rel="noopener noreferrer"';
+  }
+  function appTile(name) {
+    const url = appLink(name);
+    return `<a class="tile" href="${esc(url)}" ${externalTarget(url)}>${appIcon(name)}${esc(name)}</a>`;
   }
   function telephoneLink(value, label = value, cssClass = 'text-link') {
     const url = telephoneURL(value);
@@ -200,7 +214,7 @@
   // ---------- 홈 ----------
   function todosFor(t) {
     const st = stageOf(t), kind = t.kind === 'home' ? 'home' : 'abroad';
-    return { st, list: D.todos[st][kind] };
+    return { st, list: t.todoLists?.[st] ?? D.todos[st][kind] };
   }
   function vHome() {
     const t = trip(); if (!t) return vNoTrip('home');
@@ -219,7 +233,7 @@
     const next = nextDay == null ? null : orderedPlan(t, nextDay).find((p) => !p.done);
     return `<div class="screen dashboard">
       ${brand()}
-      <div class="between dashboard-title"><h1>여행 홈</h1><a class="link" href="#/my">여행 바꾸기</a></div>
+      <div class="between dashboard-title"><h1>여행 홈</h1><div class="inline-tools"><button class="link" data-act="editTrip">여행 편집</button><a class="link" href="#/my">여행 바꾸기</a></div></div>
       <section class="hero dashboard-hero">
         <div class="between" style="align-items:flex-start">
           <div class="col" style="gap:4px">
@@ -237,7 +251,7 @@
           : `<div class="card col"><span class="sub">${st === 'after' ? '여행 기간이 지났어요.' : '예정된 일정이 없어요.'}</span>${st === 'after' ? '' : `<button class="btn line" data-act="openPlan" data-v="${Math.min(focusDay, dayCount(t) - 1)}">일정 등록하기</button>`}</div>`}
       </section>
       <section class="col dashboard-todos" style="gap:10px">
-        <div class="between"><h2>지금 할 일</h2><span class="sub" style="font-size:12px">${names[si]} 단계 · ${doneN}/${list.length} 완료</span></div>
+        <div class="between"><h2>지금 할 일</h2><div class="inline-tools"><span class="sub">${doneN}/${list.length} 완료</span><button class="link" data-act="editTodos">편집</button></div></div>
         <div class="list">${list.map(([title, sub, app]) => `<div class="todo-item">
           <button class="item ${done[title] ? 'done' : ''}" data-act="todo" data-v="${esc(title)}" aria-pressed="${!!done[title]}">
             <span class="check"></span><span class="grow"><span class="title">${esc(title)}</span><span class="sub">${esc(sub)}</span></span>
@@ -247,7 +261,7 @@
       </section>
       <section class="col dashboard-apps" style="gap:10px">
         <div class="between"><h2>이번 여행에 필요한 앱</h2><a class="link" href="#/apps">전체 보기</a></div>
-        <div class="grid4">${appNames.map((a) => `<a class="tile" href="${esc(appLink(a))}" target="_blank" rel="noopener">${appIcon(a)}${esc(a)}</a>`).join('')}</div>
+        <div class="grid4">${appNames.map(appTile).join('')}</div>
       </section>
     </div>${tabs('home')}`;
   }
@@ -281,7 +295,11 @@
     const query = encodeURIComponent(p.destination);
     const domestic = t.kind === 'home';
     const url = domestic ? 'https://map.naver.com/p/search/' + query : 'https://www.google.com/maps/search/?api=1&query=' + query;
-    return `<a class="map-link" href="${url}" target="_blank" rel="noopener noreferrer">${svg('pin', 16)} ${domestic ? '네이버지도' : '구글지도'}에서 보기</a>`;
+    if (domestic && mobileMaps) {
+      return `<a class="map-link" href="${naverAppURL(p.destination)}">${svg('pin', 16)} 네이버지도 앱</a>`
+        + externalLink(url, '웹 지도', 'map-link');
+    }
+    return `<a class="map-link" href="${url}" target="_blank" rel="noopener noreferrer">${svg('pin', 16)} ${domestic ? '네이버지도 웹' : '구글지도'}</a>`;
   }
   function planLinks(t, p) {
     const website = websiteURL(p.website);
@@ -292,6 +310,7 @@
       ${phone ? telephoneLink(p.phone, p.phone + ' 전화', 'map-link') : ''}</div>`;
   }
   function packList(t) {
+    if (Array.isArray(t.packList)) return t.packList.map((label) => [label, '']);
     const base = D.pack.base[t.kind === 'home' ? 'home' : 'abroad'].map((l) => [l, '']);
     const extra = Object.keys(t.who).filter((w) => t.who[w]).flatMap((w) => (D.pack[w] || []).map((l) => [l, w === '혼자 여행' ? '혼자' : w]));
     return base.concat(extra, (t.packExtra || []).map((l) => [l, '직접 추가']));
@@ -305,7 +324,7 @@
     const n = nights(t);
     return `<div class="screen">
       ${brand()}
-      <div class="between"><h1>내 여행</h1><button class="btn primary sm" data-act="start">+ 새 여행</button></div>
+      <div class="between"><h1>내 여행</h1><div class="inline-tools"><button class="link" data-act="editTrip">편집</button><button class="btn primary sm" data-act="start">+ 새 여행</button></div></div>
       <div class="card grid3" style="padding:14px 16px">
         <div class="col" style="gap:2px"><span class="sub" style="font-size:12px">여행지</span><b>${esc(t.dest)}</b></div>
         <div class="col" style="gap:2px"><span class="sub" style="font-size:12px">기간</span><b>${n != null ? `${n}박 ${n + 1}일` : '미정'}</b></div>
@@ -330,7 +349,7 @@
             </div>
             <button class="link schedule-edit" data-act="editPlan" data-v="${esc(p.id)}" aria-label="${esc(p.place)} 일정 수정">수정</button>
           </article>`).join('')}</div>` : '<div class="card empty">이 날은 아직 일정이 없어요</div>'}` : `
-        <span class="sub" style="font-size:12px">고른 일행에 맞춰 자동으로 만들었어요 · ${pack.filter(([l]) => got[l]).length}/${pack.length}</span>
+        <div class="between"><span class="sub">준비물 ${pack.filter(([l]) => got[l]).length}/${pack.length} 완료</span><button class="link" data-act="editPack">준비물 편집</button></div>
         <div class="list">${pack.map(([l, tag]) => `<button class="item ${got[l] ? 'done' : ''}" style="min-height:44px;padding:8px 14px" data-act="pack" data-v="${esc(l)}" aria-pressed="${!!got[l]}">
           <span class="check box"></span><span class="grow"><span class="label">${esc(l)}</span></span>${tag ? `<span class="small" style="color:var(--accent)">${esc(tag)}</span>` : ''}</button>`).join('')}</div>
         <button class="btn line" data-act="addPack">+ 준비물 추가</button>`}
@@ -358,7 +377,14 @@
       </div>
       <section class="col" style="gap:10px">
         <div class="between"><h2>이 지역 필수 앱</h2><a class="link" href="#/apps">전체 앱 보기</a></div>
-        <div class="grid4">${k.apps.map((a) => `<a class="tile" href="${esc(appLink(a))}" target="_blank" rel="noopener">${appIcon(a)}${esc(a)}</a>`).join('')}</div>
+        <div class="grid4">${k.apps.map(appTile).join('')}</div>
+      </section>
+      <section class="col">
+        <div class="between"><h2>내 연락처와 링크</h2><button class="link" data-act="editContact">추가</button></div>
+        ${(t.contacts || []).map(contact => `<article class="card between">
+          <div class="col"><b>${esc(contact.name)}</b>${planLinks(t, contact)}</div>
+          <button class="link" data-act="editContact" data-v="${esc(contact.id)}" aria-label="${esc(contact.name)} 연락처 수정">수정</button>
+        </article>`).join('')}
       </section>
       <p class="small muted">${externalLink(guide, domestic ? '한국관광공사 여행 안내' : '외교부 해외안전여행')}에서 최신 안내를 확인할 수 있어요.</p>
     </div>${tabs('kit')}`;
@@ -376,7 +402,7 @@
       ${cats.map((c) => {
         const list = D.apps.filter((a) => a.cat === c && keep(a.region));
         if (!list.length) return '';
-        return `<section class="col"><h2 style="font-size:16px">${esc(c)}</h2><div class="list">${list.map((a) => `<a class="item" href="${esc(appLink(a.name))}" target="_blank" rel="noopener">
+        return `<section class="col"><h2 style="font-size:16px">${esc(c)}</h2><div class="list">${list.map((a) => `<a class="item" href="${esc(appLink(a.name))}" ${externalTarget(appLink(a.name))}>
           ${appIcon(a.name, 's')}<span class="grow"><span class="title">${esc(a.name)}</span><span class="sub" style="font-size:12px">${esc(a.desc)}</span></span><span class="tag ${a.region}">${a.region}</span></a>`).join('')}</div></section>`;
       }).join('')}
     </div>${tabs('kit')}`;
@@ -419,7 +445,7 @@
     return `<div class="screen">
       <div class="between" style="padding-top:8px;align-items:flex-end">
         <div class="col" style="gap:4px"><h1>경비</h1><p class="sub">${esc(t.dest)} · ${t.members.length}명</p></div>
-        <button class="btn primary sm" data-act="addExp">+ 지출 추가</button>
+        <button class="btn primary sm" data-act="editExp">+ 지출 추가</button>
       </div>
       <section class="bluecard">
         <span style="font-size:12px;opacity:.85">총 지출 · 1인당</span>
@@ -428,7 +454,7 @@
       <section class="col"><h2>지출 내역</h2>
         ${t.expenses.length ? `<div class="list">${t.expenses.slice().reverse().map((e) => `<div class="item">
           <span class="grow"><span class="title">${esc(e.title)}</span><span class="sub" style="font-size:12px">${esc(t.members[e.payer] || '')} 결제</span></span>
-          <b>${curSym(e.cur)}${num(e.amount)}</b><button class="small muted" style="padding:6px" data-act="delExp" data-v="${e.id}" aria-label="${esc(e.title)} 지우기">삭제</button></div>`).join('')}</div>`
+          <b>${curSym(e.cur)}${num(e.amount)}</b><button class="link" data-act="editExp" data-v="${esc(e.id)}" aria-label="${esc(e.title)} 지출 수정">수정</button></div>`).join('')}</div>`
           : '<div class="card empty">쓴 돈을 적으면 누가 얼마 보낼지 계산해 드려요</div>'}
       </section>
       <section class="col"><div class="between"><h2>정산하기</h2><button class="link" data-act="names">이름 바꾸기</button></div>
@@ -451,7 +477,7 @@
         ${n ? `<div class="list">${store.trips.slice().reverse().map((t) => `<div class="item">
           <button class="grow" style="text-align:left" data-act="switch" data-v="${t.id}"><span class="title">${esc(t.dest)}${t.id === store.currentId ? ' <span class="current-trip small">· 지금 여행</span>' : ''}</span>
           <span class="sub" style="font-size:12px">${t.start ? esc(t.start.replace(/-/g, '.')) : '날짜 미정'} · ${t.people}명</span></button>
-          <span class="tag ${t.kind === 'home' ? '국내' : '해외'}">${t.kind === 'home' ? '국내' : '해외'}</span>
+          <button class="link" data-act="editTrip" data-v="${esc(t.id)}" aria-label="${esc(t.dest)} 여행 편집">편집</button>
           <button class="small muted" style="padding:6px" data-act="delTrip" data-v="${t.id}" aria-label="${esc(t.dest)} 여행 지우기">삭제</button></div>`).join('')}</div>` : '<div class="card empty">아직 여행이 없어요</div>'}
         <button class="btn line" data-act="start">+ 새 여행 만들기</button>
       </section>
@@ -462,7 +488,7 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.3.0 · 데이터는 이 휴대폰에만 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.3.1 · 데이터는 이 휴대폰에만 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -483,8 +509,75 @@
     const first = form.querySelector('input'); if (first) setTimeout(() => first.focus(), 50);
   }
 
+  function editList(title, labels, onSave) {
+    sheet(`<h2>${title}</h2><label class="field">한 줄에 항목 하나씩<textarea class="input" rows="7" name="items" maxlength="2500">${esc(labels.join('\n'))}</textarea></label>`, (f) => {
+      const list = [...new Set(f.get('items').split(/\r?\n/).map((item) => item.trim()).filter(Boolean))];
+      onSave(list);
+      save(); render();
+    });
+  }
+
   // ---------- 동작 ----------
   const actions = {
+    editTrip(v) {
+      const t = v ? store.trips.find((item) => item.id === v) : trip();
+      if (!t) return;
+      sheet(`<h2>여행 편집</h2>
+        <label class="field">여행지<input class="input" name="dest" maxlength="80" value="${esc(t.dest)}" required></label>
+        <div class="grid2"><label class="field">가는 날<input class="input" type="date" name="start" value="${esc(t.start)}"></label>
+        <label class="field">오는 날<input class="input" type="date" name="end" value="${esc(t.end)}"></label></div>
+        <label class="field">일행 인원<input class="input" type="number" name="people" min="1" max="20" value="${t.people}" required></label>`, (f) => {
+        const dest = f.get('dest').trim(), start = f.get('start'), end = f.get('end'), people = Number(f.get('people'));
+        if (!dest) { toast('여행지를 입력해 주세요'); return false; }
+        if (start && end && end < start) { toast('오는 날을 가는 날 이후로 정해 주세요'); return false; }
+        const candidate = { start, end };
+        const hiddenPlan = Object.entries(t.plan).some(([day, entries]) => Number(day) >= dayCount(candidate) && entries.length);
+        if (hiddenPlan) { toast('기간 밖 일정이 있어요. 먼저 일정을 다른 날로 옮겨 주세요'); return false; }
+        if (t.expenses.some((entry) => entry.payer >= people)) { toast('줄이려는 일행의 지출이 있어요. 먼저 결제자를 바꿔 주세요'); return false; }
+        const members = Array.from({ length: people }, (_, index) => t.members[index] || `일행${index}`);
+        Object.assign(t, { dest, start, end, people, members });
+        save(); render();
+      });
+    },
+    editTodos() {
+      const t = trip(), { st, list } = todosFor(t);
+      editList('할 일 편집', list.map(([label]) => label), (labels) => {
+        const known = new Map([...D.todos[st][t.kind === 'home' ? 'home' : 'abroad'], ...list].map((item) => [item[0], item]));
+        t.todoLists ??= {};
+        t.todoLists[st] = labels.map((label) => known.get(label) || [label, '', '']);
+      });
+    },
+    editPack() {
+      const t = trip();
+      editList('준비물 편집', packList(t).map(([label]) => label), (labels) => { t.packList = labels; });
+    },
+    editContact(v) {
+      const t = trip();
+      const contacts = t.contacts || [];
+      const old = contacts.find((contact) => contact.id === v);
+      const contact = old || {};
+      sheet(`<h2>${old ? '연락처와 링크 수정' : '연락처와 링크 추가'}</h2>
+        <label class="field">이름<input class="input" name="name" maxlength="80" value="${esc(contact.name)}" required></label>
+        <label class="field">지도에서 찾을 장소<input class="input" name="destination" maxlength="160" value="${esc(contact.destination)}"></label>
+        <label class="field">웹사이트 주소<input class="input" name="website" inputmode="url" maxlength="1000" value="${esc(contact.website)}"></label>
+        <label class="field">전화번호<input class="input" name="phone" type="tel" maxlength="36" value="${esc(contact.phone)}"></label>
+        ${old ? `<button class="btn danger" type="button" data-act="delContact" data-v="${esc(old.id)}">연락처 삭제</button>` : ''}`, (f) => {
+        const name = f.get('name').trim(), destination = f.get('destination').trim(), website = f.get('website').trim(), phone = f.get('phone').trim();
+        if (!name || !(destination || website || phone)) { toast('이름과 지도·웹사이트·전화번호 중 하나를 입력해 주세요'); return false; }
+        if (website && !websiteURL(website)) { toast('웹사이트 주소를 확인해 주세요'); return false; }
+        if (phone && !telephoneURL(phone)) { toast('전화번호를 확인해 주세요'); return false; }
+        const updated = { id: old?.id || uid(), name, destination, website, phone };
+        t.contacts = old ? contacts.map((item) => item.id === old.id ? updated : item) : [...contacts, updated];
+        save(); render();
+      });
+    },
+    delContact(v) {
+      if (!confirm('이 연락처를 지울까요?')) return;
+      const t = trip();
+      t.contacts = (t.contacts || []).filter((item) => item.id !== v);
+      document.querySelector('.sheet-bg')?.remove();
+      save(); render();
+    },
     start() { newDraft(); go('#/start/place'); },
     theme() {
       theme = theme === 'dark' ? 'light' : 'dark';
@@ -532,6 +625,7 @@
       const entry = entries.find((p) => p.id === v);
       const p = entry || {};
       sheet(`<h2>${entry ? '일정 수정' : '일정 추가'}</h2>
+        ${dayCount(t) > 1 ? `<label class="field">일정 날짜<select class="input" name="day">${Array.from({ length: dayCount(t) }, (_, i) => `<option value="${i}" ${i === day ? 'selected' : ''}>${esc(dayLabel(t, i))}</option>`).join('')}</select></label>` : ''}
         <label class="field">일정 이름<input class="input" name="place" maxlength="80" value="${esc(p.place)}" required placeholder="예: 서울역 KTX 탑승"></label>
         <div class="grid2">
           <label class="field">시작 시간<input class="input" type="time" name="time" value="${esc(p.time)}"></label>
@@ -549,7 +643,13 @@
         if (website && !websiteURL(website)) { toast('웹사이트 주소를 https:// 또는 www.로 시작해 주세요'); return false; }
         if (phone && !telephoneURL(phone)) { toast('전화번호를 확인해 주세요'); return false; }
         const updated = { ...p, id: p.id || uid(), place, time, end, website, phone, memo: f.get('memo').trim(), destination: f.get('destination').trim() };
-        t.plan[day] = entry ? entries.map((item) => item.id === p.id ? updated : item) : [...entries, updated];
+        const targetDay = f.has('day') ? Number(f.get('day')) : day;
+        if (targetDay === day && entry) t.plan[day] = entries.map((item) => item.id === p.id ? updated : item);
+        else {
+          if (entry) t.plan[day] = entries.filter((item) => item.id !== p.id);
+          t.plan[targetDay] = [...(t.plan[targetDay] || []), updated];
+        }
+        tripDay = targetDay;
         save(); render();
       });
     },
@@ -563,25 +663,37 @@
     addPack() {
       sheet('<h2>준비물 추가</h2><label class="field">이름<input class="input" name="name" maxlength="30" required></label>', (f) => {
         const t = trip(); const name = f.get('name').trim(); if (!name) return false;
-        if (!t.packExtra.includes(name)) t.packExtra.push(name); save(); render();
-      });
-    },
-    region(v) { appRegion = v; render(); },
-    addExp() {
-      const t = trip(); const k = kitOf(t);
-      const curs = [...new Set([k.currency || 'KRW', 'KRW', 'USD'])].filter(Boolean);
-      sheet(`<h2>지출 추가</h2>
-        <label class="field">어디에 썼나요<input class="input" name="title" maxlength="30" required placeholder="예: 저녁 식사"></label>
-        <div class="grid2"><label class="field">금액<input class="input" name="amount" inputmode="decimal" required placeholder="0"></label>
-        <label class="field">통화<select class="input" name="cur">${curs.map((c) => `<option>${c}</option>`).join('')}</select></label></div>
-        <label class="field">누가 냈나요<select class="input" name="payer">${t.members.map((m, i) => `<option value="${i}">${esc(m)}</option>`).join('')}</select></label>`, (f) => {
-        const amount = Number(String(f.get('amount')).replace(/[^\d.]/g, ''));
-        if (!(amount > 0)) { toast('금액을 숫자로 적어 주세요'); return false; }
-        t.expenses.push({ id: uid(), title: f.get('title').trim(), amount, cur: f.get('cur'), payer: Number(f.get('payer')) });
+        const items = t.packList ?? t.packExtra;
+        if (!items.includes(name)) items.push(name);
         save(); render();
       });
     },
-    delExp(v) { const t = trip(); t.expenses = t.expenses.filter((e) => e.id !== v); save(); render(); },
+    region(v) { appRegion = v; render(); },
+    editExp(v) {
+      const t = trip();
+      const old = t.expenses.find((entry) => entry.id === v);
+      const entry = old || {};
+      const curs = [...new Set([entry.cur, kitOf(t).currency || 'KRW', 'KRW', 'USD'])].filter(Boolean);
+      sheet(`<h2>${old ? '지출 수정' : '지출 추가'}</h2>
+        <label class="field">어디에 썼나요<input class="input" name="title" maxlength="50" value="${esc(entry.title)}" required></label>
+        <div class="grid2"><label class="field">금액<input class="input" name="amount" inputmode="decimal" value="${esc(entry.amount)}" required></label>
+        <label class="field">통화<select class="input" name="cur">${curs.map((cur) => `<option>${esc(cur)}</option>`).join('')}</select></label></div>
+        <label class="field">누가 냈나요<select class="input" name="payer">${t.members.map((member, i) => `<option value="${i}" ${i === entry.payer ? 'selected' : ''}>${esc(member)}</option>`).join('')}</select></label>
+        ${old ? `<button class="btn danger" type="button" data-act="delExp" data-v="${esc(old.id)}">지출 삭제</button>` : ''}`, (f) => {
+        const amount = Number(f.get('amount').replace(/[, ]/g, '')), title = f.get('title').trim();
+        if (!title || !Number.isFinite(amount) || amount <= 0) { toast('지출 이름과 금액을 확인해 주세요'); return false; }
+        const updated = { id: old?.id || uid(), title, amount, cur: f.get('cur'), payer: Number(f.get('payer')) };
+        t.expenses = old ? t.expenses.map((item) => item.id === old.id ? updated : item) : [...t.expenses, updated];
+        save(); render();
+      });
+    },
+    delExp(v) {
+      if (!confirm('이 지출을 지울까요?')) return;
+      const t = trip();
+      t.expenses = t.expenses.filter((entry) => entry.id !== v);
+      document.querySelector('.sheet-bg')?.remove();
+      save(); render();
+    },
     names() {
       const t = trip();
       sheet(`<h2>일행 이름</h2>${t.members.map((m, i) => `<label class="field">${i + 1}번째<input class="input" name="m${i}" maxlength="10" value="${esc(m)}" required></label>`).join('')}`, (f) => {

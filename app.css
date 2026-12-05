@@ -202,3 +202,6 @@ textarea.input { font: inherit; padding: 10px 14px; resize: vertical; }
 .diary-line textarea { padding: 10px 12px; }
 .diary-form button:disabled { opacity: .58; cursor: default; }
 @media (max-width: 380px) { nav.tabs a { font-size: 11px; } nav.tabs svg { width: 21px; height: 21px; } }
+
+.inline-tools { display: flex; flex-wrap: wrap; justify-content: end; align-items: center; gap: 0 10px; }
+.inline-tools .link { min-height: 44px; display: inline-flex; align-items: center; }
