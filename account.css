@@ -24,3 +24,7 @@ details form { padding-top: .5rem; }
 small { line-height: 1.55; }
 .account-method { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; margin-bottom:.55rem; }
 .account-method button[aria-pressed="true"] { background:#315949; color:#fff; }
+.account-hint { margin: 0; font-size: .9rem; }
+.password-field { display: grid; gap: .35rem; }
+.password-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4rem; }
+.password-control button { padding-inline: .55rem; font-size: .85rem; white-space: nowrap; }

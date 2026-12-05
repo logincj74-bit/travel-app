@@ -9,8 +9,13 @@
   const status = document.querySelector('#message');
   const params = new URLSearchParams(location.search);
   const emailField = '<label>이메일<input name="email" type="email" autocomplete="username" required></label>';
-  const passwordField = '<label>비밀번호<input name="password" type="password" autocomplete="current-password" required></label>';
-  const newPasswordField = '<label>비밀번호 (8자 이상)<input name="password" type="password" minlength="8" autocomplete="new-password" required></label>';
+  function passwordField(isSignup) {
+    const label = isSignup ? '비밀번호 (8자 이상)' : '비밀번호';
+    const attributes = isSignup ? 'minlength="8" autocomplete="new-password"' : 'autocomplete="current-password"';
+    return '<div class="password-field"><label for="account-password">' + label + '</label>' +
+      '<div class="password-control"><input id="account-password" name="password" type="password" ' + attributes + ' required>' +
+      '<button type="button" data-password-toggle aria-controls="account-password">비밀번호 보기</button></div></div>';
+  }
   const phoneField = '<label>휴대폰 번호<input name="phone" type="tel" autocomplete="tel" placeholder="010-1234-5678" required></label>';
   let user = null;
   let loggedIn = false;
@@ -65,8 +70,9 @@
           (value === 'email' ? '이메일' : '휴대폰 번호') + '</button>').join('') + '</div>';
       const identity = method === 'email' ? emailField : phoneField;
       panel.innerHTML = mode === 'signup'
-        ? section('회원가입', selector + form('signup', (method === 'email' ? emailField + phoneField : phoneField) + newPasswordField, '가입하기'))
-        : section('로그인', selector + form('login', identity + passwordField, '로그인'));
+        ? section('회원가입', selector + form('signup', (method === 'email' ? emailField + phoneField : phoneField) + passwordField(true), '가입하기'))
+        : section('로그인', '<p class="account-hint">이청 Trip에 가입할 때 선택한 방법으로 로그인해 주세요. 처음 이용하신다면 위의 회원가입을 눌러 주세요.</p>' +
+          selector + form('login', identity + passwordField(false), '로그인'));
     }
   }
 
@@ -98,7 +104,15 @@
     },
     async login(data) {
       const identity = readIdentity(data);
-      checked(await client.auth.signInWithPassword({ ...identity, password: data.get('password') }), '아이디 또는 비밀번호를 확인해 주세요.');
+      const { error } = await client.auth.signInWithPassword({ ...identity, password: data.get('password') });
+      if (error) {
+        if (error.code === 'invalid_credentials') {
+          throw new Error('로그인할 수 없어요. 여행앱에 가입한 방식과 비밀번호를 확인해 주세요. 처음이라면 회원가입을 눌러 주세요.');
+        }
+        if (error.status === 429) throw new Error('로그인 시도가 많아요. 잠시 뒤 다시 시도해 주세요.');
+        if (error.code === 'email_not_confirmed') throw new Error('아직 이메일 확인이 필요한 기존 계정이에요. 가입할 때 받은 메일을 확인해 주세요.');
+        throw new Error('로그인 서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');
+      }
       await loadMember();
       if (!loggedIn) throw new Error('로그인 상태를 확인하지 못했어요. 다시 시도해 주세요.');
       say('로그인했어요.');
@@ -138,6 +152,14 @@
     void run(event.target.dataset.action, new FormData(event.target));
   });
   panel.addEventListener('click', event => {
+    const toggle = event.target.closest('[data-password-toggle]');
+    if (toggle) {
+      const password = toggle.form.elements.namedItem('password');
+      const show = password.type === 'password';
+      password.type = show ? 'text' : 'password';
+      toggle.textContent = show ? '비밀번호 숨기기' : '비밀번호 보기';
+      return;
+    }
     const pick = event.target.closest('button[data-method]');
     if (pick && !busy) {
       method = pick.dataset.method;
