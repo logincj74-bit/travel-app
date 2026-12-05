@@ -111,7 +111,7 @@
   function showRoom() {
     back.href = 'groups.html';
     back.textContent = '‹ 내 모임 목록';
-    content.innerHTML = '<section class="group-chat" aria-labelledby="group-chat-heading"><h2 id="group-chat-heading">모임 채팅</h2>' + notifications.settingsMarkup() +
+    content.innerHTML = '<section class="group-chat" aria-labelledby="group-chat-heading"><h2 id="group-chat-heading" tabindex="-1">모임 채팅</h2>' + notifications.settingsMarkup() +
       '<button class="btn line" id="older-messages" type="button" hidden>이전 대화 보기</button>' +
       '<div class="group-messages" id="group-messages" role="log" aria-label="모임 대화" aria-live="polite"></div>' +
       '<p id="empty-chat" class="muted">첫 대화를 남겨보세요.</p>' +
@@ -374,6 +374,11 @@
         if (search) { search.open = true; search.scrollIntoView({ block:'center' }); }
       }
       await readChat();
+      if (params.has('chat')) {
+        const chatHeading = document.querySelector('#group-chat-heading');
+        chatHeading.focus({ preventScroll:true });
+        chatHeading.scrollIntoView({ block:'start' });
+      }
     } else {
       if (params.has('trash')) { await manager.showTrash(); return; }
       showList();

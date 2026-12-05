@@ -7,6 +7,12 @@
     let checking = false;
     let receiptRequest = false;
     let receiptTimer;
+    let chatView;
+    let chatVisible = false;
+    let presenceActive = false;
+    let presenceRequest = false;
+    let presenceDirty = false;
+    let pageLeaving = false;
     const displayed = new Set();
     const versions = new Set();
     const pushSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -67,6 +73,7 @@
       try {
         state = await rpc('state', { endpoint:subscription?.endpoint });
       } finally { checking = false; renderSettings(); }
+      if (room) void syncPresence();
     }
 
     async function enable() {
@@ -81,6 +88,7 @@
       } catch {
         say('기기 알림을 켜지 못했어요. 알림 허용 상태를 확인해 주세요.', true);
       } finally { renderSettings(); }
+      if (room) void syncPresence();
     }
 
     async function mute(seconds) {
@@ -148,10 +156,64 @@
       receiptTimer = setTimeout(() => { void refreshReceipts().catch(() => {}); },250);
     }
 
+    function viewingChat() {
+      return !pageLeaving && chatVisible && !document.hidden && document.hasFocus();
+    }
+
+    async function syncPresence() {
+      if (!chatView || !subscription?.endpoint || !state?.enabled) return;
+      if (presenceRequest) {
+        presenceDirty = true;
+        return;
+      }
+      const active = viewingChat();
+      if (!active && !presenceActive) return;
+      presenceRequest = true;
+      try {
+        await rpc('chat-presence', { endpoint:subscription.endpoint, view:chatView, active });
+        presenceActive = active;
+      } catch {
+        // The short server lease expires if this device loses its connection.
+      } finally {
+        presenceRequest = false;
+        if (presenceDirty) {
+          presenceDirty = false;
+          void syncPresence();
+        }
+      }
+    }
+
+    function attachPresence(list) {
+      chatView = crypto.randomUUID();
+      const area = list.closest('.group-chat');
+      const observer = new IntersectionObserver(([entry]) => {
+        chatVisible = entry.isIntersecting;
+        void syncPresence();
+      });
+      observer.observe(area);
+      let heartbeat = setInterval(syncPresence,5000);
+      const update = () => { void syncPresence(); };
+      document.addEventListener('visibilitychange',update);
+      window.addEventListener('focus',update);
+      window.addEventListener('blur',update);
+      window.addEventListener('pagehide',() => {
+        pageLeaving = true;
+        clearInterval(heartbeat);
+        update();
+      });
+      window.addEventListener('pageshow',() => {
+        if (!pageLeaving) return;
+        pageLeaving = false;
+        heartbeat = setInterval(syncPresence,5000);
+        update();
+      });
+    }
+
     function attach() {
       content.querySelector('#group-alert-enable').addEventListener('click',() => { void enable(); });
       if (!room) return;
       const list = content.querySelector('#group-messages');
+      attachPresence(list);
       list.addEventListener('scroll',scheduleReceipts,{passive:true});
       window.addEventListener('scroll',scheduleReceipts,{passive:true});
       document.addEventListener('visibilitychange',() => {
