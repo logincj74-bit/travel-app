@@ -45,25 +45,27 @@
     return 'groups.html?room=' + encodeURIComponent(id);
   }
 
-  async function refreshList() {
+  async function refreshList(force = false) {
     const list = await rpc('list');
     const active = document.querySelector('#group-list');
     const pending = document.querySelector('#group-pending');
     if (!active || !pending) return;
     const signature = JSON.stringify(list);
-    if (signature === lastList || active.contains(document.activeElement)) return;
+    if (!force && (signature === lastList || active.contains(document.activeElement) || active.querySelector('details[open]'))) return;
     lastList = signature;
     active.innerHTML = list.rooms.length ? list.rooms.map(entry =>
-      '<a class="btn line" href="' + roomLink(entry.id) + '">' + escape(entry.title) +
-      (entry.owner ? ' · 모임장' : '') + '</a>').join('') : '<p>참여한 모임이 없어요.</p>';
+      manager.entry(entry, entry.title + (entry.owner ? ' · 모임장' : ''))).join('') : '<p>참여한 모임이 없어요.</p>';
     pending.innerHTML = list.pending.map(entry =>
       '<p>' + escape(entry.title) + ' · 가입 승인 대기 중</p>').join('');
   }
 
+  const manager = window.createCollectionManager({ kind:'group', content, say, refresh: () => refreshList(true) });
+
   function showList() {
     content.innerHTML = '<section><h2>모임 만들기</h2>' +
       actionForm('create', field('모임 이름','title',80) + field('내가 쓸 이름','label',40), '새 모임 만들기') + '</section>' +
-      '<section class="group-section"><h2>내가 참여한 모임</h2><div id="group-list"></div><div id="group-pending"></div></section>';
+      '<section class="group-section"><h2>내가 참여한 모임</h2><div id="group-list"></div><div id="group-pending"></div>' +
+      manager.trashLink + '</section>';
   }
 
   function showRoom() {
@@ -295,6 +297,7 @@
       await refreshRoom(true);
       await readChat();
     } else {
+      if (params.has('trash')) { await manager.showTrash(); return; }
       showList();
       await refreshList();
       if (params.has('pending')) say('참여를 신청했어요. 모임장이 승인하면 목록에 나타나요.');

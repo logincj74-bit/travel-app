@@ -1,0 +1,13 @@
+.collection-entry { margin-block: .25rem .7rem; }
+.collection-actions { display: flex; align-items: start; flex-wrap: wrap; justify-content: end; gap: .5rem; }
+.collection-actions details[open] { flex: auto; }
+.collection-actions form.collection-inline { padding: 0; border: 0; background: transparent; }
+.collection-inline .btn { min-height: 44px; }
+.collection-actions summary { cursor: pointer; min-height: 44px; padding: .65rem .5rem; }
+.collection-choice, .shared-screen .collection-choice, .group-screen .collection-choice {
+  display: flex; align-items: center; gap: .65rem; min-height: 44px; overflow-wrap: anywhere;
+}
+.collection-choice input[type=checkbox] { width: 20px; height: 20px; flex: none; margin: 0; accent-color: var(--accent); }
+.collection-trash-item { display: flex; justify-content: space-between; align-items: center; gap: .65rem; border-top: 1px solid var(--line); }
+.collection-trash-item button { min-height: 44px; flex: none; }
+[data-collection-purge]:disabled { opacity: .5; cursor: default; }

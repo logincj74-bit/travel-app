@@ -111,6 +111,14 @@
     }
   }
 
+  const manager = window.createCollectionManager({ kind:'trip', content, say, refresh: showList });
+  async function showList() {
+    const trips = await rpc('list');
+    const list = document.querySelector('#shared-trip-list');
+    list.innerHTML = trips.length ? trips.map(t => manager.entry(t, audienceName[t.audience] + ' · ' + t.title)).join('') :
+      '<p>아직 공유 여행이 없어요.</p>';
+  }
+
   async function start() {
     try {
       inviteToken = new URLSearchParams(location.hash.slice(1)).get('invite') || sessionStorage.getItem('travel-share-invite');
@@ -129,19 +137,19 @@
       return;
     }
     if (active) { await refresh(true); return; }
+    if (new URLSearchParams(location.search).has('trash')) { await manager.showTrash(); return; }
     let savedId;
     try { savedId = sessionStorage.getItem('travel-share-local'); sessionStorage.removeItem('travel-share-local'); } catch {}
     const localTrip = readLocal(localId || savedId);
     draft = copyItems(localTrip);
-    const trips = await rpc('list');
     if (new URLSearchParams(location.search).has('pending')) say('참여를 신청했어요. 여행장이 승인하면 아래 공유 여행 목록에 표시됩니다.');
     content.innerHTML = section('공유 여행 만들기',
       '<p>선택한 여행의 일정 이름·날짜·시작 시간과 준비물을 복사해요. 개인 일기와 경비는 복사하지 않아요.</p>' +
       form('create',field('여행 이름', input('title',localTrip?.dest,'text','required maxlength="100"')) +
         field('누구와 공유하나요?','<select name="audience" required><option value="">선택해 주세요</option><option value="family">가족여행 · 초대한 가족만</option><option value="friends">친구여행 · 초대한 친구만</option></select>') +
         button('공유 여행 만들기'))) +
-      section('내가 참여한 공유 여행',trips.length ? trips.map(t => '<a class="btn line" href="?trip=' + encodeURIComponent(t.id) + '">' +
-        escape(audienceName[t.audience]) + ' · ' + escape(t.title) + '</a>').join('') : '<p>아직 공유 여행이 없어요.</p>');
+      section('내가 참여한 공유 여행', '<div id="shared-trip-list"></div>' + manager.trashLink);
+    await showList();
   }
 
   function compressPhoto(file) {
