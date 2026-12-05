@@ -117,6 +117,7 @@
     kit: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
     money: '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M16 13h2M3 10h18"/>',
     my: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+    camera: '<path d="M4 7h4l2-3h4l2 3h4a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3.5"/>',
     forward: '<path d="m9 5 7 7-7 7"/>',
     diary: '<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 8h7m-7 4h7m-7 4h4M3 7h4m-4 5h4m-4 5h4"/>',
     back: '<path d="M15 5l-7 7 7 7"/>',
@@ -347,7 +348,10 @@
               ${p.memo ? `<span class="sub schedule-note">${linkedMemo(p.memo)}</span>` : ''}
               ${planLinks(t, p)}
             </div>
-            <button class="link schedule-edit" data-act="editPlan" data-v="${esc(p.id)}" aria-label="${esc(p.place)} 일정 수정">수정</button>
+            <div class="schedule-actions">
+              <button class="link schedule-edit" data-act="editPlan" data-v="${esc(p.id)}" aria-label="${esc(p.place)} 일정 수정">수정</button>
+              <button class="link schedule-edit danger-text" data-act="delPlan" data-v="${esc(p.id)}" aria-label="${esc(p.place)} 일정 삭제">삭제</button>
+            </div>
           </article>`).join('')}</div>` : '<div class="card empty">이 날은 아직 일정이 없어요</div>'}` : `
         <div class="between"><span class="sub">준비물 ${pack.filter(([l]) => got[l]).length}/${pack.length} 완료</span><button class="link" data-act="editPack">준비물 편집</button></div>
         <div class="list">${pack.map(([l, tag]) => `<button class="item ${got[l] ? 'done' : ''}" style="min-height:44px;padding:8px 14px" data-act="pack" data-v="${esc(l)}" aria-pressed="${!!got[l]}">
@@ -465,13 +469,31 @@
   }
 
   // ---------- 마이 ----------
+  function profilePhoto(value) {
+    return typeof value === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(value) ? value : '';
+  }
+  function avatar(photo) {
+    return photo ? `<img src="${esc(photo)}" alt="프로필 사진">` : svg('my', 25);
+  }
+  function asDataURL(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  }
   function vMy() {
     const n = store.trips.length;
     const dom = store.trips.filter((t) => t.kind === 'home').length;
     return `<div class="screen">
-      <div class="row" style="padding-top:8px;gap:14px">
-        <span class="icon" style="width:56px;height:56px;border-radius:50%;background:var(--accent);font-size:22px">여</span>
-        <div class="col" style="gap:2px"><h1 style="font-size:20px">여행자님</h1><span class="sub">지금까지 여행 ${n}번 · 국내 ${dom} · 해외 ${n - dom}</span></div>
+      <div class="row account-profile">
+        <button class="profile-avatar" data-act="editProfile" aria-label="프로필 사진 편집">
+          <span class="profile-avatar-image">${avatar(profilePhoto(store.profile?.photo))}</span><span class="profile-camera">${svg('camera', 15)}</span>
+        </button>
+        <div class="col account-name"><h1>${esc((typeof store.profile?.name === 'string' && store.profile.name.trim()) || '여행자님')}</h1>
+        <span class="sub">여행 ${n}번 · 국내 ${dom} · 해외 ${n - dom}</span></div>
+        <button class="link" data-act="editProfile">프로필 편집</button>
       </div>
       <section class="col"><h2>내 여행 목록</h2>
         ${n ? `<div class="list">${store.trips.slice().reverse().map((t) => `<div class="item">
@@ -488,7 +510,7 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.3.1 · 데이터는 이 휴대폰에만 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.3.2 · 데이터는 이 휴대폰에만 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -506,7 +528,8 @@
     bg.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
     bg.addEventListener('click', (e) => { if (e.target === bg || e.target.hasAttribute('data-close')) close(); });
     form.addEventListener('submit', (e) => { e.preventDefault(); if (onSubmit(new FormData(form)) !== false) close(); });
-    const first = form.querySelector('input'); if (first) setTimeout(() => first.focus(), 50);
+    const first = form.querySelector('input:not([hidden])'); if (first) setTimeout(() => first.focus(), 50);
+    return form;
   }
 
   function editList(title, labels, onSave) {
@@ -519,6 +542,45 @@
 
   // ---------- 동작 ----------
   const actions = {
+    editProfile() {
+      const profile = store.profile || {};
+      let photo = profilePhoto(profile.photo), processing = false;
+      const form = sheet(`<h2>프로필 편집</h2>
+        <div class="profile-avatar-image profile-preview">${avatar(photo)}</div>
+        <div class="grid2 photo-controls">
+          <button class="btn line" type="button" data-source="camera">${svg('camera', 19)} 사진 촬영</button>
+          <button class="btn line" type="button" data-source="library">사진 보관함</button>
+        </div>
+        <input type="file" name="camera" accept="image/*" capture="user" hidden>
+        <input type="file" name="library" accept="image/*" hidden>
+        <button class="btn ghost" type="button" data-remove-photo ${photo ? '' : 'hidden'}>프로필 사진 빼기</button>
+        <label class="field">이름<input class="input" name="name" maxlength="30" value="${esc(profile.name)}" placeholder="여행자님"></label>
+        <p class="small muted">프로필은 이 기기의 여행앱에 저장돼요.</p>`, (f) => {
+        if (processing) return false;
+        const next = { ...profile, name: f.get('name').trim(), photo };
+        try { localStorage.setItem(KEY, JSON.stringify({ ...store, profile: next })); }
+        catch (error) { toast('프로필을 저장하지 못했어요. 기기 저장 공간을 확인해 주세요'); return false; }
+        store.profile = next;
+        toast('프로필을 저장했어요');
+        render();
+      });
+      const preview = form.querySelector('.profile-preview');
+      const remove = form.querySelector('[data-remove-photo]');
+      function refreshPhoto() { preview.innerHTML = avatar(photo); remove.hidden = !photo; }
+      form.querySelectorAll('[data-source]').forEach((button) => {
+        button.addEventListener('click', () => { if (!processing) form.elements[button.dataset.source].click(); });
+      });
+      remove.addEventListener('click', () => { if (!processing) { photo = ''; refreshPhoto(); } });
+      form.addEventListener('change', async (event) => {
+        const file = event.target.files?.[0];
+        if (!file || processing) return;
+        const submit = form.querySelector('button:not([type])');
+        processing = submit.disabled = true;
+        try { photo = await asDataURL(await window.scaleTravelPhoto(file, 360)); refreshPhoto(); }
+        catch (error) { if (form.isConnected) toast('사진을 열지 못했어요. 다른 사진을 골라 주세요'); }
+        finally { event.target.value = ''; processing = submit.disabled = false; }
+      });
+    },
     editTrip(v) {
       const t = v ? store.trips.find((item) => item.id === v) : trip();
       if (!t) return;
@@ -627,7 +689,7 @@
       sheet(`<h2>${entry ? '일정 수정' : '일정 추가'}</h2>
         ${dayCount(t) > 1 ? `<label class="field">일정 날짜<select class="input" name="day">${Array.from({ length: dayCount(t) }, (_, i) => `<option value="${i}" ${i === day ? 'selected' : ''}>${esc(dayLabel(t, i))}</option>`).join('')}</select></label>` : ''}
         <label class="field">일정 이름<input class="input" name="place" maxlength="80" value="${esc(p.place)}" required placeholder="예: 서울역 KTX 탑승"></label>
-        <div class="grid2">
+        <div class="grid2 time-fields">
           <label class="field">시작 시간<input class="input" type="time" name="time" value="${esc(p.time)}"></label>
           <label class="field">종료 시간<input class="input" type="time" name="end" value="${esc(p.end)}"></label>
         </div>
@@ -763,7 +825,7 @@
   });
 
   // ---------- 화면 전환 ----------
-  const diary = window.createDiary({ esc, notify: toast });
+  const diary = window.createDiary({ esc, notify: toast, icon: (size) => svg('camera', size) });
   const vDiary = () => `<div class="screen diary-screen">
     ${brand()}
     <div class="col"><h1>세줄일기</h1><p class="sub">오늘을 사진 한 장과 세 줄에 담아요.</p></div>

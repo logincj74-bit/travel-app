@@ -1,6 +1,30 @@
 'use strict';
 
-window.createDiary = function createDiary({ esc, notify }) {
+window.scaleTravelPhoto = async function scaleTravelPhoto(file, maxEdge = 1600) {
+    if (file.type && !file.type.startsWith('image/')) throw new Error('image type');
+    const url = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      await new Promise((resolve, reject) => {
+        image.onload = resolve;
+        image.onerror = reject;
+        image.src = url;
+      });
+      const scale = Math.min(1, maxEdge / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext('2d', { alpha: false });
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      return await new Promise((resolve, reject) => canvas.toBlob(
+        blob => blob ? resolve(blob) : reject(new Error('image conversion')), 'image/jpeg', 0.85
+      ));
+    } finally { URL.revokeObjectURL(url); }
+  };
+
+window.createDiary = function createDiary({ esc, notify, icon }) {
   const dateKey = (date = new Date()) => [date.getFullYear(), date.getMonth() + 1, date.getDate()]
     .map((part, i) => String(part).padStart(i ? 2 : 4, '0')).join('-');
   const dateLabel = (date) => {
@@ -83,7 +107,7 @@ window.createDiary = function createDiary({ esc, notify }) {
     return `<form class="diary-form col">
       <div class="diary-photo-box">${draft.photo ? imageMarkup(draft.photo, 'diary-photo') : '<p>오늘을 기억할 사진 한 장</p>'}</div>
       <div class="grid2">
-        <button class="btn line" type="button" data-diary="camera" ${draft.busy ? 'disabled' : ''}>사진 촬영</button>
+        <button class="btn line" type="button" data-diary="camera" ${draft.busy ? 'disabled' : ''}>${icon(19)} 사진 촬영</button>
         <button class="btn line" type="button" data-diary="library" ${draft.busy ? 'disabled' : ''}>사진 보관함</button>
       </div>
       <input type="file" name="camera" accept="image/*" capture="environment" hidden>
@@ -127,30 +151,6 @@ window.createDiary = function createDiary({ esc, notify }) {
     show();
   }
 
-  async function scaledPhoto(file) {
-    if (file.type && !file.type.startsWith('image/')) throw new Error('image type');
-    const url = URL.createObjectURL(file);
-    try {
-      const image = new Image();
-      await new Promise((resolve, reject) => {
-        image.onload = resolve;
-        image.onerror = reject;
-        image.src = url;
-      });
-      const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-      const context = canvas.getContext('2d', { alpha: false });
-      context.fillStyle = '#ffffff';
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      return await new Promise((resolve, reject) => canvas.toBlob(
-        blob => blob ? resolve(blob) : reject(new Error('image conversion')), 'image/jpeg', 0.85
-      ));
-    } finally { URL.revokeObjectURL(url); }
-  }
-
   function mount(node) {
     target = node;
     if (!target) { releasePreview(); return; }
@@ -181,7 +181,7 @@ window.createDiary = function createDiary({ esc, notify }) {
       if (!file || !draft || draft.busy) return;
       draft.busy = true;
       show();
-      try { draft.photo = await scaledPhoto(file); }
+      try { draft.photo = await window.scaleTravelPhoto(file); }
       catch (failure) { notify('사진을 열지 못했어요. 다른 사진이나 JPEG·PNG 파일을 골라 주세요.'); }
       finally { draft.busy = false; if (date === selected) show(); }
     });
