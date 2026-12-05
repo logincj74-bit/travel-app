@@ -69,10 +69,18 @@
       button(item ? '수정 저장' : '추가'));
   }
 
+  function placeDetails(item) {
+    const link = window.travelPlaces.mapLink(item.place_url);
+    if (!link) return '';
+    return (item.place_address ? '<small>' + escape(item.place_address) + '</small>' : '') +
+      '<a href="' + escape(link.url) + '" target="_blank" rel="noopener noreferrer">' +
+      window.travelPlaces.providers[link.provider].name + '에서 열기</a>';
+  }
+
   function collection(items,kind) {
     return items.filter(item => item.kind===kind).map(item => '<article><strong>' + escape(item.name) + '</strong><small>' +
       escape([item.day,item.at_time?.slice(0,5),item.done ? '완료' : '',item.edited_by + ' 님 수정'].filter(Boolean).join(' · ')) +
-      '</small><details><summary>편집</summary>' + itemEditor(kind,item) + '</details></article>').join('') +
+      '</small>' + placeDetails(item) + '<details><summary>편집</summary>' + itemEditor(kind,item) + '</details></article>').join('') +
       '<details><summary>' + (kind==='plan' ? '일정 추가' : '준비물 추가') + '</summary>' + itemEditor(kind) + '</details>';
   }
 

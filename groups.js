@@ -1,6 +1,9 @@
 (() => {
   'use strict';
   const api = window.travelAuth;
+  const places = window.travelPlaces;
+  let roomTrips = [];
+  let selectedPlace;
   const content = document.querySelector('#group-content');
   const title = document.querySelector('#group-heading');
   const status = document.querySelector('#message');
@@ -115,14 +118,27 @@
       '<button class="btn line" id="older-messages" type="button" hidden>이전 대화 보기</button>' +
       '<div class="group-messages" id="group-messages" role="log" aria-label="모임 대화" aria-live="polite"></div>' +
       '<p id="empty-chat" class="muted">첫 대화를 남겨보세요.</p>' +
+      '<details id="place-share"><summary>＋ 장소 공유</summary>' +
+      '<form data-action="send-place"><label>장소 검색 또는 이름<input name="name" maxlength="100" placeholder="예: 용산역 근처 한식"></label>' +
+      '<div class="group-actions">' + Object.entries(places.providers).map(([key,provider]) =>
+        '<button type="button" class="btn line" data-place-search="' + key + '">' + provider.name + '</button>').join('') + '</div>' +
+      '<label>지도 공유 링크<input name="url" maxlength="850" placeholder="지도에서 링크를 복사해 붙여넣기"></label>' +
+      '<label>주소 (선택)<input name="address" maxlength="140"></label>' +
+      '<button class="btn primary" type="submit">채팅방에 보내기</button></form></details>' +
       '<form data-action="send"><label for="group-message">메시지</label><div class="group-send">' +
       '<textarea id="group-message" name="body" rows="2" maxlength="1000" required></textarea>' + button('보내기','primary') +
-      '</div></form></section><div id="group-room-details"></div>';
+      '</div></form></section><div id="group-room-details"></div>' +
+      '<dialog id="place-schedule"><h2>모임 여행 일정에 추가</h2><form data-action="place-schedule">' +
+      '<label>모임 여행<select name="trip" required></select></label><label>일정 이름<input name="name" maxlength="160" required></label>' +
+      '<label>날짜<input name="day" type="date" required></label><label>시간 (선택)<input name="time" type="time"></label>' +
+      '<p data-place-error class="group-status" role="status" data-error></p><div class="group-actions">' +
+      '<button class="btn primary" type="submit">일정에 저장</button><button type="button" class="btn line" data-close-place>취소</button></div></form></dialog>';
     notifications.attach();
     void notifications.prepare().catch(() => {});
   }
 
   function renderDetails(view) {
+    roomTrips = view.trips;
     const memberList = view.members.map(member => '<li class="group-card"><span>' + escape(member.label) + '</span>' +
       (view.owner ? '<div class="group-actions">' + actionForm('remove','','내보내기',member.id,'member') + '</div>' : '') + '</li>').join('');
     const requests = view.requests.map(request => '<div class="group-card"><span>' + escape(request.label) + '</span>' +
@@ -178,7 +194,29 @@
     label.textContent = message.mine ? message.label + ' · 나' : message.label;
     const body = document.createElement('div');
     body.className = 'group-message-body';
-    body.textContent = message.body;
+    const place = places.fromMessage(message.body);
+    if (place) {
+      const heading = document.createElement('b');
+      heading.textContent = place.name;
+      const address = document.createElement('span');
+      address.textContent = place.address;
+      const link = document.createElement('a');
+      link.href = place.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = places.providers[place.provider].name + (place.search ? ' 검색 결과 보기' : '에서 열기');
+      const schedule = document.createElement('button');
+      schedule.type = 'button';
+      schedule.className = 'btn line';
+      schedule.textContent = '여행 일정에 추가';
+      schedule.addEventListener('click', () => openPlaceSchedule(place));
+      body.classList.add('group-place-card');
+      body.append(heading);
+      if (place.address) body.append(address);
+      body.append(link,schedule);
+    } else {
+      body.textContent = message.body;
+    }
     const time = document.createElement('small');
     time.textContent = timeFormat.format(new Date(message.at));
     const meta = document.createElement('div');
@@ -268,7 +306,38 @@
     }
   }
 
+  function openPlaceSchedule(place) {
+    if (!roomTrips.length) {
+      say('먼저 이 모임에 공동 여행을 만들어 주세요.',true);
+      document.querySelector('#group-add-trip')?.scrollIntoView({block:'center'});
+      return;
+    }
+    const dialog = document.querySelector('#place-schedule');
+    const form = dialog.querySelector('form');
+    form.reset();
+    form.elements.trip.replaceChildren(...roomTrips.map(trip => new Option(trip.title,trip.id)));
+    form.elements.name.value = place.name;
+    const now = new Date();
+    form.elements.day.value = new Date(now - now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+    dialog.querySelector('[data-place-error]').textContent = '';
+    selectedPlace = {...place,requestId:crypto.randomUUID()};
+    dialog.showModal();
+  }
+
   content.addEventListener('click', event => {
+    const search = event.target.closest('[data-place-search]');
+    if (search) {
+      const form = search.form;
+      const query = form.elements.name.value.trim();
+      if (!query) {
+        form.elements.name.setCustomValidity('검색할 장소 이름이나 지역을 적어 주세요.');
+        form.elements.name.reportValidity();
+        form.elements.name.setCustomValidity('');
+        return;
+      }
+      window.open(places.providers[search.dataset.placeSearch].search(query),'_blank','noopener,noreferrer');
+    }
+    if (event.target.closest('[data-close-place]') && !busy) document.querySelector('#place-schedule').close();
     if (event.target.closest('#older-messages')) void readChat('older').catch(error => fail(error,'messages'));
   });
   content.addEventListener('input', event => {
@@ -283,8 +352,28 @@
     if (busy) return;
     const form = event.target;
     const action = form.dataset.action;
+    const sending = action === 'send' || action === 'send-place';
     const fields = Object.fromEntries(new FormData(form));
-    if (action === 'send') {
+    if (action === 'send-place') {
+      const entered = fields.url.trim();
+      const name = fields.name.trim();
+      const link = entered ? places.mapLink(entered) : null;
+      if (!link || (entered && !name)) {
+        const input = link ? form.elements.name : form.elements.url;
+        input.setCustomValidity(link ? '채팅방에 표시할 장소 이름을 적어 주세요.' : '네이버지도, 카카오맵 또는 구글 지도의 공유 링크를 붙여넣어 주세요.');
+        input.reportValidity();
+        input.setCustomValidity('');
+        return;
+      }
+      fields.body = places.encodePlace({url:link.url,name,address:fields.address.trim(),search:false});
+      if (!fields.body) {
+        form.elements.url.setCustomValidity('장소 카드가 너무 길어요. 지도 앱에서 짧은 공유 링크를 복사해 주세요.');
+        form.elements.url.reportValidity();
+        form.elements.url.setCustomValidity('');
+        return;
+      }
+    }
+    if (sending) {
       fields.body = fields.body.trim();
       if (!fields.body) return;
       if (messageAttempt?.body !== fields.body) messageAttempt = {body:fields.body,id:crypto.randomUUID()};
@@ -313,7 +402,24 @@
         if (directAction === 'decline') await refreshInbox();
         return;
       }
-      const result = await rpc(action,fields);
+      if (action === 'place-schedule') {
+        const errorLine = form.querySelector('[data-place-error]');
+        errorLine.textContent = '';
+        const {error} = await api.rpc('travel_shared_action',{input:{
+          ...fields,action:'place-add',source_room:room,place_url:selectedPlace.url,
+          place_address:selectedPlace.address,request_id:selectedPlace.requestId,
+        }});
+        if (error) {
+          errorLine.textContent = '일정을 저장할 수 없어요. 여행 권한과 연결 상태를 확인한 뒤 다시 시도해 주세요.';
+        } else {
+          form.closest('dialog').close();
+          say('공동 일정표에 장소를 추가했어요.');
+        }
+        return;
+      }
+      const result = sending
+        ? await rpc('send',{body:fields.body,client_message_id:fields.client_message_id})
+        : await rpc(action,fields);
       if (action === 'create') { location.assign(roomLink(result.id) + '&invite=1'); return; }
       if (action === 'trip') { location.assign('shared.html?trip=' + encodeURIComponent(result.id)); return; }
       if (action === 'leave' || action === 'join') {
@@ -321,11 +427,12 @@
         location.assign(result.joined ? roomLink(result.id) : 'groups.html' + (action === 'join' ? '?pending=1' : ''));
         return;
       }
-      if (action === 'send') {
+      if (sending) {
         form.reset();
+        if (action === 'send-place') form.closest('details').open = false;
         messageAttempt = null;
         await readChat().catch(error => fail(error,'messages'));
-        chatInput.focus();
+        chatInput?.focus();
         return;
       }
       await refreshRoom(true);
