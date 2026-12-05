@@ -117,7 +117,7 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; 
 .progress i { display: block; height: 100%; background: var(--accent); }
 .back { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; margin-left: -12px; }
 
-nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--deep); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 8px 4px calc(8px + var(--safe-b)); max-width: 760px; margin: 0 auto; z-index: 10; }
+nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--deep); display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 8px 4px calc(8px + var(--safe-b)); max-width: 760px; margin: 0 auto; z-index: 10; }
 nav.tabs a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px 0; color: var(--nav); font-size: 12px; }
 nav.tabs a.on { color: var(--accent); background: var(--soft); border-radius: 12px; font-weight: 700; }
 
@@ -174,3 +174,31 @@ textarea.input { font: inherit; padding: 10px 14px; resize: vertical; }
 .contact-card[href] b, .contact-action { color: var(--accent); }
 .contact-card[href] b { text-decoration: underline; text-underline-offset: 3px; }
 .contact-action { font-size: 13px; }
+
+.travel-controls {
+  position: sticky; top: 0; z-index: 11; display: flex; align-items: center; gap: 4px;
+  padding: var(--safe-t) clamp(12px, 4vw, 32px) 0; background: var(--page); border-bottom: 1px solid var(--line);
+}
+.travel-controls button, .travel-controls a {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 44px; padding: 0 9px; color: var(--accent); font-weight: 700; font-size: 13px; border-radius: 9px;
+}
+.travel-controls button:disabled { opacity: .5; cursor: default; }
+.travel-controls a { margin-left: auto; }
+#app > .screen, #app > .welcome { padding-top: 16px; }
+.diary-screen { max-width: 650px; width: 100%; align-self: center; }
+#diary-view { gap: 14px; }
+.diary-picker { align-items: end; }
+.diary-picker .field { flex: 1 1 0; min-width: 0; }
+.diary-picker .input { padding-inline: 8px; }
+.diary-form { gap: 12px; }
+.diary-photo-box { display: grid; place-items: center; min-height: 140px; background: var(--soft); color: var(--muted); border-radius: 16px; overflow: hidden; text-align: center; }
+.diary-photo-box p { padding: 16px; }
+.diary-photo { display: block; width: 100%; max-height: 60vh; object-fit: contain; }
+.diary-page { overflow: hidden; border: 1px solid var(--line); background: var(--card); border-radius: 16px; }
+.diary-writing { display: grid; gap: 12px; padding: clamp(26px, 7vw, 55px) clamp(18px, 6vw, 38px); line-height: 1.85; font: 1.1rem/1.85 ui-serif, "AppleMyungjo", "Batang", serif; }
+.diary-writing p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.diary-page time { display: block; text-align: right; margin: 0 clamp(18px, 6vw, 38px) 26px; color: var(--muted); font-size: 14px; }
+.diary-line textarea { padding: 10px 12px; }
+.diary-form button:disabled { opacity: .58; cursor: default; }
+@media (max-width: 380px) { nav.tabs a { font-size: 11px; } nav.tabs svg { width: 21px; height: 21px; } }

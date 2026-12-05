@@ -103,6 +103,8 @@
     kit: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
     money: '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M16 13h2M3 10h18"/>',
     my: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+    forward: '<path d="m9 5 7 7-7 7"/>',
+    diary: '<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 8h7m-7 4h7m-7 4h4M3 7h4m-4 5h4m-4 5h4"/>',
     back: '<path d="M15 5l-7 7 7 7"/>',
     moon: '<path d="M21 13a9 9 0 0 1-10-10 9 9 0 1 0 10 10z"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>',
@@ -110,9 +112,9 @@
     plane: '<path d="M2 16l20-8-8 14-2-6z"/><path d="M12 16l10-8"/>'
   };
   const svg = (k, s) => `<svg width="${s || 24}" height="${s || 24}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[k]}</svg>`;
+  const menus = [['home', '홈'], ['trip', '내 여행'], ['kit', '생존 키트'], ['money', '경비'], ['diary', '세줄일기'], ['my', '마이']];
   function tabs(active) {
-    const t = [['home', '홈'], ['trip', '내 여행'], ['kit', '생존 키트'], ['money', '경비'], ['my', '마이']];
-    return `<nav class="tabs" aria-label="메뉴">${t.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}" ${k === active ? 'aria-current="page"' : ''}>${svg(k)}${l}</a>`).join('')}</nav>`;
+    return `<nav class="tabs" aria-label="메뉴">${menus.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}" ${k === active ? 'aria-current="page"' : ''}>${svg(k)}${l}</a>`).join('')}</nav>`;
   }
 
   function brand(backToHome = true) {
@@ -132,6 +134,7 @@
         <h1>다음 여행을<br>준비해 볼까요?</h1>
         <p>일정표, 준비물, 경비를<br>여행별로 한곳에 모아 보세요.</p>
         <button class="btn primary" data-act="start">시작하기</button>
+        <a class="btn line" href="#/diary">세줄일기</a>
         ${store.trips.length ? '<a class="btn ghost" href="#/home">내 여행으로 가기</a>' : ''}
       </div>
       <div class="welcome-tools">
@@ -459,7 +462,7 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.2.1 · 데이터는 이 휴대폰에만 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.3.0 · 데이터는 이 휴대폰에만 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -620,11 +623,24 @@
   }
 
   document.addEventListener('click', (e) => {
+    if (e.defaultPrevented) return;
+    const control = e.target.closest('[data-history]');
+    if (control) {
+      const direction = Number(control.dataset.history);
+      if (!control.disabled) history.go(direction);
+      return;
+    }
     const el = e.target.closest('[data-act]');
-    if (!el) return;
-    e.preventDefault();
-    const fn = actions[el.dataset.act];
-    if (fn) fn(el.dataset.v);
+    if (el) {
+      e.preventDefault();
+      actions[el.dataset.act]?.(el.dataset.v);
+      return;
+    }
+    const link = e.target.closest('a[href^="#/"]');
+    if (link && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      go(link.getAttribute('href'));
+    }
   });
   document.addEventListener('input', (e) => {
     if (e.target.id === 'destInput') {
@@ -635,20 +651,116 @@
   });
 
   // ---------- 화면 전환 ----------
-  const routes = { '/welcome': vWelcome, '/start/place': vPlace, '/start/when': vWhen, '/home': vHome, '/trip': vTrip, '/kit': vKit, '/apps': vApps, '/money': vMoney, '/my': vMy };
-  function go(h) { if (location.hash === h) render(); else location.hash = h; }
+  const diary = window.createDiary({ esc, notify: toast });
+  const vDiary = () => `<div class="screen diary-screen">
+    ${brand()}
+    <div class="col"><h1>세줄일기</h1><p class="sub">오늘을 사진 한 장과 세 줄에 담아요.</p></div>
+    <div id="diary-view" class="col"></div>
+  </div>${tabs('diary')}`;
+  const routes = {
+    '/welcome': vWelcome, '/start/place': vPlace, '/start/when': vWhen, '/home': vHome,
+    '/trip': vTrip, '/kit': vKit, '/apps': vApps, '/money': vMoney, '/diary': vDiary, '/my': vMy
+  };
+  const historyKey = 'travel-navigation';
+  const homeRoute = () => store.trips.length ? '/home' : '/welcome';
+  const currentRoute = () => {
+    const route = location.hash.slice(1);
+    return Object.hasOwn(routes, route) ? route : homeRoute();
+  };
+
+  let journal;
+  try { journal = JSON.parse(sessionStorage.getItem(historyKey)); } catch (e) {}
+  const seen = history.state?.travel;
+  let trail = seen?.id && journal?.id === seen.id && Number.isInteger(journal.end)
+    && Number.isInteger(seen.index) && seen.index >= 0 && seen.index <= journal.end ? journal : { id: uid(), end: 0 };
+  let position = trail === journal ? seen.index : 0;
+  function markHistory() {
+    history.replaceState({ travel: { id: trail.id, index: position } }, '');
+    try { sessionStorage.setItem(historyKey, JSON.stringify(trail)); } catch (e) {}
+  }
+  markHistory();
+
+  function go(hash) {
+    const route = hash.slice(1);
+    if (route !== currentRoute()) {
+      position++;
+      trail.end = position;
+      history.pushState({ travel: { id: trail.id, index: position } }, '', hash);
+      try { sessionStorage.setItem(historyKey, JSON.stringify(trail)); } catch (e) {}
+    }
+    render();
+  }
+
   let lastRoute = '';
   function render() {
-    let r = location.hash.replace(/^#/, '') || '';
-    if (!routes[r]) r = store.trips.length ? '/home' : '/welcome';
-    if (r.startsWith('/start') && !draft) newDraft();
-    const html = routes[r]();
+    const route = currentRoute();
+    if (route.startsWith('/start') && !draft) newDraft();
+    const html = routes[route]();
+    const home = homeRoute();
     $app.className = html.includes('class="tabs"') ? 'with-nav' : '';
-    $app.innerHTML = html;
-    if (r !== lastRoute) { window.scrollTo(0, 0); lastRoute = r; }
+    $app.innerHTML = `<nav class="travel-controls" aria-label="화면 이동">
+      <button type="button" data-history="-1" ${position === 0 ? 'disabled' : ''}>${svg('back', 17)}<span>뒤로</span></button>
+      <button type="button" data-history="1" ${position >= trail.end ? 'disabled' : ''}>${svg('forward', 17)}<span>앞으로</span></button>
+      <a href="#${home}" aria-label="홈 화면 가기">${svg('home', 17)}<span>홈 화면</span></a>
+    </nav>${html}`;
+    diary.mount($app.querySelector('#diary-view'));
+    if (route !== lastRoute) {
+      document.querySelector('.sheet-bg')?.remove();
+      window.scrollTo(0, 0);
+      lastRoute = route;
+    }
     document.title = D.appName;
   }
-  window.addEventListener('hashchange', render);
+
+  function locationChanged() {
+    const target = history.state?.travel;
+    if (target?.id === trail.id && Number.isInteger(target.index)) position = target.index;
+    else {
+      trail = { id: uid(), end: 0 };
+      position = 0;
+      markHistory();
+    }
+    render();
+  }
+
+  let gesture = null;
+  let suppressClickUntil = 0;
+  $app.addEventListener('click', (event) => {
+    if (event.detail && Date.now() < suppressClickUntil) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, true);
+  $app.addEventListener('touchstart', (event) => {
+    gesture = null;
+    if (event.touches.length !== 1 || document.querySelector('.sheet-bg')
+      || event.target.closest('input, textarea, select, [contenteditable], .day-picker')) return;
+    const route = currentRoute();
+    const index = route === '/welcome' ? 0 : menus.findIndex(([key]) => '/' + key === route);
+    if (index < 0) return;
+    const touch = event.touches[0];
+    gesture = { x: touch.clientX, y: touch.clientY, id: touch.identifier, index, route, started: Date.now() };
+  }, { passive: true });
+  $app.addEventListener('touchcancel', () => { gesture = null; }, { passive: true });
+  $app.addEventListener('touchend', (event) => {
+    const start = gesture;
+    gesture = null;
+    if (!start || start.route !== currentRoute() || event.touches.length || Date.now() - start.started > 700
+      || window.getSelection()?.toString()) return;
+    const touch = Array.from(event.changedTouches).find(({ identifier }) => identifier === start.id);
+    if (!touch) return;
+    const x = touch.clientX - start.x, y = touch.clientY - start.y;
+    if (Math.abs(x) < 58 || Math.abs(x) < Math.abs(y) * 1.65) return;
+    const next = menus[start.index + (x < 0 ? 1 : -1)];
+    if (!next) return;
+    suppressClickUntil = Date.now() + 350;
+    go(next[0] === 'home' ? '#' + homeRoute() : '#/' + next[0]);
+  }, { passive: true });
+
+  window.addEventListener('popstate', locationChanged);
+  window.addEventListener('hashchange', () => {
+    if (currentRoute() !== lastRoute) locationChanged();
+  });
   render();
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
