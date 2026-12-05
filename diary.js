@@ -93,14 +93,25 @@ window.createDiary = function createDiary({ esc, notify, icon }) {
     if (!target?.isConnected) return;
     const draft = drafts.get(selected);
     target.innerHTML = `
-      <div class="between diary-picker">
-        <label class="field">기록 날짜<input class="input" type="date" name="date" min="1900-01-01" max="${dateKey()}" value="${selected}" ${draft?.busy ? 'disabled' : ''}></label>
-        ${entries.length ? `<label class="field">지난 일기<select class="input" name="archive" ${draft?.busy ? 'disabled' : ''}><option value="">날짜 선택</option>
-          ${entries.map(date => `<option value="${date}" ${date === selected ? 'selected' : ''}>${dateLabel(date)}</option>`).join('')}</select></label>` : ''}
-      </div>
+      ${entries.length ? `<div class="diary-picker"><label class="field">지난 일기<select class="input" name="archive" ${draft?.busy ? 'disabled' : ''}><option value="">날짜 선택</option>
+        ${entries.map(date => `<option value="${date}" ${date === selected ? 'selected' : ''}>${dateLabel(date)}</option>`).join('')}</select></label></div>` : ''}
       ${loading ? '<p class="card" role="status">일기를 불러오는 중이에요.</p>' : error ? `<p class="card" role="alert">${error}</p><button class="btn line" data-diary="retry">다시 불러오기</button>`
         : draft ? editor(draft) : saved ? reading() : ''}
       <p class="small muted">일기와 사진은 이 기기의 브라우저에 저장돼요.</p>`;
+    const writing = target.querySelector('[name="writing"]');
+    if (writing) fitPaper(writing);
+  }
+
+  function fitPaper(textarea) {
+    textarea.style.height = 'auto';
+    textarea.style.height = textarea.scrollHeight + 'px';
+  }
+
+  function dateField(disabled) {
+    return `<label class="diary-date">
+      <span>${dateLabel(selected)}</span>
+      <input type="date" aria-label="기록 날짜" name="date" min="1900-01-01" max="${dateKey()}" value="${selected}" ${disabled ? 'disabled' : ''}>
+    </label>`;
   }
 
   function editor(draft) {
@@ -112,7 +123,15 @@ window.createDiary = function createDiary({ esc, notify, icon }) {
       </div>
       <input type="file" name="camera" accept="image/*" capture="environment" hidden>
       <input type="file" name="library" accept="image/*" hidden>
-      ${draft.lines.map((line, i) => `<label class="field diary-line">${i + 1}번째 줄<textarea class="input" rows="2" maxlength="160" name="line${i}" ${draft.saving ? 'disabled' : ''}>${esc(line)}</textarea></label>`).join('')}
+      <div class="diary-paper">
+        <label class="sr-only" for="diary-writing">세 줄 일기</label>
+        <textarea id="diary-writing" name="writing" class="diary-ruled" rows="3" maxlength="482" placeholder="오늘의 이야기를 세 줄로 남겨 보세요." ${draft.saving ? 'disabled' : ''}>${esc(draft.lines.join('\n'))}</textarea>
+        <div class="diary-signature">
+          ${dateField(draft.busy)}
+          <span aria-hidden="true">/</span>
+          <input type="text" name="place" aria-label="기록 장소" maxlength="45" placeholder="장소에서" value="${esc(draft.place)}" ${draft.saving ? 'disabled' : ''}>
+        </div>
+      </div>
       <div class="${saved ? 'grid2' : ''}">
         ${saved ? `<button class="btn ghost" type="button" data-diary="cancel" ${draft.busy ? 'disabled' : ''}>취소</button>` : ''}
         <button class="btn primary" type="submit" ${draft.busy ? 'disabled' : ''}>${draft.saving ? '저장 중…' : draft.busy ? '사진 준비 중…' : '일기 저장'}</button>
@@ -123,10 +142,18 @@ window.createDiary = function createDiary({ esc, notify, icon }) {
   function reading() {
     return `<article class="diary-page">
       ${imageMarkup(saved.photo, 'diary-photo')}
-      <div class="diary-writing">${saved.lines.filter(Boolean).map(line => `<p>${esc(line)}</p>`).join('')}</div>
-      <time datetime="${saved.date}">${dateLabel(saved.date)}</time>
+      <div class="diary-paper">
+        <div class="diary-ruled diary-ruled-reading">${esc(saved.lines.join('\n'))}</div>
+        <div class="diary-signature">
+          <time datetime="${saved.date}">${dateLabel(saved.date)}</time>
+          ${saved.place ? `<span aria-hidden="true">/</span><span>${esc(saved.place)}</span>` : ''}
+        </div>
+      </div>
     </article>
-    <button class="btn line" data-diary="edit">일기 수정</button>`;
+    <div class="grid2">
+      <button class="btn line" data-diary="edit">일기 수정</button>
+      <label class="btn line diary-date diary-new-date"><span>다른 날짜</span><input type="date" aria-label="다른 날짜" name="date" min="1900-01-01" max="${dateKey()}" value="${selected}"></label>
+    </div>`;
   }
 
   async function openDate(date) {
@@ -142,7 +169,7 @@ window.createDiary = function createDiary({ esc, notify, icon }) {
       if (token !== selection) return;
       entries = result.keys.sort().reverse();
       saved = result.entry;
-      if (!saved && !drafts.has(date)) drafts.set(date, { lines: ['', '', ''], photo: null });
+      if (!saved && !drafts.has(date)) drafts.set(date, { lines: [], photo: null, place: '' });
     } catch (failure) {
       if (token !== selection) return;
       error = '이 브라우저의 일기 저장 공간을 열지 못했어요.';
@@ -160,14 +187,20 @@ window.createDiary = function createDiary({ esc, notify, icon }) {
       if (action === 'camera' || action === 'library') view.querySelector(`[name="${action}"]`)?.click();
       if (action === 'retry') openDate(selected);
       if (action === 'edit' && saved) {
-        drafts.set(selected, { photo: saved.photo, lines: [...saved.lines] });
+        drafts.set(selected, { photo: saved.photo, lines: [...saved.lines], place: saved.place || '' });
         show();
       }
       if (action === 'cancel') { drafts.delete(selected); show(); }
     });
     view.addEventListener('input', ({ target: input }) => {
       const draft = drafts.get(selected);
-      if (draft && /^line[0-2]$/.test(input.name)) draft.lines[Number(input.name.at(-1))] = input.value;
+      if (!draft) return;
+      if (input.name === 'place') draft.place = input.value;
+      if (input.name === 'writing') {
+        draft.lines = input.value.split('\n');
+        input.setCustomValidity(draft.lines.length > 3 ? '줄바꿈은 두 번까지 넣을 수 있어요.' : '');
+        fitPaper(input);
+      }
     });
     view.addEventListener('change', async ({ target: input }) => {
       if (input.name === 'date' || input.name === 'archive') {
@@ -193,7 +226,7 @@ window.createDiary = function createDiary({ esc, notify, icon }) {
       if (!draft.photo) { notify('사진을 한 장 담아 주세요'); return; }
       const lines = draft.lines.map(line => line.trim());
       if (!lines.some(Boolean)) { notify('오늘의 이야기를 한 줄 이상 적어 주세요'); return; }
-      const entry = { date, photo: draft.photo, lines };
+      const entry = { date, photo: draft.photo, lines, place: (draft.place || '').trim() };
       draft.saving = draft.busy = true;
       show();
       try {
