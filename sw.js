@@ -1,6 +1,6 @@
 // 오프라인에서도 열리도록 앱 파일을 저장해 둬요.
 // 앱 파일을 고쳐서 다시 올릴 때는 VERSION 숫자를 하나 올리세요.
-const VERSION = 'v0.1.0';
+const VERSION = 'v0.2.0';
 const CACHE = 'travel-' + VERSION;
 const FILES = [
   './', 'index.html', 'app.css', 'data.js', 'app.js', 'manifest.webmanifest',

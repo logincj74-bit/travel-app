@@ -2,6 +2,14 @@
   'use strict';
   const D = window.DATA;
   const KEY = 'travel-app-v1';
+  const THEME_KEY = 'travel-app-theme';
+  let theme = 'light';
+  try { if (localStorage.getItem(THEME_KEY) === 'dark') theme = 'dark'; } catch (e) {}
+  function applyTheme() {
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#202724' : '#F3F1E9';
+  }
+  applyTheme();
   const $app = document.getElementById('app');
 
   // ---------- 저장 ----------
@@ -19,7 +27,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const num = (n) => Math.round(n).toLocaleString('ko-KR');
-  const ICON_COLORS = ['#8BE31F', '#6F8DFF', '#ECE8E1', '#B7F06A', '#A9BCFF', '#D9D3C7'];
+  const ICON_COLORS = ['#DCE6DB', '#DDE7EB', '#E9E0D3', '#E6E1EC', '#E4E7D5', '#ECDDDA'];
   const iconColor = (name) => ICON_COLORS[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % ICON_COLORS.length];
   const appIcon = (name, cls) => `<span class="icon ${cls || ''}" style="background:${iconColor(name)}" aria-hidden="true">${esc([...name][0])}</span>`;
   function parseDate(s) { if (!s) return null; const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
@@ -68,6 +76,9 @@
     money: '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M16 13h2M3 10h18"/>',
     my: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
     back: '<path d="M15 5l-7 7 7 7"/>',
+    moon: '<path d="M21 13a9 9 0 0 1-10-10 9 9 0 1 0 10 10z"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>',
+    pin: '<path d="M20 10c0 5-8 10-8 10S4 15 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="2"/>',
     plane: '<path d="M2 16l20-8-8 14-2-6z"/><path d="M12 16l10-8"/>'
   };
   const svg = (k, s) => `<svg width="${s || 24}" height="${s || 24}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[k]}</svg>`;
@@ -76,25 +87,28 @@
     return `<nav class="tabs" aria-label="메뉴">${t.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}" ${k === active ? 'aria-current="page"' : ''}>${svg(k)}${l}</a>`).join('')}</nav>`;
   }
 
+  function brand(backToHome = true) {
+    const mark = `<span class="brand-mark">${svg('plane', 19)}</span><span>${esc(D.appName)}</span>`;
+    return `<header class="app-header">${backToHome ? `<a class="brand" href="#/home">${mark}</a>` : `<div class="brand">${mark}</div>`}
+      <button class="theme-button" data-act="theme" aria-label="${theme === 'dark' ? '밝은 화면으로 전환' : '어두운 화면으로 전환'}">${svg(theme === 'dark' ? 'sun' : 'moon', 19)}</button></header>`;
+  }
+
   // ---------- 시작 화면 ----------
   let draft = null;
   function newDraft() { draft = { kind: 'abroad', dest: '도쿄', country: 'japan', start: '', end: '', people: 2, who: { '친구': true } }; }
 
   function vWelcome() {
     return `<div class="welcome">
-      <div class="col" style="gap:16px">
-        <span class="logo">${svg('plane', 30)}</span>
-        <div style="font-size:15px;font-weight:700;opacity:.85">${esc(D.appName)}</div>
-        <h1>여행 단계마다<br><span class="lime">필요한 것만</span><br>딱 맞게</h1>
-        <p class="muted" style="font-size:15px;line-height:1.6">준비부터 현지, 귀국 후 정산까지.<br>국내 여행도 해외 여행도 한 앱으로.</p>
-      </div>
-      <div class="col" style="gap:10px">
-        ${[['지금 할 일을 알아서 알려줘요', '출발 날짜에 맞춰 홈 화면이 바뀌어요'], ['여행지 생존 키트', '긴급번호, 필수 앱, 현지 정보를 한 장에'], ['일행 경비 자동 정산', '누가 누구에게 얼마 보낼지 계산해요']]
-          .map(([a, b]) => `<div class="card col" style="gap:2px"><b>${a}</b><span class="sub">${b}</span></div>`).join('')}
-      </div>
-      <div class="col" style="margin-top:auto;gap:6px">
+      ${brand(false)}
+      <div class="welcome-intro">
+        <h1>다음 여행을<br>준비해 볼까요?</h1>
+        <p>일정표, 준비물, 경비를<br>여행별로 한곳에 모아 보세요.</p>
         <button class="btn primary" data-act="start">시작하기</button>
         ${store.trips.length ? '<a class="btn ghost" href="#/home">내 여행으로 가기</a>' : ''}
+      </div>
+      <div class="welcome-tools">
+        ${[['trip', '일정과 길찾기', '날짜별로 동선을 정리해요.'], ['kit', '준비물과 현지 정보', '필요한 정보를 출발 전에 챙겨요.'], ['money', '경비와 정산', '여행 중 쓴 돈을 기록해요.']]
+          .map(([icon, title, detail]) => `<div class="card row"><span class="brand-mark">${svg(icon, 19)}</span><div class="col"><b>${title}</b><span class="sub">${detail}</span></div></div>`).join('')}
       </div>
     </div>`;
   }
@@ -160,32 +174,44 @@
   function vHome() {
     const t = trip(); if (!t) return vNoTrip('home');
     const { st, list } = todosFor(t);
-    const order = ['prep', 'depart', 'onsite', 'after'], names = ['준비', '출국', '현지', '귀국'];
+    const order = ['prep', 'depart', 'onsite', 'after'];
+    const names = t.kind === 'home' ? ['준비', '출발', '여행 중', '여행 후'] : ['준비', '출국', '현지', '귀국'];
     const si = order.indexOf(st);
     const done = (t.todosDone[st] || {});
     const doneN = list.filter((x) => done[x[0]]).length;
     const n = nights(t);
     const appNames = kitOf(t).apps;
-    return `<div class="screen">
-      <div class="between" style="padding-top:8px"><span class="sub" style="font-size:14px">안녕하세요, 여행자님</span><a class="link" href="#/my">여행 바꾸기</a></div>
-      <section class="hero">
+    const start = parseDate(t.start);
+    const focusDay = Math.max(0, start ? Math.round((today() - start) / DAY) : 0);
+    const nextDay = Object.keys(t.plan).map(Number).filter((day) => day >= focusDay && day < dayCount(t))
+      .sort((a, b) => a - b).find((day) => orderedPlan(t, day).some((p) => !p.done));
+    const next = nextDay == null ? null : orderedPlan(t, nextDay).find((p) => !p.done);
+    return `<div class="screen dashboard">
+      ${brand()}
+      <div class="between dashboard-title"><h1>여행 홈</h1><a class="link" href="#/my">여행 바꾸기</a></div>
+      <section class="hero dashboard-hero">
         <div class="between" style="align-items:flex-start">
           <div class="col" style="gap:4px">
             <span class="pill">${t.kind === 'home' ? '국내' : '해외'} · ${t.people}명</span>
-            <h1>${esc(t.dest)}${n != null ? ` ${n}박 ${n + 1}일` : ''}</h1>
-            <span style="font-size:13px;opacity:.8">${t.start ? esc(t.start.replace(/-/g, '.')) + ' – ' + esc((t.end || '').replace(/-/g, '.')) : '날짜를 정해 주세요'}</span>
+            <h2>${esc(t.dest)}</h2>
+            <span class="sub">${esc(dateRange(t))}${n === 0 ? ' · 당일치기' : n == null ? '' : ` · ${n}박 ${n + 1}일`}</span>
           </div>
           <div style="text-align:right"><div style="font-size:30px;font-weight:900;letter-spacing:-0.02em;line-height:1">${dday(t) || '-'}</div></div>
         </div>
         <div class="stages">${names.map((nm, i) => `<div class="${i === si ? 'on' : i < si ? 'past' : ''}">${nm}</div>`).join('')}</div>
       </section>
-      <section class="col" style="gap:10px">
+      <section class="col dashboard-next">
+        <div class="between"><h2>다음 일정</h2><button class="link" data-act="openPlan" data-v="${nextDay ?? Math.min(focusDay, dayCount(t) - 1)}">일정표 보기</button></div>
+        ${next ? `<div class="card col"><span class="sub">${esc(dayLabel(t, nextDay))} · ${esc(planTime(next))}</span><strong>${esc(next.place)}</strong>${next.memo ? `<span class="sub">${esc(next.memo)}</span>` : ''}${mapLink(t, next)}</div>`
+          : `<div class="card col"><span class="sub">${st === 'after' ? '여행 기간이 지났어요.' : '예정된 일정이 없어요.'}</span>${st === 'after' ? '' : `<button class="btn line" data-act="openPlan" data-v="${Math.min(focusDay, dayCount(t) - 1)}">일정 등록하기</button>`}</div>`}
+      </section>
+      <section class="col dashboard-todos" style="gap:10px">
         <div class="between"><h2>지금 할 일</h2><span class="sub" style="font-size:12px">${names[si]} 단계 · ${doneN}/${list.length} 완료</span></div>
         <div class="list">${list.map(([title, sub, app]) => `<button class="item ${done[title] ? 'done' : ''}" data-act="todo" data-v="${esc(title)}" aria-pressed="${!!done[title]}">
           <span class="check"></span><span class="grow"><span class="title">${esc(title)}</span><span class="sub" style="font-size:12px">${esc(sub)}</span></span>
-          ${app ? `<span class="small" style="color:var(--sky);font-weight:700">${esc(app)}</span>` : ''}</button>`).join('')}</div>
+          ${app ? `<span class="small" style="color:var(--accent);font-weight:700">${esc(app)}</span>` : ''}</button>`).join('')}</div>
       </section>
-      <section class="col" style="gap:10px">
+      <section class="col dashboard-apps" style="gap:10px">
         <div class="between"><h2>이번 여행에 필요한 앱</h2><a class="link" href="#/apps">전체 보기</a></div>
         <div class="grid4">${appNames.map((a) => `<a class="tile" href="${esc(appLink(a))}" target="_blank" rel="noopener">${appIcon(a)}${esc(a)}</a>`).join('')}</div>
       </section>
@@ -198,6 +224,31 @@
 
   // ---------- 내 여행 ----------
   let tripTab = 'plan', tripDay = 0;
+  const dateFormatter = new Intl.DateTimeFormat('ko-KR', {month: 'numeric', day: 'numeric', weekday: 'short'});
+  function dateRange(t) {
+    if (!t.start) return '날짜 미정';
+    const start = t.start.replace(/-/g, '.');
+    return t.end && t.end !== t.start ? start + ' ~ ' + t.end.replace(/-/g, '.') : start;
+  }
+  function dayLabel(t, day) {
+    const date = parseDate(t.start);
+    if (!date) return `${day + 1}일차`;
+    date.setDate(date.getDate() + day);
+    return dateFormatter.format(date);
+  }
+  function orderedPlan(t, day) {
+    return (t.plan[day] || []).slice().sort((a, b) => (a.time || '24:00').localeCompare(b.time || '24:00'));
+  }
+  function planTime(p) {
+    return p.time ? [p.time, p.end].filter(Boolean).join(' ~ ') : '시간 미정';
+  }
+  function mapLink(t, p) {
+    if (!p.destination) return '';
+    const query = encodeURIComponent(p.destination);
+    const domestic = t.kind === 'home';
+    const url = domestic ? 'https://map.naver.com/p/search/' + query : 'https://www.google.com/maps/search/?api=1&query=' + query;
+    return `<a class="map-link" href="${url}" target="_blank" rel="noopener noreferrer">${svg('pin', 16)} ${domestic ? '네이버지도' : '구글지도'}에서 보기</a>`;
+  }
   function packList(t) {
     const base = D.pack.base[t.kind === 'home' ? 'home' : 'abroad'].map((l) => [l, '']);
     const extra = Object.keys(t.who).filter((w) => t.who[w]).flatMap((w) => (D.pack[w] || []).map((l) => [l, w === '혼자 여행' ? '혼자' : w]));
@@ -207,11 +258,12 @@
     const t = trip(); if (!t) return vNoTrip('trip');
     const days = dayCount(t);
     if (tripDay >= days) tripDay = 0;
-    const plan = (t.plan[tripDay] || []).slice().sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+    const plan = orderedPlan(t, tripDay);
     const pack = packList(t), got = t.packDone || {};
     const n = nights(t);
     return `<div class="screen">
-      <div class="between" style="padding-top:8px"><h1>내 여행</h1><button class="btn primary sm" data-act="start">+ 새 여행</button></div>
+      ${brand()}
+      <div class="between"><h1>내 여행</h1><button class="btn primary sm" data-act="start">+ 새 여행</button></div>
       <div class="card grid3" style="padding:14px 16px">
         <div class="col" style="gap:2px"><span class="sub" style="font-size:12px">여행지</span><b>${esc(t.dest)}</b></div>
         <div class="col" style="gap:2px"><span class="sub" style="font-size:12px">기간</span><b>${n != null ? `${n}박 ${n + 1}일` : '미정'}</b></div>
@@ -224,16 +276,21 @@
         <button class="${tripTab === 'pack' ? 'on' : ''}" data-act="tripTab" data-v="pack">준비물</button>
       </div>
       ${tripTab === 'plan' ? `
-        <div class="row" style="gap:6px;overflow-x:auto;padding-bottom:2px">${Array.from({ length: days }, (_, i) => `<button class="chip ${i === tripDay ? 'on' : ''}" style="border-radius:10px;flex:none;font-weight:700" data-act="day" data-v="${i}">DAY ${i + 1}</button>`).join('')}</div>
-        ${plan.length ? `<div class="list">${plan.map((p) => `<div class="item" style="align-items:flex-start">
-            <b style="color:var(--lime);font-size:13px;width:44px;flex:none;padding-top:2px">${esc(p.time || '--:--')}</b>
-            <span class="grow"><span class="title">${esc(p.place)}</span>${p.memo ? `<span class="sub" style="font-size:12px">${esc(p.memo)}</span>` : ''}</span>
-            <button class="small muted" style="padding:6px" data-act="delPlan" data-v="${p.id}" aria-label="${esc(p.place)} 일정 지우기">삭제</button></div>`).join('')}</div>`
-          : '<div class="card empty">이 날은 아직 일정이 없어요</div>'}
-        <button class="btn line" data-act="addPlan">+ 일정 추가</button>` : `
+        ${days > 1 ? `<div class="row day-picker" aria-label="일정 날짜">${Array.from({ length: days }, (_, i) => `<button class="chip ${i === tripDay ? 'on' : ''}" aria-pressed="${i === tripDay}" data-act="day" data-v="${i}">${esc(dayLabel(t, i))}</button>`).join('')}</div>` : ''}
+        <div class="between"><h2>${esc(dayLabel(t, tripDay))} 일정</h2><button class="btn primary sm" data-act="editPlan">+ 일정 추가</button></div>
+        ${plan.length ? `<div class="list">${plan.map((p) => `<article class="item schedule-item ${p.done ? 'done' : ''}">
+            <button class="schedule-check" data-act="togglePlan" data-v="${esc(p.id)}" aria-pressed="${!!p.done}" aria-label="${esc(p.place)} 완료 표시"><span class="check"></span></button>
+            <div class="grow">
+              <span class="schedule-time">${esc(planTime(p))}</span>
+              <b class="title">${esc(p.place)}</b>
+              ${p.memo ? `<span class="sub schedule-note">${esc(p.memo)}</span>` : ''}
+              ${mapLink(t, p)}
+            </div>
+            <button class="link schedule-edit" data-act="editPlan" data-v="${esc(p.id)}" aria-label="${esc(p.place)} 일정 수정">수정</button>
+          </article>`).join('')}</div>` : '<div class="card empty">이 날은 아직 일정이 없어요</div>'}` : `
         <span class="sub" style="font-size:12px">고른 일행에 맞춰 자동으로 만들었어요 · ${pack.filter(([l]) => got[l]).length}/${pack.length}</span>
         <div class="list">${pack.map(([l, tag]) => `<button class="item ${got[l] ? 'done' : ''}" style="min-height:44px;padding:8px 14px" data-act="pack" data-v="${esc(l)}" aria-pressed="${!!got[l]}">
-          <span class="check box"></span><span class="grow"><span class="label">${esc(l)}</span></span>${tag ? `<span class="small" style="color:var(--sky)">${esc(tag)}</span>` : ''}</button>`).join('')}</div>
+          <span class="check box"></span><span class="grow"><span class="label">${esc(l)}</span></span>${tag ? `<span class="small" style="color:var(--accent)">${esc(tag)}</span>` : ''}</button>`).join('')}</div>
         <button class="btn line" data-act="addPack">+ 준비물 추가</button>`}
     </div>${tabs('trip')}`;
   }
@@ -326,7 +383,7 @@
           : '<div class="card empty">쓴 돈을 적으면 누가 얼마 보낼지 계산해 드려요</div>'}
       </section>
       <section class="col"><div class="between"><h2>정산하기</h2><button class="link" data-act="names">이름 바꾸기</button></div>
-        ${moves.length ? moves.map((m) => `<div class="card between" style="padding:12px 14px"><span><b>${esc(m.from)}</b> → <b>${esc(m.to)}</b></span><b style="color:var(--lime)">${curSym(m.cur)}${num(m.amt)}</b></div>`).join('')
+        ${moves.length ? moves.map((m) => `<div class="card between" style="padding:12px 14px"><span><b>${esc(m.from)}</b> → <b>${esc(m.to)}</b></span><b style="color:var(--accent)">${curSym(m.cur)}${num(m.amt)}</b></div>`).join('')
           : `<div class="card empty">${t.expenses.length ? '모두 똑같이 냈어요. 보낼 돈이 없어요' : '아직 정산할 지출이 없어요'}</div>`}
       </section>
     </div>${tabs('money')}`;
@@ -338,17 +395,12 @@
     const dom = store.trips.filter((t) => t.kind === 'home').length;
     return `<div class="screen">
       <div class="row" style="padding-top:8px;gap:14px">
-        <span class="icon" style="width:56px;height:56px;border-radius:50%;background:var(--lime);font-size:22px">여</span>
+        <span class="icon" style="width:56px;height:56px;border-radius:50%;background:var(--accent);font-size:22px">여</span>
         <div class="col" style="gap:2px"><h1 style="font-size:20px">여행자님</h1><span class="sub">지금까지 여행 ${n}번 · 국내 ${dom} · 해외 ${n - dom}</span></div>
       </div>
-      <section class="bluecard">
-        <div class="between"><span class="badge">프리미엄</span><span style="font-size:13px;opacity:.85">준비 중</span></div>
-        <b style="font-size:18px">인터넷이 없어도 여행 준비 끝</b>
-        <span style="font-size:14px;opacity:.9">· 오프라인 생존 키트 저장<br>· 일행에 맞춘 맞춤 일정 추천</span>
-      </section>
       <section class="col"><h2>내 여행 목록</h2>
         ${n ? `<div class="list">${store.trips.slice().reverse().map((t) => `<div class="item">
-          <button class="grow" style="text-align:left" data-act="switch" data-v="${t.id}"><span class="title">${esc(t.dest)}${t.id === store.currentId ? ' <span class="lime small">· 지금 여행</span>' : ''}</span>
+          <button class="grow" style="text-align:left" data-act="switch" data-v="${t.id}"><span class="title">${esc(t.dest)}${t.id === store.currentId ? ' <span class="current-trip small">· 지금 여행</span>' : ''}</span>
           <span class="sub" style="font-size:12px">${t.start ? esc(t.start.replace(/-/g, '.')) : '날짜 미정'} · ${t.people}명</span></button>
           <span class="tag ${t.kind === 'home' ? '국내' : '해외'}">${t.kind === 'home' ? '국내' : '해외'}</span>
           <button class="small muted" style="padding:6px" data-act="delTrip" data-v="${t.id}" aria-label="${esc(t.dest)} 여행 지우기">삭제</button></div>`).join('')}</div>` : '<div class="card empty">아직 여행이 없어요</div>'}
@@ -356,11 +408,12 @@
       </section>
       <section class="col"><h2>설정</h2>
         <div class="list">
+          <button class="item" data-act="theme"><span class="grow"><span class="title">화면 색상</span><span class="sub">${theme === 'dark' ? '어두운 화면' : '밝은 화면'}</span></span>${svg(theme === 'dark' ? 'sun' : 'moon', 19)}</button>
           <button class="item" data-act="backup"><span class="grow"><span class="title">데이터 내보내기</span><span class="sub" style="font-size:12px">휴대폰을 바꿀 때 쓰는 백업 파일</span></span></button>
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
-          <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:#FF8A8A">모든 데이터 지우기</span></span></button>
+          <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.1.0 · 데이터는 이 휴대폰에만 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.2.0 · 데이터는 이 휴대폰에만 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -372,7 +425,10 @@
       <div class="grid2"><button type="button" class="btn ghost" data-close>취소</button><button class="btn primary">저장</button></div></form>`;
     document.body.appendChild(bg);
     const form = bg.querySelector('form');
-    const close = () => bg.remove();
+    const previousFocus = document.activeElement;
+    const close = () => { bg.remove(); if (previousFocus?.isConnected) previousFocus.focus(); };
+    form.setAttribute('aria-label', form.querySelector('h2').textContent);
+    bg.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
     bg.addEventListener('click', (e) => { if (e.target === bg || e.target.hasAttribute('data-close')) close(); });
     form.addEventListener('submit', (e) => { e.preventDefault(); if (onSubmit(new FormData(form)) !== false) close(); });
     const first = form.querySelector('input'); if (first) setTimeout(() => first.focus(), 50);
@@ -381,6 +437,13 @@
   // ---------- 동작 ----------
   const actions = {
     start() { newDraft(); go('#/start/place'); },
+    theme() {
+      theme = theme === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+      applyTheme();
+      render();
+    },
+    openPlan(v) { tripTab = 'plan'; tripDay = Number(v); go('#/trip'); },
     kind(v) { draft.kind = v; const p = D.places[v][0]; draft.dest = p.name; draft.country = p.country; render(); },
     pick(v) { const p = D.places[draft.kind].find((x) => x.name === v); draft.dest = p.name; draft.country = p.country; render(); },
     toWhen() {
@@ -408,16 +471,41 @@
     tripTab(v) { tripTab = v; render(); },
     day(v) { tripDay = Number(v); render(); },
     pack(v) { const t = trip(); t.packDone[v] = !t.packDone[v]; save(); render(); },
-    addPlan() {
-      sheet(`<h2>DAY ${tripDay + 1} 일정 추가</h2>
-        <label class="field">시간<input class="input" type="time" name="time"></label>
-        <label class="field">장소나 할 일<input class="input" name="place" maxlength="40" required></label>
-        <label class="field">메모<input class="input" name="memo" maxlength="60"></label>`, (f) => {
-        const t = trip(); (t.plan[tripDay] = t.plan[tripDay] || []).push({ id: uid(), time: f.get('time'), place: f.get('place').trim(), memo: f.get('memo').trim() });
+    togglePlan(v) {
+      const p = (trip().plan[tripDay] || []).find((item) => item.id === v);
+      if (!p) return;
+      p.done = !p.done;
+      save(); render();
+    },
+    editPlan(v) {
+      const t = trip(), day = tripDay;
+      const entries = t.plan[day] || [];
+      const entry = entries.find((p) => p.id === v);
+      const p = entry || {};
+      sheet(`<h2>${entry ? '일정 수정' : '일정 추가'}</h2>
+        <label class="field">일정 이름<input class="input" name="place" maxlength="80" value="${esc(p.place)}" required placeholder="예: 서울역 KTX 탑승"></label>
+        <div class="grid2">
+          <label class="field">시작 시간<input class="input" type="time" name="time" value="${esc(p.time)}"></label>
+          <label class="field">종료 시간<input class="input" type="time" name="end" value="${esc(p.end)}"></label>
+        </div>
+        <label class="field">지도에서 찾을 장소<input class="input" name="destination" maxlength="160" value="${esc(p.destination)}" placeholder="예: 서울역 KTX"></label>
+        <label class="field">메모<textarea class="input" name="memo" maxlength="500" rows="3">${esc(p.memo)}</textarea></label>
+        ${entry ? `<button type="button" class="btn danger" data-act="delPlan" data-v="${esc(p.id)}">일정 삭제</button>` : ''}`, (f) => {
+        const place = f.get('place').trim(), time = f.get('time'), end = f.get('end');
+        if (!place) { toast('일정 이름을 입력해 주세요'); return false; }
+        if (end && (!time || end < time)) { toast('종료 시간은 시작 시간 이후로 정해 주세요'); return false; }
+        const updated = { ...p, id: p.id || uid(), place, time, end, memo: f.get('memo').trim(), destination: f.get('destination').trim() };
+        t.plan[day] = entry ? entries.map((item) => item.id === p.id ? updated : item) : [...entries, updated];
         save(); render();
       });
     },
-    delPlan(v) { const t = trip(); t.plan[tripDay] = (t.plan[tripDay] || []).filter((p) => p.id !== v); save(); render(); },
+    delPlan(v) {
+      if (!confirm('이 일정을 지울까요?')) return;
+      const t = trip();
+      t.plan[tripDay] = (t.plan[tripDay] || []).filter((p) => p.id !== v);
+      document.querySelector('.sheet-bg')?.remove();
+      save(); render();
+    },
     addPack() {
       sheet('<h2>준비물 추가</h2><label class="field">이름<input class="input" name="name" maxlength="30" required></label>', (f) => {
         const t = trip(); const name = f.get('name').trim(); if (!name) return false;
