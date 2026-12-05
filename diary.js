@@ -107,6 +107,28 @@ window.createDiary = function createDiary({ esc, notify, icon }) {
     textarea.style.height = textarea.scrollHeight + 'px';
   }
 
+  const alignments = ['left', 'center', 'right'];
+  const alignmentLabels = { left: '왼쪽', center: '가운데', right: '오른쪽' };
+  const alignment = (entry) => alignments.includes(entry?.align) ? entry.align : 'left';
+  const font = (entry) => entry?.font === 'serif' ? 'serif' : 'sans';
+  const paperStyle = (entry) => `data-align="${alignment(entry)}" data-font="${font(entry)}"`;
+
+  function diaryTools(draft) {
+    const align = alignment(draft);
+    return `<div class="diary-tools" role="group" aria-label="글 모양">
+      <button type="button" data-diary="align" aria-label="글 정렬: ${alignmentLabels[align]}" title="글 정렬 바꾸기" ${draft.saving ? 'disabled' : ''}>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+          <path d="M3 4h18m-18 8h18m-18 8h18"/><path data-alignment-lines d="${shortLines(align)}"/>
+        </svg>
+      </button>
+      <button type="button" class="diary-font-button" data-diary="font" aria-label="명조체" aria-pressed="${font(draft) === 'serif'}" title="기본 글꼴과 명조체 전환" ${draft.saving ? 'disabled' : ''}>가</button>
+    </div>`;
+  }
+
+  function shortLines(align) {
+    return { left: 'M3 8h11m-11 8h11', center: 'M6 8h12m-12 8h12', right: 'M10 8h11m-11 8h11' }[align];
+  }
+
   function dateField(disabled) {
     return `<label class="diary-date">
       <span>${dateLabel(selected)}</span>
@@ -123,13 +145,16 @@ window.createDiary = function createDiary({ esc, notify, icon }) {
       </div>
       <input type="file" name="camera" accept="image/*" capture="environment" hidden>
       <input type="file" name="library" accept="image/*" hidden>
-      <div class="diary-paper">
+      <div class="diary-paper" ${paperStyle(draft)}>
         <label class="sr-only" for="diary-writing">세 줄 일기</label>
         <textarea id="diary-writing" name="writing" class="diary-ruled" rows="3" maxlength="482" placeholder="오늘의 이야기를 세 줄로 남겨 보세요." ${draft.saving ? 'disabled' : ''}>${esc(draft.lines.join('\n'))}</textarea>
-        <div class="diary-signature">
-          ${dateField(draft.busy)}
-          <span aria-hidden="true">/</span>
-          <input type="text" name="place" aria-label="기록 장소" maxlength="45" placeholder="장소에서" value="${esc(draft.place)}" ${draft.saving ? 'disabled' : ''}>
+        <div class="diary-paper-footer">
+          ${diaryTools(draft)}
+          <div class="diary-signature">
+            ${dateField(draft.busy)}
+            <span aria-hidden="true">/</span>
+            <input type="text" name="place" aria-label="기록 장소" maxlength="45" placeholder="장소에서" value="${esc(draft.place)}" ${draft.saving ? 'disabled' : ''}>
+          </div>
         </div>
       </div>
       <div class="${saved ? 'grid2' : ''}">
@@ -142,11 +167,13 @@ window.createDiary = function createDiary({ esc, notify, icon }) {
   function reading() {
     return `<article class="diary-page">
       ${imageMarkup(saved.photo, 'diary-photo')}
-      <div class="diary-paper">
+      <div class="diary-paper" ${paperStyle(saved)}>
         <div class="diary-ruled diary-ruled-reading">${esc(saved.lines.join('\n'))}</div>
-        <div class="diary-signature">
-          <time datetime="${saved.date}">${dateLabel(saved.date)}</time>
-          ${saved.place ? `<span aria-hidden="true">/</span><span>${esc(saved.place)}</span>` : ''}
+        <div class="diary-paper-footer">
+          <div class="diary-signature">
+            <time datetime="${saved.date}">${dateLabel(saved.date)}</time>
+            ${saved.place ? `<span aria-hidden="true">/</span><span>${esc(saved.place)}</span>` : ''}
+          </div>
         </div>
       </div>
     </article>
@@ -183,11 +210,29 @@ window.createDiary = function createDiary({ esc, notify, icon }) {
     if (!target) { releasePreview(); return; }
     const view = target;
     view.addEventListener('click', (event) => {
-      const action = event.target.closest('[data-diary]')?.dataset.diary;
+      const control = event.target.closest('[data-diary]');
+      const action = control?.dataset.diary;
+      if (action === 'align' || action === 'font') {
+        const draft = drafts.get(selected);
+        const paper = control.closest('.diary-paper');
+        if (!draft || draft.saving || !paper) return;
+        if (action === 'align') {
+          draft.align = alignments[(alignments.indexOf(alignment(draft)) + 1) % alignments.length];
+          paper.dataset.align = draft.align;
+          control.setAttribute('aria-label', '글 정렬: ' + alignmentLabels[draft.align]);
+          control.querySelector('[data-alignment-lines]').setAttribute('d', shortLines(draft.align));
+        } else {
+          draft.font = font(draft) === 'serif' ? 'sans' : 'serif';
+          paper.dataset.font = draft.font;
+          control.setAttribute('aria-pressed', String(draft.font === 'serif'));
+        }
+        fitPaper(paper.querySelector('[name="writing"]'));
+        return;
+      }
       if (action === 'camera' || action === 'library') view.querySelector(`[name="${action}"]`)?.click();
       if (action === 'retry') openDate(selected);
       if (action === 'edit' && saved) {
-        drafts.set(selected, { photo: saved.photo, lines: [...saved.lines], place: saved.place || '' });
+        drafts.set(selected, { photo: saved.photo, lines: [...saved.lines], place: saved.place || '', align: alignment(saved), font: font(saved) });
         show();
       }
       if (action === 'cancel') { drafts.delete(selected); show(); }
@@ -226,7 +271,8 @@ window.createDiary = function createDiary({ esc, notify, icon }) {
       if (!draft.photo) { notify('사진을 한 장 담아 주세요'); return; }
       const lines = draft.lines.map(line => line.trim());
       if (!lines.some(Boolean)) { notify('오늘의 이야기를 한 줄 이상 적어 주세요'); return; }
-      const entry = { date, photo: draft.photo, lines, place: (draft.place || '').trim() };
+      if (lines.length > 3) { notify('줄바꿈은 두 번까지 넣을 수 있어요'); return; }
+      const entry = { date, photo: draft.photo, lines, place: (draft.place || '').trim(), align: alignment(draft), font: font(draft) };
       draft.saving = draft.busy = true;
       show();
       try {

@@ -235,29 +235,53 @@ textarea.input { font: inherit; padding: 10px 14px; resize: vertical; }
 [hidden] { display: none !important; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-.diary-paper { background: var(--card); color: var(--text); padding: 18px 18px 16px; border-radius: 13px; }
-.diary-form .diary-paper { border: 1px solid var(--line); }
+.diary-paper {
+  --diary-paper: #fff;
+  --diary-ink: #262723;
+  --diary-rule: #eceeeb;
+  --diary-font: 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+  --diary-leading: 36px;
+  background: var(--diary-paper); color: var(--diary-ink);
+  padding: clamp(16px, 4vw, 30px) clamp(12px, 4vw, 32px) 8px;
+  border-radius: 12px;
+}
+html[data-theme="dark"] .diary-paper {
+  --diary-paper: var(--card);
+  --diary-ink: var(--text);
+  --diary-rule: var(--line);
+}
+.diary-form .diary-paper { border: 1px solid var(--diary-rule); }
 .diary-page .diary-paper { border-radius: 0; }
+.diary-paper[data-font="serif"] { --diary-font: "AppleMyungjo", Batang, ui-serif, serif; }
+.diary-paper[data-align="center"] .diary-ruled { text-align: center; }
+.diary-paper[data-align="right"] .diary-ruled { text-align: right; }
 .diary-ruled {
-  --rule: 34px;
-  display: block; width: 100%; min-width: 0; min-height: calc(var(--rule) * 3);
+  display: block; width: 100%; min-width: 0; min-height: calc(var(--diary-leading) * 3);
   margin: 0; padding: 0; color: inherit; border: none; border-radius: 0;
-  background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--rule) - 1px), var(--line) calc(var(--rule) - 1px), var(--line) var(--rule));
-  font: 1.125rem/var(--rule) "AppleMyungjo", "Batang", ui-serif, serif;
+  background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--diary-leading) - 1px),
+    var(--diary-rule) calc(var(--diary-leading) - 1px), var(--diary-rule) var(--diary-leading));
+  font: 400 clamp(17px, 4.5vw, 22px)/var(--diary-leading) var(--diary-font);
   overflow-wrap: anywhere; white-space: pre-wrap;
 }
 textarea.diary-ruled { resize: none; overflow: hidden; }
 .diary-ruled:focus-visible { outline-offset: 4px; }
+.diary-ruled::placeholder { color: var(--muted); opacity: .8; }
+.diary-paper-footer {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 0 8px; margin-top: clamp(66px, 17vw, 140px);
+}
+.diary-tools { display: flex; align-items: center; }
+.diary-tools button { display: grid; place-items: center; width: 40px; min-height: 44px; border-radius: 6px; }
+.diary-font-button { font-size: 22px; line-height: 1; font-weight: 700; }
+.diary-font-button[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 4px; }
 .diary-signature {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;
-  gap: 4px 8px; margin-top: 36px; color: var(--muted);
-  font: 1rem/1.4 "AppleMyungjo", "Batang", ui-serif, serif;
+  margin-left: auto; gap: 0 5px; font: 400 14px/1.4 var(--diary-font);
 }
-.diary-signature time { margin: 0; padding: 0; font: inherit; }
+.diary-signature time { margin: 0; padding: 0; font: inherit; color: inherit; }
 .diary-signature input[type="text"] {
-  min-height: 44px; width: clamp(95px, 30%, 165px); padding: 6px 0;
-  border: none; border-bottom: 1px solid var(--line); background: transparent;
-  color: var(--text); text-align: right; font: inherit; font-size: 16px;
+  min-height: 44px; width: clamp(65px, 18vw, 118px); padding: 4px 0;
+  border: none; background: transparent; color: inherit; text-align: right; font: inherit; font-size: 16px;
 }
 .diary-date { display: inline-flex; position: relative; align-items: center; min-height: 44px; cursor: pointer; }
 .diary-date input[type="date"] {
@@ -265,4 +289,4 @@ textarea.diary-ruled { resize: none; overflow: hidden; }
   min-width: 0; min-inline-size: 0; opacity: 0; cursor: pointer;
 }
 .diary-date:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
-.diary-date:not(.diary-new-date) span { text-decoration: underline dotted; text-underline-offset: 4px; }
+.diary-date:not(.diary-new-date) span { white-space: nowrap; }

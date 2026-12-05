@@ -1,9 +1,9 @@
 // 오프라인에서도 열리도록 앱 파일을 저장해 둬요.
 // 앱 파일을 고쳐서 다시 올릴 때는 VERSION 숫자를 하나 올리세요.
-const VERSION = 'v0.4.0';
+const VERSION = 'v0.4.1';
 const CACHE = 'travel-' + VERSION;
 const FILES = [
-  './', 'index.html', 'app.css?v=0.4.0', 'data.js?v=0.2.1', 'diary.js?v=0.4.0', 'app.js?v=0.4.0', 'manifest.webmanifest?v=0.4.0',
+  './', 'index.html', 'app.css?v=0.4.1', 'data.js?v=0.2.1', 'diary.js?v=0.4.1', 'app.js?v=0.4.1', 'manifest.webmanifest?v=0.4.0',
   'icon-192.png?v=0.4.0', 'icon-512.png?v=0.4.0', 'icon-maskable-512.png?v=0.4.0', 'apple-touch-icon.png?v=0.4.0'
 ];
 
