@@ -57,9 +57,44 @@ window.DATA = {
   },
 
   consular: '+82-2-3210-0404',
+  domesticHelp: 'https://english.visitkorea.or.kr/svc/faq/faqMainView.do?menuSn=404&page=1&pstSn=94',
+  appSites: {
+    '스카이스캐너': 'https://www.skyscanner.co.kr/',
+    '구글 항공편': 'https://www.google.com/travel/flights?hl=ko',
+    '트립닷컴': 'https://kr.trip.com/',
+    '아고다': 'https://www.agoda.com/ko-kr/',
+    '부킹닷컴': 'https://www.booking.com/index.ko.html',
+    '에어비앤비': 'https://www.airbnb.co.kr/',
+    'NOL': 'https://nol.yanolja.com/',
+    '여기어때': 'https://www.yeogi.com/',
+    '마이리얼트립': 'https://www.myrealtrip.com/',
+    '클룩': 'https://www.klook.com/ko/',
+    'KKday': 'https://www.kkday.com/ko',
+    '겟유어가이드': 'https://www.getyourguide.com/',
+    '네이버지도': 'https://map.naver.com/',
+    '카카오맵': 'https://map.kakao.com/',
+    '카카오T': 'https://www.kakaomobility.com/service-kakaot',
+    '구글맵': 'https://www.google.com/maps',
+    'Citymapper': 'https://citymapper.com/',
+    '우버': 'https://www.uber.com/kr/ko/',
+    '그랩': 'https://www.grab.com/',
+    '디디': 'https://www.didiglobal.com/',
+    '트래블월렛': 'https://www.travel-wallet.com/',
+    '트래블로그': 'https://www.hanacard.co.kr/',
+    '와이즈': 'https://wise.com/',
+    'Airalo': 'https://www.airalo.com/ko',
+    'Holafly': 'https://esim.holafly.com/ko/',
+    '파파고': 'https://papago.naver.com/',
+    '구글 번역': 'https://translate.google.com/?hl=ko',
+    '트립어드바이저': 'https://www.tripadvisor.co.kr/',
+    '타베로그': 'https://tabelog.com/kr/',
+    '다중뎬핑': 'https://www.dianping.com/',
+    '해외안전여행': 'https://0404.go.kr/',
+    'XE Currency': 'https://www.xe.com/currencyconverter/'
+  },
 
   // 앱 목록. region: 국내 / 해외 / 공통
-  // ios, android 에 스토어 주소를 넣으면 그 주소로 열려요. 비워 두면 스토어 검색으로 열려요.
+  // 버튼의 연결 주소는 appSites에서 관리합니다.
   apps: [
     ['항공', '스카이스캐너', '항공권 최저가 비교', '해외'],
     ['항공', '구글 항공편', '날짜별 가격 추이 확인', '해외'],
@@ -93,7 +128,7 @@ window.DATA = {
     ['맛집·리뷰', '다중뎬핑', '중국 맛집 리뷰', '해외'],
     ['준비·안전', '해외안전여행', '외교부 여행경보, 영사 콜센터', '해외'],
     ['준비·안전', 'XE Currency', '실시간 환율 계산', '해외']
-  ].map(([cat, name, desc, region]) => ({ cat, name, desc, region, ios: '', android: '' })),
+  ].map(([cat, name, desc, region]) => ({ cat, name, desc, region })),
 
   // 여행 단계별 할 일. 홈 화면에 나와요.
   todos: {

@@ -163,3 +163,14 @@ textarea.input { font: inherit; padding: 10px 14px; resize: vertical; }
 }
 
 .current-trip { color: var(--accent); }
+
+.text-link { color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.todo-item { display: flex; align-items: center; }
+.todo-item .item { flex: 1; min-width: 0; }
+.todo-link { display: inline-flex; align-items: center; min-height: 44px; margin-right: 12px; font-size: 13px; flex: none; }
+.plan-links { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.plan-links .map-link { text-decoration: underline; text-underline-offset: 3px; }
+.contact-card { min-height: 62px; gap: 2px; padding: 12px 14px; }
+.contact-card[href] b, .contact-action { color: var(--accent); }
+.contact-card[href] b { text-decoration: underline; text-underline-offset: 3px; }
+.contact-action { font-size: 13px; }

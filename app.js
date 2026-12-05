@@ -52,14 +52,42 @@
     return '다녀옴';
   }
   function kitOf(t) { return D.kits[t.country] || D.kits[t.kind === 'home' ? 'korea' : 'other']; }
-  function findApp(name) { return D.apps.find((a) => a.name === name); }
   function appLink(name) {
-    const a = findApp(name) || { name };
-    const ua = navigator.userAgent;
-    if (/iPhone|iPad|iPod/.test(ua) && a.ios) return a.ios;
-    if (/Android/.test(ua) && a.android) return a.android;
-    if (/Android/.test(ua)) return 'https://play.google.com/store/search?q=' + encodeURIComponent(name) + '&c=apps';
-    return 'https://www.google.com/search?q=' + encodeURIComponent(name + ' 앱');
+    return Object.hasOwn(D.appSites, name) ? D.appSites[name] : 'https://www.google.com/search?q=' + encodeURIComponent(name);
+  }
+  function websiteURL(value) {
+    const raw = String(value || '').trim();
+    if (!raw) return '';
+    try {
+      const url = new URL(/^www\./i.test(raw) ? 'https://' + raw : raw);
+      return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : '';
+    } catch (e) { return ''; }
+  }
+  function telephoneURL(value) {
+    const raw = String(value || '').trim();
+    if (!/^\+?[0-9() .-]+$/.test(raw)) return '';
+    const number = raw.replace(/[^+\d]/g, '');
+    return /^\+?\d{3,15}$/.test(number) ? 'tel:' + number : '';
+  }
+  function externalLink(url, label, cssClass = 'text-link') {
+    return `<a class="${cssClass}" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
+  }
+  function telephoneLink(value, label = value, cssClass = 'text-link') {
+    const url = telephoneURL(value);
+    return url ? `<a class="${cssClass}" href="${url}">${esc(label)}</a>` : esc(label);
+  }
+  function linkedMemo(value) {
+    const memo = String(value || '');
+    const pattern = /(?:https?:\/\/|www\.)[^\s<>"']+|(?<![\w+-])(?:(?:\+\d{1,3}[- ]\d{1,4}|0\d{1,3})[- ]\d{3,4}[- ]\d{4}|1[568]\d{2}[- ]\d{4})(?![\d-])/gi;
+    let output = '', offset = 0;
+    for (const match of memo.matchAll(pattern)) {
+      const label = match[0].replace(/[.,!?;，。…]+$/, '');
+      const url = websiteURL(label);
+      output += esc(memo.slice(offset, match.index));
+      output += url ? externalLink(url, label) : telephoneLink(label);
+      offset = match.index + label.length;
+    }
+    return output + esc(memo.slice(offset));
   }
   let toastTimer;
   function toast(msg) {
@@ -202,14 +230,17 @@
       </section>
       <section class="col dashboard-next">
         <div class="between"><h2>다음 일정</h2><button class="link" data-act="openPlan" data-v="${nextDay ?? Math.min(focusDay, dayCount(t) - 1)}">일정표 보기</button></div>
-        ${next ? `<div class="card col"><span class="sub">${esc(dayLabel(t, nextDay))} · ${esc(planTime(next))}</span><strong>${esc(next.place)}</strong>${next.memo ? `<span class="sub">${esc(next.memo)}</span>` : ''}${mapLink(t, next)}</div>`
+        ${next ? `<div class="card col"><span class="sub">${esc(dayLabel(t, nextDay))} · ${esc(planTime(next))}</span><strong>${esc(next.place)}</strong>${next.memo ? `<div class="sub schedule-note">${linkedMemo(next.memo)}</div>` : ''}${planLinks(t, next)}</div>`
           : `<div class="card col"><span class="sub">${st === 'after' ? '여행 기간이 지났어요.' : '예정된 일정이 없어요.'}</span>${st === 'after' ? '' : `<button class="btn line" data-act="openPlan" data-v="${Math.min(focusDay, dayCount(t) - 1)}">일정 등록하기</button>`}</div>`}
       </section>
       <section class="col dashboard-todos" style="gap:10px">
         <div class="between"><h2>지금 할 일</h2><span class="sub" style="font-size:12px">${names[si]} 단계 · ${doneN}/${list.length} 완료</span></div>
-        <div class="list">${list.map(([title, sub, app]) => `<button class="item ${done[title] ? 'done' : ''}" data-act="todo" data-v="${esc(title)}" aria-pressed="${!!done[title]}">
-          <span class="check"></span><span class="grow"><span class="title">${esc(title)}</span><span class="sub" style="font-size:12px">${esc(sub)}</span></span>
-          ${app ? `<span class="small" style="color:var(--accent);font-weight:700">${esc(app)}</span>` : ''}</button>`).join('')}</div>
+        <div class="list">${list.map(([title, sub, app]) => `<div class="todo-item">
+          <button class="item ${done[title] ? 'done' : ''}" data-act="todo" data-v="${esc(title)}" aria-pressed="${!!done[title]}">
+            <span class="check"></span><span class="grow"><span class="title">${esc(title)}</span><span class="sub">${esc(sub)}</span></span>
+          </button>
+          ${app ? externalLink(appLink(app), app, 'text-link todo-link') : ''}
+        </div>`).join('')}</div>
       </section>
       <section class="col dashboard-apps" style="gap:10px">
         <div class="between"><h2>이번 여행에 필요한 앱</h2><a class="link" href="#/apps">전체 보기</a></div>
@@ -249,6 +280,14 @@
     const url = domestic ? 'https://map.naver.com/p/search/' + query : 'https://www.google.com/maps/search/?api=1&query=' + query;
     return `<a class="map-link" href="${url}" target="_blank" rel="noopener noreferrer">${svg('pin', 16)} ${domestic ? '네이버지도' : '구글지도'}에서 보기</a>`;
   }
+  function planLinks(t, p) {
+    const website = websiteURL(p.website);
+    const map = mapLink(t, p);
+    const phone = telephoneURL(p.phone);
+    if (!map && !website && !phone) return '';
+    return `<div class="plan-links">${map}${website ? externalLink(website, '웹사이트', 'map-link') : ''}
+      ${phone ? telephoneLink(p.phone, p.phone + ' 전화', 'map-link') : ''}</div>`;
+  }
   function packList(t) {
     const base = D.pack.base[t.kind === 'home' ? 'home' : 'abroad'].map((l) => [l, '']);
     const extra = Object.keys(t.who).filter((w) => t.who[w]).flatMap((w) => (D.pack[w] || []).map((l) => [l, w === '혼자 여행' ? '혼자' : w]));
@@ -283,8 +322,8 @@
             <div class="grow">
               <span class="schedule-time">${esc(planTime(p))}</span>
               <b class="title">${esc(p.place)}</b>
-              ${p.memo ? `<span class="sub schedule-note">${esc(p.memo)}</span>` : ''}
-              ${mapLink(t, p)}
+              ${p.memo ? `<span class="sub schedule-note">${linkedMemo(p.memo)}</span>` : ''}
+              ${planLinks(t, p)}
             </div>
             <button class="link schedule-edit" data-act="editPlan" data-v="${esc(p.id)}" aria-label="${esc(p.place)} 일정 수정">수정</button>
           </article>`).join('')}</div>` : '<div class="card empty">이 날은 아직 일정이 없어요</div>'}` : `
@@ -300,18 +339,25 @@
     const t = trip(); if (!t) return vNoTrip('kit');
     const k = kitOf(t);
     const domestic = t.kind === 'home';
+    const hotline = domestic ? '1330' : D.consular;
+    const guide = domestic ? D.domesticHelp : D.appSites['해외안전여행'];
     return `<div class="screen">
       <div class="col" style="gap:4px;padding-top:8px"><h1>생존 키트</h1><p class="sub">${esc(t.dest)} · ${esc(k.label)}에서 꼭 알아야 할 것</p></div>
-      <div class="grid2">${k.facts.map(([a, b]) => `<div class="card col" style="gap:2px;padding:12px 14px"><span class="sub" style="font-size:12px">${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>
+      <div class="grid2">${k.facts.map(([label, value]) => {
+        const number = /^[0-9]{3,4}$/.test(value) ? telephoneURL(value) : '';
+        const content = `<span class="sub">${esc(label)}</span><b>${esc(value)}</b>`;
+        return number ? `<a class="card col contact-card" href="${number}" aria-label="${esc(label)} ${esc(value)} 전화">${content}<span class="contact-action">전화</span></a>`
+          : `<div class="card col contact-card">${content}</div>`;
+      }).join('')}</div>
       <div class="bluecard" style="flex-direction:row;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:14px">
-        <span class="col" style="gap:2px"><span style="font-size:12px;font-weight:500">${domestic ? '관광 통역·안내 (한국관광공사)' : '외교부 영사콜센터 (24시간)'}</span><b>${domestic ? '1330' : D.consular}</b></span>
-        <a class="btn primary sm" href="tel:${domestic ? '1330' : D.consular.replace(/[^+\d]/g, '')}">전화</a>
+        <span class="col" style="gap:2px"><span style="font-size:12px;font-weight:500">${domestic ? '관광 통역·안내 (한국관광공사)' : '외교부 영사안전콜센터 (24시간)'}</span><b>${telephoneLink(hotline)}</b></span>
+        ${telephoneLink(hotline, '전화', 'btn primary sm')}
       </div>
       <section class="col" style="gap:10px">
         <div class="between"><h2>이 지역 필수 앱</h2><a class="link" href="#/apps">전체 앱 보기</a></div>
         <div class="grid4">${k.apps.map((a) => `<a class="tile" href="${esc(appLink(a))}" target="_blank" rel="noopener">${appIcon(a)}${esc(a)}</a>`).join('')}</div>
       </section>
-      <p class="small muted">긴급번호와 현지 정보는 출발 전에 외교부 해외안전여행 누리집에서 한 번 더 확인하세요.</p>
+      <p class="small muted">${externalLink(guide, domestic ? '한국관광공사 여행 안내' : '외교부 해외안전여행')}에서 최신 안내를 확인할 수 있어요.</p>
     </div>${tabs('kit')}`;
   }
 
@@ -413,7 +459,7 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.2.0 · 데이터는 이 휴대폰에만 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.2.1 · 데이터는 이 휴대폰에만 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -489,12 +535,17 @@
           <label class="field">종료 시간<input class="input" type="time" name="end" value="${esc(p.end)}"></label>
         </div>
         <label class="field">지도에서 찾을 장소<input class="input" name="destination" maxlength="160" value="${esc(p.destination)}" placeholder="예: 서울역 KTX"></label>
+        <label class="field">웹사이트 주소<input class="input" name="website" inputmode="url" maxlength="1000" value="${esc(p.website)}" placeholder="https://"></label>
+        <label class="field">전화번호<input class="input" type="tel" name="phone" maxlength="36" value="${esc(p.phone)}" placeholder="예: 02-123-4567"></label>
         <label class="field">메모<textarea class="input" name="memo" maxlength="500" rows="3">${esc(p.memo)}</textarea></label>
         ${entry ? `<button type="button" class="btn danger" data-act="delPlan" data-v="${esc(p.id)}">일정 삭제</button>` : ''}`, (f) => {
         const place = f.get('place').trim(), time = f.get('time'), end = f.get('end');
         if (!place) { toast('일정 이름을 입력해 주세요'); return false; }
         if (end && (!time || end < time)) { toast('종료 시간은 시작 시간 이후로 정해 주세요'); return false; }
-        const updated = { ...p, id: p.id || uid(), place, time, end, memo: f.get('memo').trim(), destination: f.get('destination').trim() };
+        const website = f.get('website').trim(), phone = f.get('phone').trim();
+        if (website && !websiteURL(website)) { toast('웹사이트 주소를 https:// 또는 www.로 시작해 주세요'); return false; }
+        if (phone && !telephoneURL(phone)) { toast('전화번호를 확인해 주세요'); return false; }
+        const updated = { ...p, id: p.id || uid(), place, time, end, website, phone, memo: f.get('memo').trim(), destination: f.get('destination').trim() };
         t.plan[day] = entry ? entries.map((item) => item.id === p.id ? updated : item) : [...entries, updated];
         save(); render();
       });
