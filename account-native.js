@@ -63,6 +63,7 @@
       (id === mode ? ' aria-current="page"' : '') + '>' + label + '</button>').join('');
     if (loggedIn) {
       panel.innerHTML = section('로그인한 계정', '<p>' + escape(displayIdentity(user)) + '</p>' + appEntry +
+        '<a href="operator.html">앱 운영 · 회원 권한</a>' +
         '<small>일정과 일기는 이 기기의 브라우저에 저장돼요.</small><button data-action="signout">로그아웃</button>');
     } else {
       const selector = '<div class="account-method" role="group" aria-label="가입 및 로그인 방식">' +
