@@ -70,4 +70,4 @@ console.log('PASS: archive date boundary, reopening, and record preservation');
 
 assert.ok(groups.includes('travel_group_completion'));assert.ok(groups.includes('group-archive-panel'));assert.ok(groups.includes('data-group-completion'));assert.ok(groups.includes('!completion?.completed_at'));console.log('PASS: group archive wiring');
 
-assert.ok(groups.includes('message-actions-dialog'));assert.ok(groups.includes("'pointermove'"));assert.ok(groups.includes('dx>=45'));assert.ok(groups.includes('meta.append(unread,time)'));assert.ok(!groups.includes('meta.append(remove)'));console.log('PASS: compact chat gesture wiring (static checks)');
+assert.ok(groups.includes('message-actions-dialog'));assert.ok(groups.includes("'pointermove'"));assert.ok(groups.includes('dx<=-45'));assert.ok(groups.includes('meta.append(unread,time)'));assert.ok(!groups.includes('meta.append(remove)'));console.log('PASS: compact chat gesture wiring (static checks)');
