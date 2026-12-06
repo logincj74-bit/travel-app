@@ -50,3 +50,18 @@
 .groups-screen #place-providers summary { width:fit-content; padding:.3rem .15rem; font-size:.875rem; cursor:pointer; }
 .groups-screen .place-provider-buttons { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.35rem; }
 .groups-screen .place-provider-buttons .btn { padding-inline:.2rem; min-width:0; font-size:.875rem; white-space:normal; }
+
+/* Compact chat-first group workspace */
+.groups-screen .room-summary{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;color:var(--muted);font-size:.85rem;position:relative}
+.groups-screen .room-summary details{margin:0;max-width:100%}
+.groups-screen .room-summary summary{cursor:pointer;color:var(--accent);padding:4px}
+.groups-screen .room-settings-body{color:var(--text);padding:8px 0}
+.groups-screen .room-summary:has(#room-settings[open]){display:block}
+.groups-screen .room-quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 18px}
+.groups-screen .room-quick a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:10px 3px;color:var(--accent);background:var(--card);font-size:.83rem;font-weight:700;min-height:60px}
+.groups-screen .room-symbol{font-size:1.45rem;line-height:1}
+.groups-screen .group-chat{margin-top:12px}
+.groups-screen .group-chat h2{font-size:1rem;margin:0}
+.groups-screen .group-messages{max-height:46dvh}
+.groups-screen [data-page-nav]{position:sticky;top:0;background:var(--bg);z-index:5;padding:6px 0}
+.groups-screen [data-page-nav] .btn{min-height:36px;padding:6px 10px;font-size:.82rem;border:0}
