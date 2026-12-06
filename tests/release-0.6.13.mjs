@@ -73,3 +73,12 @@ assert.ok(groups.includes('travel_group_completion'));assert.ok(groups.includes(
 assert.ok(groups.includes('message-actions-dialog'));assert.ok(groups.includes("'pointermove'"));assert.ok(groups.includes('dx<=-35'));assert.ok(groups.includes('meta.append(unread,time)'));assert.ok(!groups.includes('meta.append(remove)'));console.log('PASS: compact chat gesture wiring (static checks)');
 
 assert.ok(groups.includes("'touchmove'"));assert.ok(groups.includes('{passive:false}'));assert.ok(groups.includes("gesture.axis==='left'"));assert.ok(groups.includes("e.pointerType==='touch'"));console.log('PASS: explicit touch input wiring (static)');
+
+const gestureCode=groups.slice(groups.indexOf('    let gesture=null,timer=null,suppress=0;'),groups.indexOf("    item.addEventListener('click',e=>"));
+const gestureHarness=vm.runInNewContext('(function(){const handlers={};let replies=0,menus=0,pending=null;const item={style:{},classList:{add(){},remove(){}},isConnected:true,addEventListener(k,f){handlers[k]=f;}};const reply=()=>replies++;const openActions=()=>menus++;const setTimeout=f=>{pending=f;return 1;};const clearTimeout=()=>{pending=null;};'+gestureCode+';return {handlers,get replies(){return replies;},get menus(){return menus;},hold(){pending?.();}};})');
+const gh=gestureHarness();const touch=(x,y)=>({touches:[{identifier:1,clientX:x,clientY:y}],changedTouches:[{identifier:1,clientX:x,clientY:y}],target:{closest:()=>null},cancelable:true,preventDefault(){}});
+gh.handlers.touchstart(touch(180,50));gh.handlers.touchmove(touch(130,52));gh.handlers.touchend(touch(120,53));assert.equal(gh.replies,1);
+gh.handlers.touchstart(touch(100,50));gh.handlers.touchmove(touch(150,51));gh.handlers.touchend(touch(160,52));assert.equal(gh.replies,1);
+gh.handlers.touchstart(touch(180,50));gh.handlers.touchmove(touch(178,100));gh.handlers.touchend(touch(170,120));assert.equal(gh.replies,1);
+gh.handlers.touchstart(touch(180,50));gh.hold();gh.handlers.touchend(touch(180,50));assert.equal(gh.menus,1);assert.equal(gh.replies,1);
+console.log('PASS: simulated left swipe, right swipe, vertical scroll and long press');
