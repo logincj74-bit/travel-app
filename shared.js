@@ -169,10 +169,28 @@
     const trips = await rpc('list');
     const list = document.querySelector('#shared-trip-list');
     let states={};try{states=await completionRpc('list');}catch{}
-    const entries=rows=>rows.map(t => selectedView ? '<a class="btn line" href="shared.html?trip='+encodeURIComponent(t.id)+'&amp;view='+selectedView+'">'+escape(t.title)+' · '+views[selectedView]+'</a>' : manager.entry(t, audienceName[t.audience] + ' · ' + t.title)).join('');
-    const done=t=>states[t.id]?.completed_at||(states[t.id]?.planned_end&&states[t.id].planned_end<new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date()));
+    const done=t=>!!(states[t.id]?.completed_at||(states[t.id]?.planned_end&&states[t.id].planned_end<new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())));
+    const entries=rows=>rows.map(t=>{
+      if(selectedView)return '<a class="btn line" href="shared.html?trip='+encodeURIComponent(t.id)+'&amp;view='+selectedView+'">'+escape(t.title)+' · '+views[selectedView]+'</a>';
+      const entry=manager.entry(t,audienceName[t.audience]+' · '+t.title);
+      if(!states[t.id]?.owner&&!t.owner)return entry;
+      return entry.replace('<div class="collection-actions">','<div class="collection-actions"><button type="button" class="btn line trip-finish-shortcut" data-list-completion="'+(done(t)?'reopen':'finish')+'" data-trip-id="'+escape(t.id)+'">'+(done(t)?'여행 다시 시작':'여행 마무리')+'</button>');
+    }).join('');
     const ongoing=trips.filter(t=>!done(t)),archive=trips.filter(done);
-    list.innerHTML=(ongoing.length?entries(ongoing):'<p>진행 중인 여행이 없어요.</p>')+'<details><summary>공동 여행 보관함 ('+archive.length+')</summary>'+(archive.length?entries(archive):'<p>아직 완료한 여행이 없어요.</p>')+'</details>';
+    const wasOpen=list.querySelector('#shared-archive-panel')?.open;
+    list.innerHTML=(ongoing.length?entries(ongoing):'<p>진행 중인 여행이 없어요.</p>')+'<details id="shared-archive-panel"'+(wasOpen?' open':'')+'><summary>공동 여행 보관함 ('+archive.length+')</summary>'+(archive.length?entries(archive):'<p>아직 완료한 여행이 없어요.</p>')+'</details>';
+    list.querySelectorAll('[data-list-completion]').forEach(button=>button.onclick=async()=>{
+      const action=button.dataset.listCompletion;
+      if(!confirm(action==='finish'?'여행을 마무리하고 보관함에 옮길까요? 일정, 사진, 일기, 경비와 정산 기록은 그대로 유지됩니다.':'보관한 여행을 다시 시작할까요?'))return;
+      const buttons=[...list.querySelectorAll('[data-list-completion]')];buttons.forEach(b=>b.disabled=true);
+      try{
+        await completionRpc(action,{trip:button.dataset.tripId});
+        await showList();
+        if(action==='finish'){const panel=list.querySelector('#shared-archive-panel');if(panel)panel.open=true;}
+        say(action==='finish'?'여행을 보관함에 옮겼어요.':'여행을 다시 시작했어요.');
+      }catch{say('여행 상태를 변경하지 못했어요. 권한과 연결 상태를 확인해 주세요.',true);}
+      finally{buttons.forEach(b=>b.disabled=false);}
+    });
   }
 
   async function start() {
