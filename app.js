@@ -193,7 +193,7 @@
   const inviteBanner = '<div data-invite-banner hidden><a class="btn primary" href="groups.html?inbox=1"></a></div>';
 
   let memberSession = false;
-  const memberLinks = () => `<section class="col" aria-label="함께 또 같이 여행" style="gap:8px"><a class="btn primary" href="groups.html">내 모임 바로가기</a><a class="btn line" href="shared.html">함께 또 같이 여행</a></section>`;
+  const memberLinks = () => `<section class="premium-quick" aria-label="함께 또 같이 여행"><a href="groups.html"><span class="premium-icon">${svg("my",24)}</span><b>내 모임 바로가기</b><small>함께 떠나는 여정</small></a><a href="shared.html"><span class="premium-icon">${svg("trip",24)}</span><b>함께 또 같이 여행</b><small>공동 일정과 기록</small></a></section>`;
   function showMemberSession() {
     $app.querySelectorAll('[data-account-link]').forEach(a=>a.textContent=memberSession?'내 계정':'로그인 · 회원가입');
     $app.querySelectorAll('[data-member-title]').forEach(a=>a.textContent=memberSession?'함께 떠나는 여행':'다음 여행을 준비해 볼까요?');
@@ -203,7 +203,7 @@
     return `<div class="welcome">
       ${brand(false)}
       ${inviteBanner}
-      <div class="welcome-intro">
+      <div class="welcome-intro"><section class="premium-landscape premium-welcome-hero"><span class="premium-eyebrow">ICHEONG TRIP</span><h1>함께 떠나고,<br>오래 남기는 여행 기록.</h1></section>
         <h1 data-member-title>다음 여행을 준비해 볼까요?</h1>
         <p>일정표, 준비물, 경비를<br>여행별로 한곳에 모아 보세요.</p>
         ${memberLinks()}
@@ -296,8 +296,8 @@
     return `<div class="screen dashboard">
       ${brand()}
       ${inviteBanner}
-      <div class="between dashboard-title"><h1>여행 홈</h1><div class="inline-tools"><button class="link" data-act="editTrip">여행 편집</button><a class="link" href="#/my">여행 바꾸기</a></div></div>
-      <section class="hero dashboard-hero">
+      <div class="between dashboard-title"><div><span class="premium-eyebrow">YOUR JOURNEY</span><h1>여행 홈</h1></div><div class="inline-tools"><button class="link" data-act="editTrip">여행 편집</button><a class="link" href="#/my">여행 바꾸기</a></div></div>
+      <section class="hero dashboard-hero premium-landscape">
         <div class="between" style="align-items:flex-start">
           <div class="col" style="gap:4px">
             <span class="pill">${t.kind === 'home' ? '국내' : '해외'} · ${t.people}명</span>
@@ -308,7 +308,7 @@
         </div>
         <div class="stages">${names.map((nm, i) => `<div class="${i === si ? 'on' : i < si ? 'past' : ''}">${nm}</div>`).join('')}</div>
       </section>
-      <button class="btn line" data-act="finishTrip">여행 마무리</button>
+      <div class="premium-home-actions"><a class="btn primary" href="#/trip">여행 일정 보기 ${svg("forward",18)}</a><button class="btn line" data-act="finishTrip">여행 마무리</button></div>
       ${memberLinks()}
       <a class="btn line" href="#/archive">나의 여행 보관함 (${archivedTrips().length})</a>
       <section class="col dashboard-next">
@@ -332,7 +332,7 @@
     </div>${tabs('home')}`;
   }
   function vNoTrip(active) {
-    return `<div class="screen"><h1>다음에는 어디까지 가볼까요?</h1><p class="muted">여행은 끝나도 추억은 계속됩니다.</p><a class="btn line" href="#/archive">나의 여행 보관함 (${archivedTrips().length})</a>
+    return `<div class="screen premium-empty-home">${brand()}<section class="premium-landscape premium-empty-hero"><span class="premium-eyebrow">NEXT JOURNEY</span><h1>다음에는 어디까지 가볼까요?</h1><p>여행은 끝나도 추억은 계속됩니다.</p></section><a class="btn line" href="#/archive">나의 여행 보관함 (${archivedTrips().length})</a>
       ${memberLinks()}<button class="btn primary" data-act="start">새 개인 여행 만들기</button></div>${tabs(active)}`;
   }
 
@@ -392,7 +392,7 @@
       ${brand()}
       <div class="between"><h1>내 여행</h1><div class="inline-tools"><button class="link" data-act="editTrip">편집</button><button class="btn primary sm" data-act="start">+ 새 여행</button></div></div>
       <a class="btn line" href="shared.html?local=${encodeURIComponent(t.id)}">이 여행 공유 · 가족 또는 친구</a><button class="btn line" data-act="localReport">개인 여행 PDF 저장 · 공유</button>
-      <div class="card grid3" style="padding:14px 16px">
+      <section class="premium-landscape premium-trip-hero"><span class="premium-eyebrow">MY JOURNEY</span><h2>${esc(t.dest)}</h2><p>${esc(dateRange(t))}</p></section><div class="card grid3 premium-trip-facts" style="padding:14px 16px">
         <div class="col" style="gap:2px"><span class="sub" style="font-size:12px">여행지</span><b>${esc(t.dest)}</b></div>
         <div class="col" style="gap:2px"><span class="sub" style="font-size:12px">기간</span><b>${n != null ? `${n}박 ${n + 1}일` : '미정'}</b></div>
         <div class="col" style="gap:2px"><span class="sub" style="font-size:12px">일행</span><b>${t.people}명</b></div>
@@ -406,7 +406,7 @@
       ${tripTab === 'plan' ? `
         ${days > 1 ? `<div class="row day-picker" aria-label="일정 날짜">${Array.from({ length: days }, (_, i) => `<button class="chip ${i === tripDay ? 'on' : ''}" aria-pressed="${i === tripDay}" data-act="day" data-v="${i}">${esc(dayLabel(t, i))}</button>`).join('')}</div>` : ''}
         <div class="between"><h2>${esc(dayLabel(t, tripDay))} 일정</h2><button class="btn primary sm" data-act="editPlan">+ 일정 추가</button></div>
-        ${plan.length ? `<div class="list">${plan.map((p) => `<article class="item schedule-item ${p.done ? 'done' : ''}">
+        ${plan.length ? `<div class="list premium-timeline">${plan.map((p) => `<article class="item schedule-item ${p.done ? 'done' : ''}">
             <button class="schedule-check" data-act="togglePlan" data-v="${esc(p.id)}" aria-pressed="${!!p.done}" aria-label="${esc(p.place)} 완료 표시"><span class="check"></span></button>
             <div class="grow">
               <span class="schedule-time">${esc(planTime(p))}</span>
@@ -1142,7 +1142,7 @@
     if (route.startsWith('/start') && !draft) newDraft();
     const html = routes[route]();
     const home = homeRoute();
-    $app.className = html.includes('class="tabs"') ? 'with-nav' : '';
+    $app.className = (html.includes('class="tabs"') ? 'with-nav ' : '') + 'premium-app';
     $app.innerHTML = `<nav class="travel-controls" aria-label="화면 이동">
       <button type="button" data-history="-1" ${position === 0 ? 'disabled' : ''}>${svg('back', 17)}<span>뒤로</span></button>
       <button type="button" data-history="1" ${position >= trail.end ? 'disabled' : ''}>${svg('forward', 17)}<span>앞으로</span></button>
