@@ -40,3 +40,30 @@
 .settlement-sms-dialog .sms-copy{justify-self:center;border:0;background:transparent;color:var(--muted,#64736b);font:inherit;font-size:.82rem;padding:8px 12px;cursor:pointer}
 
 .shared-screen .collection-actions .trip-finish-shortcut{flex:1 0 100%;min-height:44px;background:var(--accent,#345c49);color:var(--card,#fff);border:1px solid var(--accent,#345c49);font-weight:700;white-space:normal}
+
+/* Shared record trash is mounted under body, outside shared-screen. */
+.record-trash-dialog{box-sizing:border-box;width:min(calc(100% - 32px),440px);max-width:calc(100% - 32px);max-height:85vh;max-height:85dvh;overflow:auto;overscroll-behavior:contain;margin:auto;padding:22px;border:1px solid var(--line,#d7ded5);border-radius:22px;background:var(--card,#faf9f4);color:var(--text,#25362d);font:inherit;box-shadow:0 18px 64px #0003}
+.record-trash-dialog::backdrop{background:#17241f66}
+.record-trash-dialog .trash-header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.record-trash-dialog h2{margin:0;font-size:1.16rem;line-height:1.4;letter-spacing:-.025em}
+.record-trash-dialog button{font:inherit;cursor:pointer;box-sizing:border-box;min-height:44px;border-radius:12px;padding:10px 12px;font-weight:650}
+.record-trash-dialog .trash-x{width:36px;min-height:36px;flex:0 0 36px;padding:0;border:0;border-radius:50%;background:var(--bg,#f3f0e7);color:inherit;font-size:1.4rem}
+.record-trash-dialog .trash-empty{display:grid;justify-items:center;text-align:center;gap:12px;padding:32px 0 28px;color:var(--muted,#64736b)}
+.record-trash-dialog .trash-empty svg{color:var(--accent,#345c49)}
+.record-trash-dialog .trash-empty strong{font-size:1rem;color:var(--text,#25362d)}
+.record-trash-dialog .trash-empty p,.record-trash-dialog .trash-hint,.record-trash-dialog .trash-warning{font-size:.82rem;line-height:1.6;margin:0;color:var(--muted,#64736b)}
+.record-trash-dialog .trash-hint{margin:12px 0}
+.record-trash-dialog .trash-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;font-size:.82rem}
+.record-trash-dialog .trash-toolbar label,.record-trash-dialog .trash-row{display:flex;align-items:center;gap:10px;min-height:44px}
+.record-trash-dialog input[type=checkbox]{width:20px;height:20px;flex:0 0 20px;accent-color:var(--accent,#345c49)}
+.record-trash-dialog .trash-rows{display:grid;gap:8px;max-height:36dvh;overflow:auto}
+.record-trash-dialog .trash-row{padding:10px;border:1px solid var(--line,#d7ded5);border-radius:12px;background:var(--bg,#f3f0e7)}
+.record-trash-dialog .trash-row span{min-width:0;overflow-wrap:anywhere;display:grid;gap:3px}
+.record-trash-dialog .trash-row strong{font-size:.9rem}.record-trash-dialog .trash-row small{font-size:.75rem;color:var(--muted,#64736b)}
+.record-trash-dialog .trash-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px;margin-top:14px}
+.record-trash-dialog .trash-primary{width:100%;background:var(--accent,#345c49);color:var(--card,#fff);border:1px solid var(--accent,#345c49)}
+.record-trash-dialog .trash-danger{color:var(--danger,#a33a35);background:transparent;border:1px solid currentColor}
+.record-trash-dialog .trash-close{width:100%;margin-top:12px;background:transparent;color:inherit;border:1px solid var(--line,#d7ded5)}
+.record-trash-dialog button:disabled{opacity:.38;cursor:default}
+.record-trash-dialog .trash-warning{margin-top:10px;text-align:center}
+.record-trash-dialog .trash-status{font-size:.82rem;color:var(--danger,#a33a35);margin:8px 0}.record-trash-dialog .trash-status:empty{display:none}
