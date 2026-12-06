@@ -1,11 +1,11 @@
 // 오프라인에서도 열리도록 앱 파일을 저장해 둬요.
 // 앱 파일을 고쳐서 다시 올릴 때는 VERSION 숫자를 하나 올리세요.
-const VERSION = 'v0.6.21';
+const VERSION = 'v0.6.22';
 const CACHE = 'travel-' + VERSION;
 const FILES = [
-  './', 'index.html', 'app.css?v=0.4.1', 'app.css?v=0.6.1', 'data.js?v=0.5.1', 'diary.js?v=0.6.21', 'app.js?v=0.6.21', 'manifest.webmanifest?v=0.4.0',
-  'account.html', 'account.css?v=0.6.3', 'account-native.js?v=0.6.5', 'auth-client.js?v=0.5.1', 'auth-client.js?v=0.6.7', 'operator.html', 'operator.js?v=0.5.3', 'page-nav.js?v=0.6.21', 'settlement-sms.js?v=0.6.21', 'shared.html', 'shared.css?v=0.6.21', 'shared.js?v=0.6.21', 'shared-expenses.js?v=0.6.21', 'shared-report.js?v=0.6.21', 'travel-pdf.js?v=0.6.21', 'place-links.js?v=0.6.9', 'supabase-2.120.0.js',
-  'groups.html', 'groups.css?v=0.6.21', 'groups.js?v=0.6.21', 'group-notifications.js?v=0.6.21',
+  './', 'index.html', 'app.css?v=0.4.1', 'app.css?v=0.6.1', 'data.js?v=0.5.1', 'diary.js?v=0.6.22', 'app.js?v=0.6.22', 'manifest.webmanifest?v=0.4.0',
+  'account.html', 'account.css?v=0.6.3', 'account-native.js?v=0.6.5', 'auth-client.js?v=0.5.1', 'auth-client.js?v=0.6.7', 'operator.html', 'operator.js?v=0.5.3', 'page-nav.js?v=0.6.22', 'settlement-sms.js?v=0.6.22', 'shared.html', 'shared.css?v=0.6.22', 'shared.js?v=0.6.22', 'shared-expenses.js?v=0.6.22', 'shared-report.js?v=0.6.22', 'travel-pdf.js?v=0.6.22', 'place-links.js?v=0.6.9', 'supabase-2.120.0.js',
+  'groups.html', 'groups.css?v=0.6.22', 'groups.js?v=0.6.22', 'group-notifications.js?v=0.6.22',
   'collection-manager.js?v=0.6.2', 'collection-manager.css?v=0.6.2',
   'icon-192.png?v=0.4.0', 'icon-512.png?v=0.4.0', 'icon-maskable-512.png?v=0.4.0', 'apple-touch-icon.png?v=0.4.0'
 ];
@@ -31,7 +31,7 @@ self.addEventListener('fetch', (e) => {
   if (sameOrigin && url.pathname.endsWith('/account.html') && url.searchParams.has('code')) return;
   // 앱 파일: 새 버전을 먼저 받아 보고, 인터넷이 없으면 저장해 둔 것을 써요
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, {cache:'no-cache'})
       .then((res) => {
         if (res && (res.ok || res.type === 'opaque')) {
           const copy = res.clone();
