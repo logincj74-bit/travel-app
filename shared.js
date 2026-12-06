@@ -62,7 +62,7 @@
   }
 
   async function rpc(action, fields = {}) {
-    const trashActions=['item-trash','expense-trash','restore','purge','trash-list'];
+    const trashActions=['item-trash','expense-trash','claim-trash','restore','purge','trash-list'];
     const {data,error} = await app.rpc(trashActions.includes(action)?'travel_record_trash':'travel_shared_action', {input:{action:action==='trash-list'?'list':action,trip:active,...fields}});
     if (error) throw error;
     return data;
@@ -113,7 +113,7 @@
       '<section><button type="button" class="btn line" id="record-trash">공동 기록 휴지통</button></section>' +
       '<section id="view-report" tabindex="-1"><h2>여행 기록</h2><button type="button" class="btn line" id="trip-report">여행 보고서 · PDF 저장</button></section>' +
       section('공동 일정표',collection(view.items,'plan'),'view-plan') + section('공동 준비물',collection(view.items,'pack'),'view-pack') +
-      (expenseData ? window.travelExpenseMarkup(expenseData,memberId) : section('공동 경비','<p>경비를 불러올 수 없어요. 새로고침해 주세요.</p>','view-expenses')) +
+      (expenseData ? window.travelExpenseMarkup(expenseData,memberId,view.owner) : section('공동 경비','<p>경비를 불러올 수 없어요. 새로고침해 주세요.</p>','view-expenses')) +
       (view.room && expenseData ? '<section><button type="button" class="btn line" id="settlement-sms">정산 문자 보내기 · 모임장 전용</button></section>' : '') +
       section('함께 쓰는 세줄일기',byDay + '<article>' +
         (safePhoto ? '<img class="shared-photo" alt="이날의 대표 사진" src="' + safePhoto + '">' : '<p>오늘의 대표 사진을 남겨보세요.</p>') +
@@ -248,7 +248,7 @@
       if (action === 'edit') fields.done = fields.done === 'on';
       if (action === 'line' || action === 'photo') fields.day = day;
       if (action === 'photo') fields.photo = await compressPhoto(fields.photo);
-      if (['expense-trash','item-trash'].includes(action) && !confirm('이 기록을 휴지통으로 이동할까요?')) return;
+      if (['expense-trash','item-trash','claim-trash'].includes(action) && !confirm('이 기록을 휴지통으로 이동할까요?')) return;
       if (action === 'expense-claim' && !confirm('이 회원에게 정산 내역을 청구할까요?')) return;
       if (action === 'expense-claim' || (action === 'expense-save' && !fields.id)) {
         const key = JSON.stringify(fields);
