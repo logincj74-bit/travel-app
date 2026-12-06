@@ -161,7 +161,7 @@
       (open('group-member-search') || (!lastRoom && params.has('invite')) ? ' open' : '') + '><summary>회원 찾아 초대</summary>' +
       actionForm('direct-search', '<label>성명 또는 닉네임<input name="query" minlength="2" maxlength="40" required></label>', '검색') +
       '<div id="member-matches" aria-live="polite"></div></details></section>' : '';
-    const chosen=view.trips.find(t=>t.id===workspace)||view.trips[0];
+    const chosen=view.trips.find(t=>t.id===workspace&&!t.completed)||view.trips.find(t=>!t.completed)||view.trips[0];
     const other=view.trips.filter(t=>t.id!==chosen?.id);
     const shortcuts=chosen?'<nav class="room-quick" aria-label="공동 여행 기능">'+[['plan','일정','calendar'],['pack','준비물','case'],['expenses','경비','wallet'],['claims','정산·문자','send'],['diary','일기','book'],['report','PDF','file']].map(([key,label,icon])=>'<a href="shared.html?trip='+encodeURIComponent(chosen.id)+'&amp;view='+key+'"><span class="room-symbol">'+({calendar:'▦',case:'▣',wallet:'▤',send:'↗',book:'▥',file:'▧'}[icon])+'</span><span>'+label+'</span></a>').join('')+'</nav>':'<p class="muted">'+(workspaceState==='archived'?'공동 여행이 휴지통에 있어요. 여행 휴지통에서 복원해 주세요.':workspaceState==='restricted'?'공동 여행 생성 권한이 제한되어 있어요.':workspaceState==='error'?'공동 여행을 불러오지 못했어요. 새로고침해 주세요.':'공동 여행을 준비하고 있어요.')+'</p>';
     area.innerHTML='<div class="room-summary"><span>'+ (view.members.length+1)+'명 참여</span><details id="room-settings"'+(open('room-settings')||(!lastRoom&&params.has('invite'))?' open':'')+'><summary>⚙ 모임 설정</summary><div class="room-settings-body">'+notifications.settingsMarkup()+
@@ -172,7 +172,7 @@
         '<h3>보낸 초대</h3>' + (invites || '<p>아직 사용하지 않은 초대가 없어요.</p>') + '</details>' +
         '<details id="group-rename"' + open('group-rename') + '><summary>모임 이름 수정</summary>' +
         actionForm('rename','<label>모임 이름<input name="title" maxlength="80" value="' + escape(view.title) + '" required></label>','이름 저장') + '</details>'
-        : actionForm('leave','','모임 나가기')) + '</section>'+'</div></details></div>'+shortcuts+(other.length?'<details><summary>다른 공동 여행</summary>'+other.map(t=>'<a class="btn line" href="shared.html?trip='+encodeURIComponent(t.id)+'">'+escape(t.title)+'</a>').join('')+'</details>':'');
+        : actionForm('leave','','모임 나가기')) + '</section>'+'</div></details></div>'+(chosen?.completed?'<p class="muted">여행 완료 · 보관 중 (정산과 기록은 계속 이용할 수 있어요)</p>':'')+shortcuts+(other.length?'<details><summary>다른 공동 여행</summary>'+other.map(t=>'<a class="btn line" href="shared.html?trip='+encodeURIComponent(t.id)+'">'+escape(t.title)+'</a>').join('')+'</details>':'');
     notifications.attach();
     if(!workspaceChecked){workspaceChecked=true;void notifications.prepare().catch(()=>{});}else{void notifications.refreshSettings().catch(()=>{});}
 
@@ -190,6 +190,8 @@
         try{const {data,error}=await api.rpc('travel_group_workspace',{room_id:room});if(error)throw error;workspace=data.id;workspaceState=data.status;if(workspace)view=await rpc('detail');}catch{workspaceState='error';}
       }
       if (request !== roomRead || !details.isConnected) return;
+      let completionStates={};try{const {data,error}=await api.rpc('travel_trip_completion',{input:{action:'list'}});if(!error)completionStates=data||{};}catch{}
+      view={...view,trips:view.trips.map(t=>({...t,completed:!!completionStates[t.id]?.completed_at||!!(completionStates[t.id]?.planned_end&&completionStates[t.id].planned_end<new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date()))}))};
       const signature = JSON.stringify([view,workspaceState]);
       if (force || (lastRoom !== signature && !details.contains(document.activeElement) && !busy && !details.querySelector('form[data-dirty]'))) {
         renderDetails(view);
