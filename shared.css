@@ -12,3 +12,7 @@
 .shared-screen #message:not(:empty){margin:.7rem 0;color:var(--accent)}
 .shared-screen .shared-check{display:flex;align-items:center}
 .shared-screen .shared-check input{width:auto}
+
+.shared-screen [hidden]{display:none!important}
+.shared-screen #view-claims{scroll-margin-top:12px}
+.shared-screen [data-page-nav] .btn{min-height:36px;padding:6px 10px;font-size:.82rem;border:0}
