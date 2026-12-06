@@ -8,7 +8,6 @@
   let workspaceChecked=false;
   let selectedPlace;
   let replyTarget;
-  let touchStart;
   let placeSearch;
   let lastSearchAt = 0;
   let placeMode = false;
@@ -224,19 +223,50 @@
   function renderMessage(message) {
     const item = document.createElement('article');
     item.dataset.mid = message.id;
-    item.addEventListener('touchstart',event => {
-      if (event.touches.length !== 1 || event.target.closest('a,button')) return;
-      const {clientX,clientY} = event.touches[0];
-      touchStart = {id:message.id,clientX,clientY};
-    },{passive:true});
-    item.addEventListener('touchend',event => {
-      const start = touchStart;
-      touchStart = null;
-      if (!start || start.id !== message.id || event.changedTouches.length !== 1 || getSelection()?.toString()) return;
-      const {clientX,clientY} = event.changedTouches[0];
-      if (clientX-start.clientX >= 55 && Math.abs(clientY-start.clientY) < 30)
-        selectReply(message.id,message.label,message.body);
-    },{passive:true});
+    item.tabIndex=0;
+    item.setAttribute('aria-label',message.label+' 님 메시지. 길게 누르거나 메뉴 키로 동작 선택');
+    const reply=()=>selectReply(message.id,message.label,message.body);
+    function openActions(){
+      if(document.querySelector('.message-actions-dialog[open]')||!item.isConnected)return;
+      const dialog=document.createElement('dialog');dialog.className='message-actions-dialog';
+      const heading=document.createElement('h2');heading.textContent='메시지 선택';dialog.append(heading);
+      const preview=document.createElement('p');preview.textContent=quoteText(message.body);dialog.append(preview);
+      const add=(label,fn,danger=false)=>{const button=document.createElement('button');button.type='button';button.className='btn line'+(danger?' message-danger':'');button.textContent=label;button.onclick=fn;dialog.append(button);return button;};
+      add('답장',()=>{dialog.close();reply();});
+      add('복사',async()=>{try{await navigator.clipboard.writeText(message.body);dialog.close();say('메시지를 복사했어요.');}catch{say('복사하지 못했어요.',true);}});
+      if(message.mine)for(const [action,label] of [['message-delete-mine','나에게만 삭제'],['message-delete-all','모두에게 삭제']]){
+        add(label,async()=>{if(!confirm(label+'할까요?'))return;dialog.close();try{await rpc(action,{message_id:message.id});item.remove();if(replyTarget?.id===message.id)selectReply(null);document.querySelector('#empty-chat').hidden=!!document.querySelector('#group-messages').children.length;say('메시지를 삭제했어요.');}catch(error){fail(error,action);}},true);
+      }
+      add('취소',()=>dialog.close());
+      dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+      document.body.append(dialog);dialog.showModal();
+    }
+    let gesture=null,timer=null,suppress=0;
+    const clear=()=>{clearTimeout(timer);timer=null;const id=gesture?.id;gesture=null;if(id!=null&&item.hasPointerCapture?.(id)){try{item.releasePointerCapture(id);}catch{}}item.style.transform='';item.classList.remove('reply-swipe');};
+    item.addEventListener('pointerdown',e=>{
+      if(!e.isPrimary||e.button!==0||e.target.closest('a,button,input,textarea,select'))return;
+      clear();gesture={id:e.pointerId,x:e.clientX,y:e.clientY,swipe:false};
+      try{item.setPointerCapture(e.pointerId);}catch{}
+      timer=setTimeout(()=>{if(!gesture||!item.isConnected)return;suppress=Date.now()+700;clear();openActions();},500);
+    });
+    item.addEventListener('pointermove',e=>{
+      if(!gesture||gesture.id!==e.pointerId)return;
+      const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
+      if(Math.abs(dx)>10||Math.abs(dy)>10){clearTimeout(timer);timer=null;}
+      if(Math.abs(dy)>24&&Math.abs(dy)>Math.abs(dx)){clear();return;}
+      if(dx<-14&&-dx>Math.abs(dy)*1.5){gesture.swipe=true;item.style.transform='translateX('+Math.max(dx,-64)+'px)';item.classList.add('reply-swipe');}
+    });
+    item.addEventListener('pointerup',e=>{
+      if(!gesture||gesture.id!==e.pointerId)return;
+      const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
+      const trigger=dx<=-45&&-dx>Math.abs(dy)*1.5&&Math.abs(dy)<45;
+      clear();if(trigger){suppress=Date.now()+500;reply();}
+    });
+    item.addEventListener('pointercancel',clear);
+    item.addEventListener('pointerleave',clear);
+    item.addEventListener('click',e=>{if(Date.now()<suppress){e.preventDefault();e.stopPropagation();}},true);
+    item.addEventListener('contextmenu',e=>{if(e.target.closest('a,button'))return;e.preventDefault();clear();openActions();});
+    item.addEventListener('keydown',e=>{if(e.target!==item)return;if(e.key==='Enter'||e.key===' '||e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){e.preventDefault();openActions();}});
     item.classList.toggle('mine', message.mine);
     const label = document.createElement('strong');
     label.textContent = message.mine ? message.label + ' · 나' : message.label;
@@ -292,33 +322,7 @@
     unread.className = 'group-unread';
     unread.dataset.unread = '';
     unread.hidden = true;
-    const reply = document.createElement('button');
-    reply.type = 'button';
-    reply.className = 'group-reply';
-    reply.textContent = '답장';
-    reply.setAttribute('aria-label',message.label + ' 님의 메시지에 답장');
-    reply.addEventListener('click',() => selectReply(message.id,message.label,message.body));
-    meta.append(reply,unread,time);
-    if (message.mine) {
-      for (const [action,label] of [['message-delete-mine','나에게만 삭제'],['message-delete-all','모두에게 삭제']]) {
-        const remove = document.createElement('button');
-        remove.type = 'button';
-        remove.className = 'group-reply';
-        remove.textContent = label;
-        remove.addEventListener('click', async () => {
-          if (!confirm(label + '할까요?')) return;
-          remove.disabled = true;
-          try {
-            await rpc(action,{message_id:message.id});
-            item.remove();
-            document.querySelector('#empty-chat').hidden = !!document.querySelector('#group-messages').children.length;
-            say('메시지를 삭제했어요.');
-          } catch (error) { fail(error,action); }
-          finally { remove.disabled = false; }
-        });
-        meta.append(remove);
-      }
-    }
+    meta.append(unread,time);
     item.append(label);
     if (message.reply) {
       const quote = document.createElement('blockquote');
