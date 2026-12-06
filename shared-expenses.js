@@ -36,7 +36,7 @@ window.travelExpenseMarkup=(data,me)=>{
  return '<section id="view-expenses" tabindex="-1"><h2>공동 경비와 정산</h2><p>참여자 '+members.length+'명 · 통화별 균등 분담 (나머지 최소 통화 단위까지 배분)</p>'+
  result.totals.map(t=>'<p><b>총 '+e(money(t.total,t.currency))+'</b> · 1인 '+e(money(t.minimum,t.currency))+(t.minimum!==t.maximum?' ~ '+e(money(t.maximum,t.currency)):'')+'</p>').join('')+
  '<details><summary>지출 추가</summary>'+editor(null)+'</details>'+
- expenses.map(x=>'<article><b>'+e(x.title)+'</b><p>'+e(x.payer_label)+' · '+e(money(x.amount,x.currency))+'</p><details><summary>수정 / 삭제</summary>'+editor(x)+form('expense-delete',hidden('id',x.id)+hidden('version',x.version)+submit('지출 삭제'))+'</details></article>').join('')+
+ expenses.map(x=>'<article><b>'+e(x.title)+'</b><p>'+e(x.payer_label)+' · '+e(money(x.amount,x.currency))+'</p><details><summary>수정 / 삭제</summary>'+editor(x)+form('expense-trash',hidden('id',x.id)+hidden('version',x.version)+submit('휴지통 이동'))+'</details></article>').join('')+
  '<h3>자동 정산</h3><p>청구 전 기존 청구 내역을 확인해 주세요. 입금 완료는 지출 원장이나 자동 정산 결과를 변경하지 않습니다.</p>'+result.warnings.map(w=>'<p>'+e(w)+'</p>').join('')+(moves||'<p>현재 표시할 정산 내역이 없습니다.</p>')+
  '<h3 id="view-claims" tabindex="-1">비용 청구 및 입금 내역</h3><p>입금 완료는 송금한 회원이 직접 표시합니다. 실제 은행 송금 확인은 아닙니다.</p>'+
  (claims.map(c=>'<article><b>'+e(c.sender_label)+' → '+e(c.recipient_label||'일행')+'</b><p style="white-space:pre-wrap">'+e(c.body)+'</p><small>'+e(new Date(c.created_at).toLocaleString('ko-KR'))+'</small>'+

@@ -4,7 +4,7 @@
   const content = document.querySelector('#content');
   const message = document.querySelector('#message');
   const requestedView = new URLSearchParams(location.search).get('view');
-  const views = {plan:'공동 일정',pack:'공동 준비물',expenses:'공동 경비 · 정산',claims:'비용 청구 · 입금',report:'여행 PDF'};
+  const views = {plan:'공동 일정',pack:'공동 준비물',expenses:'공동 경비 · 정산',claims:'비용 청구 · 입금',report:'여행 PDF',diary:'공동 일기'};
   const selectedView = Object.hasOwn(views,requestedView) ? requestedView : '';
   let focusedView = false;
   const localId = new URLSearchParams(location.search).get('local');
@@ -61,7 +61,8 @@
   }
 
   async function rpc(action, fields = {}) {
-    const {data,error} = await app.rpc('travel_shared_action', {input:{action,trip:active,...fields}});
+    const trashActions=['item-trash','expense-trash','restore','purge','trash-list'];
+    const {data,error} = await app.rpc(trashActions.includes(action)?'travel_record_trash':'travel_shared_action', {input:{action:action==='trash-list'?'list':action,trip:active,...fields}});
     if (error) throw error;
     return data;
   }
@@ -88,7 +89,7 @@
   function collection(items,kind) {
     return items.filter(item => item.kind===kind).map(item => '<article><strong>' + escape(item.name) + '</strong><small>' +
       escape([item.day,item.at_time?.slice(0,5),item.done ? '완료' : '',item.edited_by + ' 님 수정'].filter(Boolean).join(' · ')) +
-      '</small>' + placeDetails(item) + '<details><summary>편집</summary>' + itemEditor(kind,item) + '</details></article>').join('') +
+      '</small>' + placeDetails(item) + '<details><summary>편집</summary>' + itemEditor(kind,item) + form('item-trash',input('id',item.id,'hidden')+input('version',item.version,'hidden')+button('휴지통 이동')) + '</details></article>').join('') +
       '<details><summary>' + (kind==='plan' ? '일정 추가' : '준비물 추가') + '</summary>' + itemEditor(kind) + '</details>';
   }
 
@@ -108,15 +109,31 @@
       '<section aria-label="공동 여행 바로가기"><div class="grid2">'+Object.entries(views).map(([key,label])=>'<button type="button" class="btn line" data-view="'+key+'">'+label+'</button>').join('')+'</div></section>' +
       (view.owner && !view.room ? section('이 여행에만 초대', form('invite',field('초대할 사람 이름',input('label','','text','required maxlength="40"')) + button('초대 링크 만들기')) +
         '<div id="invite-link"></div><details><summary>참여 신청과 공유 중인 사람</summary>' + requests + members + invites + '</details>') : '') +
+      '<section><button type="button" class="btn line" id="record-trash">공동 기록 휴지통</button></section>' +
       '<section id="view-report" tabindex="-1"><h2>여행 기록</h2><button type="button" class="btn line" id="trip-report">여행 보고서 · PDF 저장</button></section>' +
       section('공동 일정표',collection(view.items,'plan'),'view-plan') + section('공동 준비물',collection(view.items,'pack'),'view-pack') +
       (expenseData ? window.travelExpenseMarkup(expenseData,memberId) : section('공동 경비','<p>경비를 불러올 수 없어요. 새로고침해 주세요.</p>','view-expenses')) +
+      (view.room && expenseData ? '<section><button type="button" class="btn line" id="settlement-sms">정산 문자 보내기 · 모임장 전용</button></section>' : '') +
       section('함께 쓰는 세줄일기',byDay + '<article>' +
         (safePhoto ? '<img class="shared-photo" alt="이날의 대표 사진" src="' + safePhoto + '">' : '<p>오늘의 대표 사진을 남겨보세요.</p>') +
         lines + '</article>' +
         form('photo',field('대표 사진',input('photo','','file','accept="image/*" required')) + button('사진 저장')) +
-        (ownLine || view.lines.length < 3 ? form('line',field('내 한 줄',input('line',ownLine?.line,'text','maxlength="120" required')) + button('한 줄 저장')) : '<p>오늘의 세 줄이 모두 채워졌어요.</p>'));
+        (ownLine || view.lines.length < 3 ? form('line',field('내 한 줄',input('line',ownLine?.line,'text','maxlength="120" required')) + button('한 줄 저장')) : '<p>오늘의 세 줄이 모두 채워졌어요.</p>'),'view-diary');
     content.querySelector('#trip-report').onclick = () => window.travelReport({rpc,view,day,expenses:expenseData,say});
+    content.querySelector('#record-trash').onclick=async()=>{
+      try{
+        const data=await rpc('trash-list');
+        const dialog=document.createElement('dialog');dialog.style.cssText='max-width:90vw;width:480px;max-height:85vh;overflow:auto';
+        dialog.innerHTML='<h2>공동 기록 휴지통</h2><p>복원할 기록을 선택하세요. 영구삭제는 되돌릴 수 없습니다.</p><div data-rows></div><button type="button" data-all>전체 선택</button> <button type="button" data-restore>선택 복원</button> '+(data.owner?'<button type="button" data-purge>선택 영구삭제</button>':'')+' <button type="button" data-close>닫기</button>';
+        for(const row of data.rows){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.value=row.id;label.append(check,document.createTextNode(' '+row.title+' · '+new Date(row.removed_at).toLocaleString('ko-KR')));dialog.querySelector('[data-rows]').append(label);}
+        if(!data.rows.length)dialog.querySelector('[data-rows]').textContent='휴지통이 비어 있어요.';
+        dialog.querySelector('[data-all]').onclick=()=>dialog.querySelectorAll('input').forEach(x=>x.checked=true);
+        for(const action of ['restore','purge']){const b=dialog.querySelector('[data-'+action+']');if(b)b.onclick=async()=>{const ids=[...dialog.querySelectorAll('input:checked')].map(x=>x.value);if(!ids.length)return;if(!confirm(action==='purge'?'선택 기록을 영구삭제할까요?':'선택 기록을 복원할까요?'))return;b.disabled=true;try{await rpc(action,{ids});dialog.close();await refresh(true);say('처리했어요.');}catch{say('처리하지 못했어요. 권한과 연결 상태를 확인해 주세요.');}finally{b.disabled=false;}};}
+        dialog.querySelector('[data-close]').onclick=()=>dialog.close();dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
+      }catch{say('휴지통을 불러오지 못했어요.');}
+    };
+    const sms=content.querySelector('#settlement-sms');
+    if(sms){sms.hidden=true;app.rpc('travel_settlement_sms_allowed',{trip_id:active}).then(({data,error})=>{if(!error&&data===true&&sms.isConnected)sms.hidden=false;}).catch(()=>{});sms.onclick=()=>window.travelSettlementSms({api:app,tripId:active,title:view.title,data:expenseData,me:memberId,say});}
     const focus = key => {const el=document.getElementById('view-'+key)||document.getElementById('view-expenses');if(el){el.scrollIntoView({block:'start'});el.focus({preventScroll:true});}};
     content.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>focus(b.dataset.view));
     if(selectedView&&!focusedView){focusedView=true;focus(selectedView);}
@@ -224,7 +241,7 @@
       if (action === 'edit') fields.done = fields.done === 'on';
       if (action === 'line' || action === 'photo') fields.day = day;
       if (action === 'photo') fields.photo = await compressPhoto(fields.photo);
-      if (action === 'expense-delete' && !confirm('이 지출을 공동 경비에서 삭제할까요?')) return;
+      if (['expense-trash','item-trash'].includes(action) && !confirm('이 기록을 휴지통으로 이동할까요?')) return;
       if (action === 'expense-claim' && !confirm('이 회원에게 정산 내역을 청구할까요?')) return;
       if (action === 'expense-claim' || (action === 'expense-save' && !fields.id)) {
         const key = JSON.stringify(fields);

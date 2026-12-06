@@ -1,0 +1,1 @@
+(()=>{'use strict';const nav=document.querySelector('[data-page-nav]');if(!nav)return;nav.querySelector('[data-page-back]').onclick=()=>{if(history.length>1)history.back();else location.assign('./');};nav.querySelector('[data-page-forward]').onclick=()=>history.forward();})();
