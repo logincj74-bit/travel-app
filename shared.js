@@ -15,6 +15,10 @@
   let inviteToken;
   let draft;
   let unsaved = false;
+  let memberId;
+  let expenseData;
+  let claimAttempt;
+  let expenseAttempt;
   const say = text => { message.textContent = text; };
   const input = (name, value = '', type = 'text', extra = '') =>
     '<input name="' + name + '" type="' + type + '" value="' + escape(value) + '" ' + extra + '>';
@@ -100,6 +104,7 @@
       (view.owner && !view.room ? section('이 여행에만 초대', form('invite',field('초대할 사람 이름',input('label','','text','required maxlength="40"')) + button('초대 링크 만들기')) +
         '<div id="invite-link"></div><details><summary>참여 신청과 공유 중인 사람</summary>' + requests + members + invites + '</details>') : '') +
       section('공동 일정표',collection(view.items,'plan')) + section('공동 준비물',collection(view.items,'pack')) +
+      (expenseData ? window.travelExpenseMarkup(expenseData,memberId) : section('공동 경비','<p>경비를 불러올 수 없어요. 새로고침해 주세요.</p>')) +
       section('함께 쓰는 세줄일기',byDay + '<article>' +
         (safePhoto ? '<img class="shared-photo" alt="이날의 대표 사진" src="' + safePhoto + '">' : '<p>오늘의 대표 사진을 남겨보세요.</p>') +
         lines + '</article>' +
@@ -112,7 +117,8 @@
     if (!force && (document.hidden || pending || unsaved || content.contains(document.activeElement) || content.querySelector('#invite-link input, details[open]'))) return;
     try {
       const view = await rpc('get',{day});
-      const signature = JSON.stringify(view);
+      try { expenseData = await rpc('expenses'); } catch { expenseData = null; }
+      const signature = JSON.stringify([view,expenseData]);
       if (force || signature !== lastView) { lastView = signature; renderTrip(view); }
     } catch {
       content.textContent='공유 여행을 볼 수 없어요. 여행 접근 권한과 인터넷 연결을 확인해 주세요.';
@@ -139,6 +145,7 @@
       content.innerHTML = '<p>로그인하면 공유 여행을 열거나 초대를 수락할 수 있어요.</p><a class="btn primary" href="account.html">로그인 또는 회원가입</a>';
       return;
     }
+    memberId = auth.data.user.id;
     try { sessionStorage.removeItem('travel-share-return'); } catch {}
     if (inviteToken) {
       content.innerHTML = section('받은 여행 초대', '<p>신청하면 여행장이 확인하고 승인한 뒤 이 여행을 볼 수 있어요.</p>' + form('join',button('참여 신청')));
@@ -206,7 +213,19 @@
       if (action === 'edit') fields.done = fields.done === 'on';
       if (action === 'line' || action === 'photo') fields.day = day;
       if (action === 'photo') fields.photo = await compressPhoto(fields.photo);
+      if (action === 'expense-delete' && !confirm('이 지출을 공동 경비에서 삭제할까요?')) return;
+      if (action === 'expense-claim' && !confirm('이 회원에게 정산 내역을 청구할까요?')) return;
+      if (action === 'expense-claim' || (action === 'expense-save' && !fields.id)) {
+        const key = JSON.stringify(fields);
+        const old = action === 'expense-claim' ? claimAttempt : expenseAttempt;
+        const attempt = old?.key === key ? old : {key,id:crypto.randomUUID()};
+        if (action === 'expense-claim') claimAttempt = attempt; else expenseAttempt = attempt;
+        fields.id = attempt.id;
+      }
+      if (action === 'expense-save' && !fields.version) delete fields.version;
       const result = await rpc(action,fields);
+      if (action === 'expense-claim') claimAttempt = null;
+      if (action === 'expense-save') expenseAttempt = null;
       if (action === 'create' || action === 'join') {
         if (action === 'join') sessionStorage.removeItem('travel-share-invite');
         location.assign(action === 'join' && !result.joined ? 'shared.html?pending=1' :
