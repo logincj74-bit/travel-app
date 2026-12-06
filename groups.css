@@ -38,3 +38,7 @@
 .groups-screen #reply-draft { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
 .groups-screen #reply-draft button,.groups-screen .group-reply { background:transparent; color:var(--accent); border:0; padding:.3rem; font:inherit; cursor:pointer; }
 .groups-screen .group-reply { font-size:.78rem; }
+
+.groups-screen #place-providers { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.35rem; }
+.groups-screen #place-providers .btn { padding-inline:.2rem; min-width:0; font-size:.81rem; white-space:normal; }
+.groups-screen #place-share > form { margin:.45rem 0; }
