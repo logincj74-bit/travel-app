@@ -739,7 +739,7 @@
       const members=t.members.map((label,i)=>({id:String(i),label}));
       const expenses={members,expenses:t.expenses.map(x=>({payer:String(x.payer),payer_label:t.members[x.payer],title:x.title,amount:x.amount,currency:x.cur}))};
       const rpc=async(action,{day})=>{const entry=await diary.readReportEntry(day);return {lines:(entry?.lines||[]).map(line=>({name:entry.place||'개인 일기',line})),photo:entry?.photo?await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(entry.photo);}):''};};
-      window.travelReport({rpc,view:{title:t.dest,items},day:t.start||date(today()),expenses,say:toast,personal:true});
+      window.travelReport({rpc,view:{title:t.dest,items,start:t.start,end:t.end},day:t.start||date(today()),expenses,say:toast,personal:true});
     },
     editProfile() {
       const profile = store.profile || {};
