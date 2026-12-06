@@ -3,11 +3,11 @@
 'use strict';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const safePhoto=s=>/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(s||'')?s:'';
-window.travelReport=async function({rpc,view,day,expenses,say}){
+window.travelReport=async function({rpc,view,day,expenses,say,personal=false}){
  const dialog=document.createElement('dialog');
  dialog.style.cssText='max-width:92vw;width:520px;max-height:85vh;overflow:auto;border:0;border-radius:16px;padding:20px';
  dialog.innerHTML='<h2>여행 기록 PDF</h2><p>기간을 선택해 일기와 대표 사진을 불러오세요. 일정표와 공동 경비를 함께 출력합니다. 청구 메시지와 개인 식별 정보는 제외합니다.</p><label>시작일 <input type="date" id="report-start"></label><label>종료일 <input type="date" id="report-end"></label><p><button type="button" class="btn primary" data-load>기록 불러오기</button></p><div data-records></div><p><button type="button" class="btn line" data-close>닫기</button></p>';
- document.body.append(dialog);
+ if(personal){const notice=document.createElement('p');notice.textContent='개인 일기는 날짜별로 이 기기에 저장됩니다. 다른 여행의 일기가 포함될 수 있으니 날짜와 사진을 확인하세요.';dialog.prepend(notice);} document.body.append(dialog);
  const dates=view.items.filter(i=>i.day).map(i=>i.day).sort();
  dialog.querySelector('#report-start').value=dates[0]||day;
  dialog.querySelector('#report-end').value=dates.at(-1)||day;
