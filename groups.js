@@ -95,16 +95,21 @@
     return 'groups.html?room=' + encodeURIComponent(id);
   }
 
+  async function groupCompletion(action, id=room){const {data,error}=await api.rpc('travel_group_completion',{input:{action,room:id}});if(error)throw error;return data;}
   async function refreshList(force = false) {
     const list = await rpc('list');
     const active = document.querySelector('#group-list');
     const pending = document.querySelector('#group-pending');
     if (!active || !pending) return;
-    const signature = JSON.stringify(list);
-    if (!force && (signature === lastList || active.contains(document.activeElement) || active.querySelector('details[open]'))) return;
+    const archive=document.querySelector('#group-archive');
+    let states={};try{states=await groupCompletion('list');}catch{}
+    const signature = JSON.stringify([list,states]);
+    if (!force && (signature === lastList || active.contains(document.activeElement) || active.querySelector('details[open]') || archive?.contains(document.activeElement))) return;
     lastList = signature;
-    active.innerHTML = list.rooms.length ? list.rooms.map(entry =>
-      manager.entry(entry, entry.title + (entry.owner ? ' · 모임장' : ''))).join('') : '<p>참여한 모임이 없어요.</p>';
+    const ongoing=list.rooms.filter(e=>!states[e.id]?.completed_at),done=list.rooms.filter(e=>states[e.id]?.completed_at);
+    const entryMarkup=(entry,completed)=>manager.entry(entry,entry.title+(entry.owner?' · 모임장':'')+(completed?' · 완료':''));
+    active.innerHTML=ongoing.length?ongoing.map(e=>entryMarkup(e,false)).join(''):'<p>진행 중인 모임이 없어요.</p>';
+    if(archive){archive.innerHTML=done.length?done.map(e=>entryMarkup(e,true)).join(''):'<p>보관한 모임이 없어요.</p>';document.querySelector('#archive-count').textContent=String(done.length);}
     pending.innerHTML = list.pending.map(entry =>
       '<p>' + escape(entry.title) + ' · 가입 승인 대기 중</p>').join('');
   }
@@ -115,10 +120,10 @@
 
   function showList() {
     content.innerHTML = '<section id="direct-inbox" class="group-section" tabindex="-1" hidden></section>' +
-      '<section class="group-section"><h2>내가 참여한 모임</h2><div id="group-list"></div><div id="group-pending"></div></section>' +
+      '<section class="group-section"><h2>진행 중인 모임</h2><div id="group-list"></div><div id="group-pending"></div></section>' +
       '<section><details><summary>＋ 새 모임 만들기</summary>' +
       actionForm('create', field('모임 이름','title',80) + field('내가 쓸 이름','label',40), '새 모임 만들기') + '</details></section>' +
-      notifications.settingsMarkup() + '<section>'+manager.trashLink+'</section>';
+      '<section><details id="group-archive-panel"><summary>모임 보관함 (<span id="archive-count">0</span>)</summary><div id="group-archive"></div></details></section>'+notifications.settingsMarkup() + '<section>'+manager.trashLink+'</section>';
   }
 
   function showRoom() {
@@ -173,6 +178,8 @@
         '<details id="group-rename"' + open('group-rename') + '><summary>모임 이름 수정</summary>' +
         actionForm('rename','<label>모임 이름<input name="title" maxlength="80" value="' + escape(view.title) + '" required></label>','이름 저장') + '</details>'
         : actionForm('leave','','모임 나가기')) + '</section>'+'</div></details></div>'+(chosen?.completed?'<p class="muted">여행 완료 · 보관 중 (정산과 기록은 계속 이용할 수 있어요)</p>':'')+shortcuts+(other.length?'<details><summary>다른 공동 여행</summary>'+other.map(t=>'<a class="btn line" href="shared.html?trip='+encodeURIComponent(t.id)+'">'+escape(t.title)+'</a>').join('')+'</details>':'');
+    area.insertAdjacentHTML('afterbegin','<div class="between"><span class="muted">'+(view.completion?.completed_at?'모임 완료 · 보관 중':'진행 중인 모임')+'</span>'+(view.completion?.owner?'<button type="button" class="btn line" data-group-completion="'+(view.completion.completed_at?'reopen':'finish')+'">'+(view.completion.completed_at?'모임 다시 시작':'모임 마무리')+'</button>':'')+'</div>');
+    const finish=area.querySelector('[data-group-completion]');if(finish)finish.onclick=async()=>{const action=finish.dataset.groupCompletion;if(!confirm(action==='finish'?'모임을 보관함으로 이동할까요? 모든 기록과 회원은 유지됩니다.':'모임을 다시 시작할까요?'))return;finish.disabled=true;try{await groupCompletion(action);if(action==='finish')location.assign('groups.html');else await refreshRoom(true);}catch{say('모임 상태를 저장하지 못했어요.',true);}finally{finish.disabled=false;}};
     notifications.attach();
     if(!workspaceChecked){workspaceChecked=true;void notifications.prepare().catch(()=>{});}else{void notifications.refreshSettings().catch(()=>{});}
 
@@ -186,12 +193,13 @@
     roomReading = true;
     try {
       let view = await rpc('detail');
-      if(!view.trips.length && !workspace){
+      let completion=null;try{completion=await groupCompletion('get');}catch{}
+      if(!view.trips.length && !workspace&&!completion?.completed_at){
         try{const {data,error}=await api.rpc('travel_group_workspace',{room_id:room});if(error)throw error;workspace=data.id;workspaceState=data.status;if(workspace)view=await rpc('detail');}catch{workspaceState='error';}
       }
       if (request !== roomRead || !details.isConnected) return;
       let completionStates={};try{const {data,error}=await api.rpc('travel_trip_completion',{input:{action:'list'}});if(!error)completionStates=data||{};}catch{}
-      view={...view,trips:view.trips.map(t=>({...t,completed:!!completionStates[t.id]?.completed_at||!!(completionStates[t.id]?.planned_end&&completionStates[t.id].planned_end<new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date()))}))};
+      view={...view,completion,trips:view.trips.map(t=>({...t,completed:!!completionStates[t.id]?.completed_at||!!(completionStates[t.id]?.planned_end&&completionStates[t.id].planned_end<new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date()))}))};
       const signature = JSON.stringify([view,workspaceState]);
       if (force || (lastRoom !== signature && !details.contains(document.activeElement) && !busy && !details.querySelector('form[data-dirty]'))) {
         renderDetails(view);
