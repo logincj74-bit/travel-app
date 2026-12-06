@@ -254,12 +254,12 @@
       const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
       if(Math.abs(dx)>10||Math.abs(dy)>10){clearTimeout(timer);timer=null;}
       if(Math.abs(dy)>24&&Math.abs(dy)>Math.abs(dx)){clear();return;}
-      if(dx>14&&dx>Math.abs(dy)*1.5){gesture.swipe=true;item.style.transform='translateX('+Math.min(dx,64)+'px)';item.classList.add('reply-swipe');}
+      if(dx<-14&&-dx>Math.abs(dy)*1.5){gesture.swipe=true;item.style.transform='translateX('+Math.max(dx,-64)+'px)';item.classList.add('reply-swipe');}
     });
     item.addEventListener('pointerup',e=>{
       if(!gesture||gesture.id!==e.pointerId)return;
       const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
-      const trigger=dx>=45&&dx>Math.abs(dy)*1.5&&Math.abs(dy)<45;
+      const trigger=dx<=-45&&-dx>Math.abs(dy)*1.5&&Math.abs(dy)<45;
       clear();if(trigger){suppress=Date.now()+500;reply();}
     });
     item.addEventListener('pointercancel',clear);
