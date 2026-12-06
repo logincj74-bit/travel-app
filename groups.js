@@ -161,7 +161,7 @@
       actionForm('direct-search', '<label>성명 또는 닉네임<input name="query" minlength="2" maxlength="40" required></label>', '검색') +
       '<div id="member-matches" aria-live="polite"></div></details></section>' : '';
     area.innerHTML = inviteMembers + '<section class="group-section"><h2>모임 여행</h2>' +
-      (view.trips.length ? view.trips.map(trip => '<a class="btn line" href="shared.html?trip=' + encodeURIComponent(trip.id) + '">' + escape(trip.title) + '</a>').join('')
+      (view.trips.length ? view.trips.map(trip => '<article><strong>'+escape(trip.title)+'</strong><div class="grid2">'+[['plan','일정'],['pack','준비물'],['expenses','경비·정산'],['claims','청구·입금'],['report','PDF']].map(([key,label])=>'<a class="btn line" href="shared.html?trip='+encodeURIComponent(trip.id)+'&amp;view='+key+'">'+label+'</a>').join('')+'</div></article>').join('')
         : '<p>아직 모임 여행이 없어요.</p>') +
       (view.can_create_trip ? '<details id="group-add-trip"' + open('group-add-trip') + '><summary>이 모임에 여행 추가</summary>' +
         actionForm('trip',field('여행 이름','title',100) + '<label>여행 유형<select name="audience"><option value="friends">친구여행</option><option value="family">가족여행</option></select></label>','공동 여행 만들기') + '</details>' : '') + '</section>' +
