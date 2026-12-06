@@ -16,3 +16,25 @@
 .shared-screen [hidden]{display:none!important}
 .shared-screen #view-claims{scroll-margin-top:12px}
 .shared-screen [data-page-nav] .btn{min-height:36px;padding:6px 10px;font-size:.82rem;border:0}
+
+/* SMS dialog lives outside .shared-screen; give it independent mobile styles. */
+.settlement-sms-dialog{box-sizing:border-box;width:min(calc(100% - 28px),460px);max-width:calc(100% - 28px);max-height:85vh;max-height:85dvh;overflow:auto;overscroll-behavior:contain;margin:auto;padding:20px;border:1px solid var(--line,#d7ded5);border-radius:20px;background:var(--card,#fff);color:var(--text,#26382d);font:inherit;box-shadow:0 16px 56px #0003}
+.settlement-sms-dialog::backdrop{background:#0006}
+.settlement-sms-dialog .sms-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.settlement-sms-dialog h2{font-size:1.2rem;line-height:1.35;margin:0}
+.settlement-sms-dialog .sms-close{width:36px;height:36px;flex:0 0 36px;border:0;border-radius:50%;background:var(--bg,#f2f3ef);color:inherit;font-size:1.4rem;cursor:pointer}
+.settlement-sms-dialog .sms-hint{font-size:.82rem;line-height:1.6;color:var(--muted,#64736b);margin:0 0 18px}
+.settlement-sms-dialog .sms-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.settlement-sms-dialog .sms-fields label{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:0;font-size:.85rem;font-weight:650}
+.settlement-sms-dialog .sms-fields input,.settlement-sms-dialog .sms-fields select{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:46px;padding:10px 12px;margin:0;border:1px solid var(--line,#d7ded5);border-radius:10px;background:var(--bg,#f7f8f5);color:inherit;font:inherit;font-size:16px;font-weight:400}
+.settlement-sms-dialog .sms-preview{margin:20px 0 12px;padding:14px;border:1px solid var(--line,#d7ded5);border-radius:12px;background:var(--bg,#f7f8f5)}
+.settlement-sms-dialog .sms-preview h3{margin:0 0 10px;font-size:.85rem;color:var(--muted,#64736b)}
+.settlement-sms-dialog [data-preview]{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:.9rem;line-height:1.65}
+.settlement-sms-dialog [data-status]{font-size:.82rem;line-height:1.5;margin:8px 0;color:var(--accent,#345c49)}
+.settlement-sms-dialog [data-status]:empty,.settlement-sms-dialog [data-send]:empty{display:none}
+.settlement-sms-dialog .sms-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.settlement-sms-dialog .sms-actions .btn{display:block;width:100%;box-sizing:border-box;text-align:center;min-height:44px}
+@media(max-width:360px){.settlement-sms-dialog{padding:14px}}
+
+.settlement-sms-dialog .sms-actions [data-send][aria-disabled=true]{opacity:.45;cursor:default}
+.settlement-sms-dialog .sms-copy{justify-self:center;border:0;background:transparent;color:var(--muted,#64736b);font:inherit;font-size:.82rem;padding:8px 12px;cursor:pointer}

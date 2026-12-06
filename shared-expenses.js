@@ -20,7 +20,7 @@ function settlement(members,expenses){
  return {moves,totals,warnings};
 }
 window.travelSettlement=settlement;
-window.travelExpenseMarkup=(data,me)=>{
+window.travelExpenseMarkup=(data,me,owner=false)=>{
  const members=data.members||[],expenses=data.expenses||[],claims=data.claims||[],result=settlement(members,expenses);
  const hidden=(n,v)=>'<input type="hidden" name="'+n+'" value="'+e(v)+'">';
  const submit=t=>'<button class="btn primary" type="submit">'+t+'</button>';
@@ -40,6 +40,6 @@ window.travelExpenseMarkup=(data,me)=>{
  '<h3>자동 정산</h3><p>청구 전 기존 청구 내역을 확인해 주세요. 입금 완료는 지출 원장이나 자동 정산 결과를 변경하지 않습니다.</p>'+result.warnings.map(w=>'<p>'+e(w)+'</p>').join('')+(moves||'<p>현재 표시할 정산 내역이 없습니다.</p>')+
  '<h3 id="view-claims" tabindex="-1">비용 청구 및 입금 내역</h3><p>입금 완료는 송금한 회원이 직접 표시합니다. 실제 은행 송금 확인은 아닙니다.</p>'+
  (claims.map(c=>'<article><b>'+e(c.sender_label)+' → '+e(c.recipient_label||'일행')+'</b><p style="white-space:pre-wrap">'+e(c.body)+'</p><small>'+e(new Date(c.created_at).toLocaleString('ko-KR'))+'</small>'+
- (c.payments||[]).map(p=>'<p>'+e(p.label)+' · '+(p.paid_at?'입금 완료':'입금 대기')+'</p>'+(p.mine?form('expense-paid',hidden('id',c.id)+hidden('paid',p.paid_at?'false':'true')+submit(p.paid_at?'입금 표시 취소':'입금 완료')):'')).join('')+'</article>').join('')||'<p>아직 청구 내역이 없습니다.</p>')+'</section>';
+ (c.payments||[]).map(p=>'<p>'+e(p.label)+' · '+(p.paid_at?'입금 완료':'입금 대기')+'</p>'+(p.mine?form('expense-paid',hidden('id',c.id)+hidden('paid',p.paid_at?'false':'true')+submit(p.paid_at?'입금 표시 취소':'입금 완료')):'')).join('')+((owner||c.sender===me)?form('claim-trash',hidden('id',c.id)+submit('청구 내역 삭제 · 휴지통 이동')):'')+'</article>').join('')||'<p>아직 청구 내역이 없습니다.</p>')+'</section>';
 };
 })();
