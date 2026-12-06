@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {TextEncoder} from 'node:util';
+const root=new URL('../',import.meta.url);
+const read=name=>fs.readFileSync(new URL(name,root),'utf8');
+for(const name of ['groups.js','shared.js','shared-expenses.js','shared-report.js','travel-pdf.js','sw.js'])new vm.Script(read(name),{filename:name});
+const window={};
+const sandbox=vm.createContext({window,TextEncoder,Blob});
+vm.runInContext(read('shared-expenses.js'),sandbox);
+vm.runInContext(read('travel-pdf.js'),sandbox);
+const people=['a','b','c'].map(id=>({id,label:id}));
+const settle=(rows)=>JSON.parse(JSON.stringify(window.travelSettlement(people,rows)));
+const row=(payer,amount,currency='KRW')=>({payer,amount,currency});
+assert.deepEqual(settle([row('a',60000),row('b',30000)]).moves.map(x=>[x.from,x.to,x.amount]),[['c','a',30000]]);
+assert.equal(settle([row('a',100)]).moves.reduce((n,m)=>n+m.amount,0),66);
+assert.equal(settle([row('a',0.10,'USD')]).moves.reduce((n,m)=>n+Math.round(m.amount*100),0),6);
+assert.equal(settle([row('x',100)]).warnings.length,1);
+assert.equal(settle([row('a',3),row('b',0.03,'USD')]).totals.length,2);
+for(let n=1;n<=1000;n++){const amounts=[n*3%71,n*7%83,n*11%97];const r=settle(amounts.map((v,i)=>row(people[i].id,v)));const total=amounts.reduce((a,b)=>a+b,0),net=[...amounts];for(const m of r.moves){net[people.findIndex(p=>p.id===m.from)]+=m.amount;net[people.findIndex(p=>p.id===m.to)]-=m.amount;}assert.equal(net.reduce((a,b)=>a+b,0),total);assert.ok(Math.max(...net)-Math.min(...net)<=1);}
+const html=window.travelExpenseMarkup({members:people,expenses:[{id:'x',version:1,payer:'a',payer_label:'A',title:'<script>alert(1)</script>',currency:'KRW',amount:100}],claims:[]},'a');
+assert.ok(html.includes('&lt;script&gt;'));assert.ok(html.includes('expense-claim'));
+const blob=window.travelPdfFromJpegs([{width:1,height:1,bytes:new Uint8Array([255,216,255,217])},{width:1,height:1,bytes:new Uint8Array([255,216,255,217])}]);
+const pdf=Buffer.from(await blob.arrayBuffer()),latin=pdf.toString('latin1');
+assert.ok(latin.startsWith('%PDF-1.4'));assert.ok(latin.includes('/Count 2'));
+const offset=Number(latin.match(/startxref\n(\d+)/)[1]);assert.equal(latin.slice(offset,offset+4),'xref');
+const refs=latin.slice(offset).split('\n');for(let i=1;i<=8;i++){const off=Number(refs[i+2].slice(0,10));assert.ok(latin.startsWith(i+' 0 obj',off));}
+const shared=read('shared.html'),sw=read('sw.js');for(const name of ['shared-expenses.js','travel-pdf.js','shared-report.js','shared.js']){assert.ok(shared.includes(name+'?v=0.6.13'));assert.ok(sw.includes(name+'?v=0.6.13'));}
+assert.ok(read('groups.html').includes('groups.js?v=0.6.13'));assert.ok(sw.includes("const VERSION = 'v0.6.13'"));
+console.log('PASS: syntax, 1000 settlement cases, currency rounding, markup escaping, PDF xref structure, cache wiring. Browser, JPEG rendering and live RPC are not tested.');
