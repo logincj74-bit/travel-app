@@ -112,16 +112,16 @@
 
   function showList() {
     content.innerHTML = '<section id="direct-inbox" class="group-section" tabindex="-1" hidden></section>' +
-      notifications.settingsMarkup() + '<section><h2>모임 만들기</h2>' +
-      actionForm('create', field('모임 이름','title',80) + field('내가 쓸 이름','label',40), '새 모임 만들기') + '</section>' +
-      '<section class="group-section"><h2>내가 참여한 모임</h2><div id="group-list"></div><div id="group-pending"></div>' +
-      manager.trashLink + '</section>';
+      '<section class="group-section"><h2>내가 참여한 모임</h2><div id="group-list"></div><div id="group-pending"></div></section>' +
+      '<section><details><summary>＋ 새 모임 만들기</summary>' +
+      actionForm('create', field('모임 이름','title',80) + field('내가 쓸 이름','label',40), '새 모임 만들기') + '</details></section>' +
+      notifications.settingsMarkup() + '<section>'+manager.trashLink+'</section>';
   }
 
   function showRoom() {
     back.href = 'groups.html';
     back.textContent = '‹ 내 모임 목록';
-    content.innerHTML = '<section class="group-chat" aria-labelledby="group-chat-heading"><h2 id="group-chat-heading" tabindex="-1">모임 채팅</h2>' + notifications.settingsMarkup() +
+    content.innerHTML = '<nav class="group-actions"><a class="btn line" href="#group-room-details">공동 여행 관리</a><a class="btn line" href="#group-chat-heading">모임 대화</a></nav><div id="group-room-details"></div><section class="group-chat" aria-labelledby="group-chat-heading"><h2 id="group-chat-heading" tabindex="-1">모임 채팅</h2>' + notifications.settingsMarkup() +
       '<button class="btn line" id="older-messages" type="button" hidden>이전 대화 보기</button>' +
       '<div class="group-messages" id="group-messages" role="log" aria-label="모임 대화" aria-live="polite"></div>' +
       '<p id="empty-chat" class="muted">첫 대화를 남겨보세요.</p>' +
@@ -133,7 +133,7 @@
       '<details id="place-providers" hidden><summary>지도 앱에서 찾기</summary><div class="place-provider-buttons">' +
       Object.entries(places.providers).map(([key,provider]) =>
         '<button type="button" class="btn line" data-place-search="' + key + '">' + provider.name + '</button>').join('') + '</div></details>' +
-      '</form><p id="place-search-status" class="muted" role="status" hidden></p><div id="place-results"></div></section><div id="group-room-details"></div>' +
+      '</form><p id="place-search-status" class="muted" role="status" hidden></p><div id="place-results"></div></section>' +
       '<dialog id="place-schedule"><h2>모임 여행 일정에 추가</h2><form data-action="place-schedule">' +
       '<label>모임 여행<select name="trip" required></select></label><label>일정 이름<input name="name" maxlength="160" required></label>' +
       '<label>날짜<input name="day" type="date" required></label><label>시간 (선택)<input name="time" type="time"></label>' +
@@ -160,12 +160,12 @@
       (open('group-member-search') || (!lastRoom && params.has('invite')) ? ' open' : '') + '><summary>회원 찾아 초대</summary>' +
       actionForm('direct-search', '<label>성명 또는 닉네임<input name="query" minlength="2" maxlength="40" required></label>', '검색') +
       '<div id="member-matches" aria-live="polite"></div></details></section>' : '';
-    area.innerHTML = inviteMembers + '<section class="group-section"><h2>모임 여행</h2>' +
-      (view.trips.length ? view.trips.map(trip => '<article><strong>'+escape(trip.title)+'</strong><div class="grid2">'+[['plan','일정'],['pack','준비물'],['expenses','경비·정산'],['claims','청구·입금'],['report','PDF']].map(([key,label])=>'<a class="btn line" href="shared.html?trip='+encodeURIComponent(trip.id)+'&amp;view='+key+'">'+label+'</a>').join('')+'</div></article>').join('')
-        : '<p>아직 모임 여행이 없어요.</p>') +
+    area.innerHTML = '<section class="group-section"><h2>공동 여행 관리</h2><p>모임원 모두가 함께 일정, 준비물, 경비와 여행 기록을 관리해요.</p>' +
+      (view.trips.length ? view.trips.map(trip => '<article><strong>'+escape(trip.title)+'</strong><div class="grid2">'+[['plan','일정'],['pack','준비물'],['expenses','경비·정산'],['claims','청구·입금'],['diary','공동 일기'],['report','PDF']].map(([key,label])=>'<a class="btn line" href="shared.html?trip='+encodeURIComponent(trip.id)+'&amp;view='+key+'">'+label+'</a>').join('')+'</div></article>').join('')
+        : '<p>아직 공동 여행이 없어요. 모임장이 아래에서 공동 여행을 만들면 모든 모임원이 이용할 수 있어요.</p>') +
       (view.can_create_trip ? '<details id="group-add-trip"' + open('group-add-trip') + '><summary>이 모임에 여행 추가</summary>' +
         actionForm('trip',field('여행 이름','title',100) + '<label>여행 유형<select name="audience"><option value="friends">친구여행</option><option value="family">가족여행</option></select></label>','공동 여행 만들기') + '</details>' : '') + '</section>' +
-      '<section class="group-section"><h2>멤버</h2><ul><li>' + escape(view.owner_label) + ' · 모임장</li>' + memberList + '</ul>' +
+      inviteMembers + '<section class="group-section"><h2>멤버</h2><ul><li>' + escape(view.owner_label) + ' · 모임장</li>' + memberList + '</ul>' +
       (view.owner ? '<details id="group-manage"' + open('group-manage') + '><summary>초대와 참여 승인</summary>' +
         actionForm('invite',field('초대할 사람 이름','label',40),'초대 링크 만들기') + '<div id="group-share-result" class="group-share-result" hidden></div>' +
         '<h3>참여 신청</h3>' + (requests || '<p>승인 대기 중인 신청이 없어요.</p>') +
