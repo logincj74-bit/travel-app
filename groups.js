@@ -174,7 +174,7 @@
         actionForm('rename','<label>모임 이름<input name="title" maxlength="80" value="' + escape(view.title) + '" required></label>','이름 저장') + '</details>'
         : actionForm('leave','','모임 나가기')) + '</section>'+'</div></details></div>'+shortcuts+(other.length?'<details><summary>다른 공동 여행</summary>'+other.map(t=>'<a class="btn line" href="shared.html?trip='+encodeURIComponent(t.id)+'">'+escape(t.title)+'</a>').join('')+'</details>':'');
     notifications.attach();
-    if(!workspaceChecked){workspaceChecked=true;void notifications.prepare().catch(()=>{});}
+    if(!workspaceChecked){workspaceChecked=true;void notifications.prepare().catch(()=>{});}else{void notifications.refreshSettings().catch(()=>{});}
 
   }
 
