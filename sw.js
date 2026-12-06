@@ -1,11 +1,11 @@
 // 오프라인에서도 열리도록 앱 파일을 저장해 둬요.
 // 앱 파일을 고쳐서 다시 올릴 때는 VERSION 숫자를 하나 올리세요.
-const VERSION = 'v0.6.18';
+const VERSION = 'v0.6.19';
 const CACHE = 'travel-' + VERSION;
 const FILES = [
-  './', 'index.html', 'app.css?v=0.4.1', 'app.css?v=0.6.1', 'data.js?v=0.5.1', 'diary.js?v=0.6.18', 'app.js?v=0.6.18', 'manifest.webmanifest?v=0.4.0',
-  'account.html', 'account.css?v=0.6.3', 'account-native.js?v=0.6.5', 'auth-client.js?v=0.5.1', 'auth-client.js?v=0.6.7', 'operator.html', 'operator.js?v=0.5.3', 'page-nav.js?v=0.6.18', 'settlement-sms.js?v=0.6.18', 'shared.html', 'shared.css?v=0.6.18', 'shared.js?v=0.6.18', 'shared-expenses.js?v=0.6.18', 'shared-report.js?v=0.6.18', 'travel-pdf.js?v=0.6.18', 'place-links.js?v=0.6.9', 'supabase-2.120.0.js',
-  'groups.html', 'groups.css?v=0.6.18', 'groups.js?v=0.6.18', 'group-notifications.js?v=0.6.18',
+  './', 'index.html', 'app.css?v=0.4.1', 'app.css?v=0.6.1', 'data.js?v=0.5.1', 'diary.js?v=0.6.19', 'app.js?v=0.6.19', 'manifest.webmanifest?v=0.4.0',
+  'account.html', 'account.css?v=0.6.3', 'account-native.js?v=0.6.5', 'auth-client.js?v=0.5.1', 'auth-client.js?v=0.6.7', 'operator.html', 'operator.js?v=0.5.3', 'page-nav.js?v=0.6.19', 'settlement-sms.js?v=0.6.19', 'shared.html', 'shared.css?v=0.6.19', 'shared.js?v=0.6.19', 'shared-expenses.js?v=0.6.19', 'shared-report.js?v=0.6.19', 'travel-pdf.js?v=0.6.19', 'place-links.js?v=0.6.9', 'supabase-2.120.0.js',
+  'groups.html', 'groups.css?v=0.6.19', 'groups.js?v=0.6.19', 'group-notifications.js?v=0.6.19',
   'collection-manager.js?v=0.6.2', 'collection-manager.css?v=0.6.2',
   'icon-192.png?v=0.4.0', 'icon-512.png?v=0.4.0', 'icon-maskable-512.png?v=0.4.0', 'apple-touch-icon.png?v=0.4.0'
 ];
