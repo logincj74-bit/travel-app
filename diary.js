@@ -288,5 +288,5 @@ window.createDiary = function createDiary({ esc, notify, icon }) {
     else show();
   }
 
-  return { mount };
+  return { mount, readReportEntry: async date => (await records(date)).entry };
 };

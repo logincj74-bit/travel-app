@@ -178,22 +178,30 @@
 
   const inviteBanner = '<div data-invite-banner hidden><a class="btn primary" href="groups.html?inbox=1"></a></div>';
 
+  let memberSession = false;
+  const memberLinks = () => `<section class="col" aria-label="공동 여행 메뉴" style="gap:10px"><a class="btn primary" href="groups.html">내 모임 바로가기</a><div class="grid2"><a class="btn line" href="shared.html?view=plan">공동 일정</a><a class="btn line" href="shared.html?view=pack">공동 준비물</a><a class="btn line" href="shared.html?view=expenses">공동 경비 · 정산</a><a class="btn line" href="shared.html?view=claims">비용 청구 · 입금</a><a class="btn line" href="shared.html?view=report">공동 여행 PDF</a><a class="btn line" href="#/my">내 여행 · 계정</a></div></section>`;
+  function showMemberSession() {
+    $app.querySelectorAll('[data-account-link]').forEach(a=>a.textContent=memberSession?'내 계정':'로그인 · 회원가입');
+    $app.querySelectorAll('[data-member-title]').forEach(a=>a.textContent=memberSession?'함께 떠나는 여행':'다음 여행을 준비해 볼까요?');
+    $app.querySelectorAll('[data-signup-link]').forEach(a=>a.hidden=memberSession);
+  }
   function vWelcome() {
     return `<div class="welcome">
       ${brand(false)}
       ${inviteBanner}
       <div class="welcome-intro">
-        <h1>다음 여행을<br>준비해 볼까요?</h1>
+        <h1 data-member-title>다음 여행을 준비해 볼까요?</h1>
         <p>일정표, 준비물, 경비를<br>여행별로 한곳에 모아 보세요.</p>
-        <button class="btn primary" data-act="start">시작하기</button>
+        ${memberLinks()}
+        <button class="btn line" data-act="start">새 개인 여행 만들기</button>
         <a class="btn line" href="#/diary">세줄일기</a>
-        <a class="btn ghost" href="account.html">로그인 · 회원가입</a>
+        <a class="btn ghost" data-account-link href="account.html">로그인 · 회원가입</a>
         <a class="btn ghost" href="groups.html?alerts=1">모임 초대 알림 설정</a>
         ${store.trips.length ? '<a class="btn ghost" href="#/home">내 여행으로 가기</a>' : ''}
       </div>
       <div class="welcome-tools">
         ${[['trip', '일정과 길찾기', '날짜별로 동선을 정리해요.'], ['kit', '준비물과 현지 정보', '필요한 정보를 출발 전에 챙겨요.'], ['money', '경비와 정산', '여행 중 쓴 돈을 기록해요.']]
-          .map(([icon, title, detail]) => `<div class="card row"><span class="brand-mark">${svg(icon, 19)}</span><div class="col"><b>${title}</b><span class="sub">${detail}</span></div></div>`).join('')}
+          .map(([icon, title, detail]) => `<a class="card row" href="#/${icon}"><span class="brand-mark">${svg(icon, 19)}</span><div class="col"><b>${title}</b><span class="sub">${detail}</span></div></a>`).join('')}
       </div>
     </div>`;
   }
@@ -286,7 +294,7 @@
         </div>
         <div class="stages">${names.map((nm, i) => `<div class="${i === si ? 'on' : i < si ? 'past' : ''}">${nm}</div>`).join('')}</div>
       </section>
-      <p><a class="btn line" href="groups.html">내 모임</a></p>
+      ${memberLinks()}
       <section class="col dashboard-next">
         <div class="between"><h2>다음 일정</h2><button class="link" data-act="openPlan" data-v="${nextDay ?? Math.min(focusDay, dayCount(t) - 1)}">일정표 보기</button></div>
         ${next ? `<div class="card col"><span class="sub">${esc(dayLabel(t, nextDay))} · ${esc(planTime(next))}</span><strong>${esc(next.place)}</strong>${next.memo ? `<div class="sub schedule-note">${linkedMemo(next.memo)}</div>` : ''}${planLinks(t, next)}</div>`
@@ -309,7 +317,7 @@
   }
   function vNoTrip(active) {
     return `<div class="screen"><h1>아직 여행이 없어요</h1><p class="muted">여행지와 날짜를 정하면 할 일과 준비물을 만들어 드려요.</p>
-      <button class="btn primary" data-act="start">새 여행 만들기</button></div>${tabs(active)}`;
+      ${memberLinks()}<button class="btn primary" data-act="start">새 개인 여행 만들기</button></div>${tabs(active)}`;
   }
 
   // ---------- 내 여행 ----------
@@ -367,7 +375,7 @@
     return `<div class="screen">
       ${brand()}
       <div class="between"><h1>내 여행</h1><div class="inline-tools"><button class="link" data-act="editTrip">편집</button><button class="btn primary sm" data-act="start">+ 새 여행</button></div></div>
-      <a class="btn line" href="shared.html?local=${encodeURIComponent(t.id)}">이 여행 공유 · 가족 또는 친구</a>
+      <a class="btn line" href="shared.html?local=${encodeURIComponent(t.id)}">이 여행 공유 · 가족 또는 친구</a><button class="btn line" data-act="localReport">개인 여행 PDF 저장 · 공유</button>
       <div class="card grid3" style="padding:14px 16px">
         <div class="col" style="gap:2px"><span class="sub" style="font-size:12px">여행지</span><b>${esc(t.dest)}</b></div>
         <div class="col" style="gap:2px"><span class="sub" style="font-size:12px">기간</span><b>${n != null ? `${n}박 ${n + 1}일` : '미정'}</b></div>
@@ -511,7 +519,7 @@
           <b>${curSym(e.cur)}${num(e.amount)}</b><button class="link" data-act="editExp" data-v="${esc(e.id)}" aria-label="${esc(e.title)} 지출 수정">수정</button></div>`).join('')}</div>`
           : '<div class="card empty">쓴 돈을 적으면 누가 얼마 보낼지 계산해 드려요</div>'}
       </section>
-      <section class="col"><div class="between"><h2>정산하기</h2><button class="link" data-act="names">이름 바꾸기</button></div>
+      <a class="btn line" href="shared.html?view=claims">공동 여행 비용 청구 · 입금</a><button class="btn line" data-act="localReport">개인 여행 PDF 저장 · 공유</button><section class="col"><div class="between"><h2>정산하기</h2><button class="link" data-act="names">이름 바꾸기</button></div>
         ${moves.length ? moves.map((m) => `<div class="card between" style="padding:12px 14px"><span><b>${esc(m.from)}</b> → <b>${esc(m.to)}</b></span><b style="color:var(--accent)">${curSym(m.cur)}${num(m.amt)}</b></div>`).join('')
           : `<div class="card empty">${t.expenses.length ? '모두 똑같이 냈어요. 보낼 돈이 없어요' : '아직 정산할 지출이 없어요'}</div>`}
       </section>
@@ -547,8 +555,8 @@
         <button class="link" data-act="editProfile">프로필 편집</button>
       </div>
       <section class="col"><h2>계정</h2><div class="list">
-        <a class="item" href="account.html"><span class="title">로그인 · 내 계정</span></a>
-        <a class="item" href="account.html?view=signup"><span class="title">회원가입</span></a>
+        <a class="item" href="account.html"><span class="title" data-account-link>로그인 · 내 계정</span></a>
+        <a class="item" data-signup-link href="account.html?view=signup"><span class="title">회원가입</span></a>
       </div></section>
       <section class="col"><h2>내 여행 목록</h2><a class="btn line" href="shared.html">공유받은 여행</a>
         <a class="btn line" href="groups.html">내 모임</a>
@@ -637,7 +645,7 @@
         node.onerror = reject;
         document.head.append(node);
       });
-      accountClient = script('supabase-2.120.0.js').then(() => script('auth-client.js?v=0.5.1'))
+      accountClient = script('supabase-2.120.0.js').then(() => script('auth-client.js?v=0.6.7'))
         .then(() => window.travelAuth).catch((error) => { accountClient = null; throw error; });
     }
     return accountClient;
@@ -654,17 +662,19 @@
   }
 
   async function refreshInviteCount() {
-    if (inviteRequest || document.hidden || !navigator.onLine || !$app.querySelector('[data-invite-banner]')) return;
+    if (inviteRequest || document.hidden || !navigator.onLine) return;
     inviteRequest = true;
     try {
       const storedSession = localStorage.getItem('travel-account-v3');
       if (!storedSession) {
         inviteCount = 0;
+        memberSession = false;
         return;
       }
       const client = await loadAccountClient();
       const session = (await client.auth.getSession()).data.session;
-      if (!session || session.user.is_anonymous) {
+      memberSession = !!session && !session.user.is_anonymous;
+      if (!memberSession) {
         inviteCount = 0;
         return;
       }
@@ -677,6 +687,7 @@
     } finally {
       inviteRequest = false;
       showInviteCount();
+      showMemberSession();
     }
   }
 
@@ -694,6 +705,15 @@
 
   // ---------- 동작 ----------
   const actions = {
+    localReport() {
+      const t=trip();if(!t){toast('개인 여행을 먼저 선택해 주세요');return;}
+      const date=(d)=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+      const items=Object.entries(t.plan||{}).flatMap(([offset,plans])=>{const d=parseDate(t.start);if(d)d.setDate(d.getDate()+Number(offset));return plans.map(p=>({kind:'plan',day:d?date(d):'',at_time:p.time,name:[p.place,p.memo].filter(Boolean).join(' · ')}));});
+      const members=t.members.map((label,i)=>({id:String(i),label}));
+      const expenses={members,expenses:t.expenses.map(x=>({payer:String(x.payer),payer_label:t.members[x.payer],title:x.title,amount:x.amount,currency:x.cur}))};
+      const rpc=async(action,{day})=>{const entry=await diary.readReportEntry(day);return {lines:(entry?.lines||[]).map(line=>({name:entry.place||'개인 일기',line})),photo:entry?.photo?await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(entry.photo);}):''};};
+      window.travelReport({rpc,view:{title:t.dest,items},day:t.start||date(today()),expenses,say:toast,personal:true});
+    },
     editProfile() {
       const profile = store.profile || {};
       let photo = profilePhoto(profile.photo), processing = false;
@@ -1099,6 +1119,7 @@
       <a href="#${home}" aria-label="홈 화면 가기">${svg('home', 17)}<span>홈 화면</span></a>
     </nav>${html}`;
     showInviteCount();
+    showMemberSession();
     void refreshInviteCount();
     diary.mount($app.querySelector('#diary-view'));
     if (route !== lastRoute) {
