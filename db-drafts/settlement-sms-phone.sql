@@ -1,6 +1,5 @@
 -- Review and test before applying to production. No table changes.
 -- Directory stores Korean mobile numbers as 8210XXXXXXXX.
-begin;
 create or replace function public.travel_settlement_sms_phone(trip_id uuid, recipient_id uuid)
 returns text
 language plpgsql security definer set search_path = ''
@@ -20,10 +19,21 @@ begin
   join travel_shared.directory d on d.account=m.member
   where t.id=trip_id and t.archived_at is null and g.archived_at is null and g.owner=me;
   if not found then raise exception 'access denied' using errcode='42501'; end if;
-  if phone_value !~ '^8210[0-9]{8}$' then raise exception 'registered phone unavailable' using errcode='22023'; end if;
+  if phone_value is null or phone_value !~ '^8210[0-9]{8}$' then raise exception 'registered phone unavailable' using errcode='22023'; end if;
   return '0'||substring(phone_value from 3);
 end;
 $$;
 revoke all on function public.travel_settlement_sms_phone(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.travel_settlement_sms_phone(uuid,uuid) to authenticated;
-commit;
+
+ 
+create or replace function public.travel_settlement_sms_allowed(trip_id uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+select exists(select 1 from travel_shared.trips t join travel_shared.groups g on g.id=t.room
+join auth.sessions s on s.user_id=g.owner join auth.users u on u.id=s.user_id
+where t.id=trip_id and t.archived_at is null and g.archived_at is null and g.owner=auth.uid()
+and not u.is_anonymous and s.id::text=auth.jwt()->>'session_id');
+$$;
+revoke all on function public.travel_settlement_sms_allowed(uuid) from public,anon,authenticated;
+grant execute on function public.travel_settlement_sms_allowed(uuid) to authenticated;
