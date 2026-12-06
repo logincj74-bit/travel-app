@@ -84,3 +84,5 @@ gh.handlers.touchstart(touch(180,50));gh.hold();gh.handlers.touchend(touch(180,5
 console.log('PASS: simulated left swipe, right swipe, vertical scroll and long press');
 
 assert.ok(sharedJs.includes('data-list-completion'));assert.ok(sharedJs.includes('trip:button.dataset.tripId'));assert.ok(sharedJs.includes('shared-archive-panel'));assert.ok(sharedJs.includes('if(!states[t.id]?.owner&&!t.owner)return entry'));console.log('PASS: list-level trip completion and owner controls (static wiring)');
+
+assert.ok(sharedJs.includes('record-trash-dialog'));assert.ok(sharedJs.includes('rows.length?'));assert.ok(sharedJs.includes('working||!n'));assert.ok(read('shared.css').includes('.record-trash-dialog .trash-empty'));console.log('PASS: record trash empty state and selection controls (static)');
