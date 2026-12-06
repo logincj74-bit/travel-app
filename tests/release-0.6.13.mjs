@@ -54,3 +54,5 @@ assert.ok(window.travelExpenseMarkup(claimData,'b',true).includes('claim-trash')
 assert.ok(sharedJs.includes("'claim-trash'"));console.log('PASS: claim deletion controls and trash routing');
 
 assert.ok(read('settlement-sms.js').includes('settlement-sms-dialog'));assert.ok(read('shared.css').includes('.settlement-sms-dialog .sms-fields label'));console.log('PASS: SMS dialog styling connection');
+
+const smsSource=read('settlement-sms.js');assert.ok(!smsSource.includes('data-prepare'));assert.ok(smsSource.includes('void loadPhone()'));assert.ok(smsSource.includes('sms-copy'));console.log('PASS: single SMS action wiring');
