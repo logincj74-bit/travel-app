@@ -1,7 +1,7 @@
 name: Travel release checks
 on:
   push:
-    branches: [resume-v0.6.13, fix-v0.6.14, fix-v0.6.15, fix-v0.6.16, fix-v0.6.17, fix-v0.6.18, fix-v0.6.19, fix-v0.6.20, fix-v0.6.21, main]
+    branches: [resume-v0.6.13, fix-v0.6.14, fix-v0.6.15, fix-v0.6.16, fix-v0.6.17, fix-v0.6.18, fix-v0.6.19, fix-v0.6.20, fix-v0.6.21, fix-v0.6.22, main]
   pull_request:
     branches: [main]
 permissions:
