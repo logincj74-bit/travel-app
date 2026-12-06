@@ -128,13 +128,20 @@
     content.querySelector('#record-trash').onclick=async()=>{
       try{
         const data=await rpc('trash-list');
-        const dialog=document.createElement('dialog');dialog.style.cssText='max-width:90vw;width:480px;max-height:85vh;overflow:auto';
-        dialog.innerHTML='<h2>공동 기록 휴지통</h2><p>복원할 기록을 선택하세요. 영구삭제는 되돌릴 수 없습니다.</p><div data-rows></div><button type="button" data-all>전체 선택</button> <button type="button" data-restore>선택 복원</button> '+(data.owner?'<button type="button" data-purge>선택 영구삭제</button>':'')+' <button type="button" data-close>닫기</button>';
-        for(const row of data.rows){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.value=row.id;label.append(check,document.createTextNode(' '+row.title+' · '+new Date(row.removed_at).toLocaleString('ko-KR')));dialog.querySelector('[data-rows]').append(label);}
-        if(!data.rows.length)dialog.querySelector('[data-rows]').textContent='휴지통이 비어 있어요.';
-        dialog.querySelector('[data-all]').onclick=()=>dialog.querySelectorAll('input').forEach(x=>x.checked=true);
-        for(const action of ['restore','purge']){const b=dialog.querySelector('[data-'+action+']');if(b)b.onclick=async()=>{const ids=[...dialog.querySelectorAll('input:checked')].map(x=>x.value);if(!ids.length)return;if(!confirm(action==='purge'?'선택 기록을 영구삭제할까요?':'선택 기록을 복원할까요?'))return;b.disabled=true;try{await rpc(action,{ids});dialog.close();await refresh(true);say('처리했어요.');}catch{say('처리하지 못했어요. 권한과 연결 상태를 확인해 주세요.');}finally{b.disabled=false;}};}
-        dialog.querySelector('[data-close]').onclick=()=>dialog.close();dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
+        if(document.querySelector('.record-trash-dialog[open]'))return;
+        const dialog=document.createElement('dialog');dialog.className='record-trash-dialog';dialog.setAttribute('aria-labelledby','record-trash-title');
+        const rows=Array.isArray(data.rows)?data.rows:[];
+        dialog.innerHTML='<header class="trash-header"><h2 id="record-trash-title">공동 기록 휴지통</h2><button type="button" class="trash-x" data-close aria-label="닫기">×</button></header>'+
+          (rows.length?'<p class="trash-hint">복원하거나 삭제할 기록을 선택하세요.</p><div class="trash-toolbar"><label><input type="checkbox" data-all> 전체 선택</label><span data-count>0개 선택</span></div><div class="trash-rows" data-rows></div><p class="trash-status" data-trash-status role="status"></p><div class="trash-actions"><button type="button" class="trash-primary" data-restore disabled>선택 복원</button>'+(data.owner?'<button type="button" class="trash-danger" data-purge disabled>영구 삭제</button>':'')+'</div>'+(data.owner?'<p class="trash-warning">영구 삭제한 기록은 복원할 수 없어요.</p>':''):'<div class="trash-empty"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M5 6l1 14h12l1-14M10 10v6m4-6v6"/></svg><strong>휴지통이 비어 있어요</strong><p>삭제한 공동 기록이 여기에 표시됩니다.</p></div>')+
+          '<button type="button" class="'+(rows.length?'trash-close':'trash-primary')+'" data-close>닫기</button>';
+        if(rows.length){
+          for(const row of rows){const label=document.createElement('label'),check=document.createElement('input'),info=document.createElement('span'),name=document.createElement('strong'),date=document.createElement('small');label.className='trash-row';check.type='checkbox';check.value=row.id;check.dataset.record='';name.textContent=row.title||'공동 기록';date.textContent=new Date(row.removed_at).toLocaleString('ko-KR');info.append(name,date);label.append(check,info);dialog.querySelector('[data-rows]').append(label);}
+          const checks=[...dialog.querySelectorAll('[data-record]')],all=dialog.querySelector('[data-all]'),actions=[...dialog.querySelectorAll('[data-restore],[data-purge]')];let working=false;
+          const sync=()=>{const n=checks.filter(x=>x.checked).length;all.checked=n===checks.length;all.indeterminate=n>0&&n<checks.length;dialog.querySelector('[data-count]').textContent=n+'개 선택';actions.forEach(b=>b.disabled=working||!n);};
+          all.onchange=()=>{checks.forEach(x=>x.checked=all.checked);sync();};checks.forEach(x=>x.onchange=sync);
+          for(const action of ['restore','purge']){const b=dialog.querySelector('[data-'+action+']');if(b)b.onclick=async()=>{if(working)return;const ids=checks.filter(x=>x.checked).map(x=>x.value);if(!ids.length||!confirm(action==='purge'?'선택한 '+ids.length+'개 기록을 영구 삭제할까요? 복원할 수 없습니다.':'선택한 '+ids.length+'개 기록을 복원할까요?'))return;working=true;sync();try{await rpc(action,{ids});dialog.close();await refresh(true);say(action==='purge'?'기록을 영구 삭제했어요.':'기록을 복원했어요.');}catch{dialog.querySelector('[data-trash-status]').textContent='처리하지 못했어요. 권한과 연결 상태를 확인해 주세요.';}finally{working=false;sync();}};}
+        }
+        dialog.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>dialog.close());dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
       }catch{say('휴지통을 불러오지 못했어요.');}
     };
     const sms=content.querySelector('#settlement-sms');
