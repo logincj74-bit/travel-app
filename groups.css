@@ -43,7 +43,9 @@
 .groups-screen .group-reply { font-size:.78rem; }
 
 .groups-screen .group-send .btn { min-height:2.75rem; padding:.3rem .5rem; white-space:nowrap; }
-.groups-screen #place-toggle[aria-pressed="true"] { color:var(--accent); border-style:solid; }
+.groups-screen #place-toggle { display:inline-flex; align-items:center; gap:.25rem; border-style:solid; color:var(--accent); }
+.groups-screen #place-toggle::after { content:""; width:.32rem; height:.32rem; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; transform:rotate(45deg) translateY(-.1rem); }
+.groups-screen #place-toggle[data-mode="place"] { background:var(--accent-soft, var(--card)); }
 .groups-screen #place-providers { margin:0; padding:0; }
 .groups-screen #place-providers summary { width:fit-content; padding:.3rem .15rem; font-size:.875rem; cursor:pointer; }
 .groups-screen .place-provider-buttons { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.35rem; }

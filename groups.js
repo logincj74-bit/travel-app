@@ -127,7 +127,7 @@
       '<p id="empty-chat" class="muted">첫 대화를 남겨보세요.</p>' +
       '<form id="group-composer" data-action="send"><div id="reply-draft" class="group-quote" hidden><div></div><button type="button" data-cancel-reply aria-label="답장 취소">×</button></div>' +
       '<div id="place-preview" class="group-quote" hidden></div>' +
-      '<div class="group-send"><button id="place-toggle" type="button" class="btn line" aria-label="장소 공유" aria-pressed="false">＋ 장소</button>' +
+      '<div class="group-send"><button id="place-toggle" type="button" class="btn line" aria-label="현재 메시지 모드, 장소 검색으로 전환" data-mode="message">메시지</button>' +
       '<textarea id="group-message" name="body" rows="1" maxlength="1000" placeholder="메시지 입력" aria-label="메시지" required></textarea>' +
       '<button id="composer-submit" type="submit" class="btn primary">보내기</button></div>' +
       '<details id="place-providers" hidden><summary>지도 앱에서 찾기</summary><div class="place-provider-buttons">' +
@@ -470,8 +470,9 @@
     input.maxLength = enabled ? 1500 : 1000;
     input.placeholder = enabled ? '장소 이름 또는 지도 링크' : '메시지 입력';
     input.setAttribute('aria-label', enabled ? '장소 이름, 주소 또는 지도 링크' : '메시지');
-    toggle.setAttribute('aria-pressed', String(enabled));
-    toggle.textContent = enabled ? '메시지' : '＋ 장소';
+    toggle.dataset.mode = enabled ? 'place' : 'message';
+    toggle.textContent = enabled ? '장소' : '메시지';
+    toggle.setAttribute('aria-label', enabled ? '현재 장소 모드, 메시지 작성으로 전환' : '현재 메시지 모드, 장소 검색으로 전환');
     updateComposer();
   }
 
