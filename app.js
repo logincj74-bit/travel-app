@@ -50,7 +50,19 @@
     return true;
   }
   const trashedTrips = (data = store) => Array.isArray(data.trash) ? data.trash : [];
-  const trip = () => store.trips.find((t) => t.id === store.currentId) || null;
+  let viewingArchive=null;
+  const archivedTrips=()=>store.trips.filter(t=>t.completedAt);
+  const activeTrips=()=>store.trips.filter(t=>!t.completedAt);
+  const trip = () => store.trips.find(t=>t.id===(viewingArchive||store.currentId)) || null;
+  function reconcileTrips(){
+    const now=today(), stamp=new Date().toISOString();
+    let changed=false;
+    const trips=store.trips.map(t=>{const end=parseDate(t.end);if(!t.completedAt&&!t.manualReopen&&end&&!isNaN(end)&&now>end){changed=true;return {...t,completedAt:stamp};}return t;});
+    const active=trips.filter(t=>!t.completedAt);
+    const id=active.some(t=>t.id===store.currentId)?store.currentId:(active.slice().sort((a,b)=>(a.start||'9999').localeCompare(b.start||'9999'))[0]?.id||null);
+    if(changed||id!==store.currentId)save({...store,trips,currentId:id});
+    if(viewingArchive&&!store.trips.some(t=>t.id===viewingArchive&&t.completedAt))viewingArchive=null;
+  }
 
   // ---------- 도구 ----------
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -65,6 +77,7 @@
   function nights(t) { const a = parseDate(t.start), b = parseDate(t.end); return a && b && b >= a ? Math.round((b - a) / DAY) : null; }
   function dayCount(t) { const n = nights(t); return n == null ? 3 : Math.min(n + 1, 30); }
   function stageOf(t) {
+    if(t.completedAt)return 'after';
     const a = parseDate(t.start), b = parseDate(t.end), now = today();
     if (!a) return 'prep';
     if (now < a) return (a - now) / DAY <= 1 ? 'depart' : 'prep';
@@ -72,6 +85,7 @@
     return 'after';
   }
   function dday(t) {
+    if(t.completedAt)return '여행 완료';
     const a = parseDate(t.start); if (!a) return '';
     const diff = Math.round((a - today()) / DAY);
     if (diff > 0) return 'D-' + diff;
@@ -294,7 +308,9 @@
         </div>
         <div class="stages">${names.map((nm, i) => `<div class="${i === si ? 'on' : i < si ? 'past' : ''}">${nm}</div>`).join('')}</div>
       </section>
+      <button class="btn line" data-act="finishTrip">여행 마무리</button>
       ${memberLinks()}
+      <a class="btn line" href="#/archive">나의 여행 보관함 (${archivedTrips().length})</a>
       <section class="col dashboard-next">
         <div class="between"><h2>다음 일정</h2><button class="link" data-act="openPlan" data-v="${nextDay ?? Math.min(focusDay, dayCount(t) - 1)}">일정표 보기</button></div>
         ${next ? `<div class="card col"><span class="sub">${esc(dayLabel(t, nextDay))} · ${esc(planTime(next))}</span><strong>${esc(next.place)}</strong>${next.memo ? `<div class="sub schedule-note">${linkedMemo(next.memo)}</div>` : ''}${planLinks(t, next)}</div>`
@@ -316,7 +332,7 @@
     </div>${tabs('home')}`;
   }
   function vNoTrip(active) {
-    return `<div class="screen"><h1>아직 여행이 없어요</h1><p class="muted">여행지와 날짜를 정하면 할 일과 준비물을 만들어 드려요.</p>
+    return `<div class="screen"><h1>다음에는 어디까지 가볼까요?</h1><p class="muted">여행은 끝나도 추억은 계속됩니다.</p><a class="btn line" href="#/archive">나의 여행 보관함 (${archivedTrips().length})</a>
       ${memberLinks()}<button class="btn primary" data-act="start">새 개인 여행 만들기</button></div>${tabs(active)}`;
   }
 
@@ -561,13 +577,14 @@
       <section class="col"><h2>내 여행 목록</h2><a class="btn line" href="shared.html">함께 또 같이 여행</a>
         <a class="btn line" href="groups.html">내 모임</a>
         <a class="btn line" href="groups.html?alerts=1">모임 초대 알림 설정</a>
-        ${n ? `<div class="list">${store.trips.slice().reverse().map((t) => `<div class="item">
+        ${activeTrips().length ? `<div class="list">${activeTrips().slice().reverse().map((t) => `<div class="item">
           <button class="grow" style="text-align:left" data-act="switch" data-v="${esc(t.id)}"><span class="title">${esc(t.dest)}${t.id === store.currentId ? ' <span class="current-trip small">· 지금 여행</span>' : ''}</span>
           <span class="sub" style="font-size:12px">${t.start ? esc(t.start.replace(/-/g, '.')) : '날짜 미정'} · ${t.people}명</span></button>
           <button class="link" data-act="editTrip" data-v="${esc(t.id)}" aria-label="${esc(t.dest)} 여행 편집">편집</button>
           <button class="small muted" style="padding:6px" data-act="delTrip" data-v="${esc(t.id)}" aria-label="${esc(t.dest)} 여행 휴지통으로 이동">삭제</button></div>`).join('')}</div>` : '<div class="card empty">아직 여행이 없어요</div>'}
         <button class="btn line" data-act="start">+ 새 여행 만들기</button>
-        <a class="btn line" href="#/trash">여행 휴지통 (${trashedTrips().length})</a>
+        <a class="btn line" href="#/archive">나의 여행 보관함 (${archivedTrips().length})</a>
+         <a class="btn line" href="#/trash">여행 휴지통 (${trashedTrips().length})</a>
       </section>
       <section class="col"><h2>설정</h2>
         <div class="list">
@@ -576,11 +593,15 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.12 · 개인 여행 데이터는 이 기기에 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.19 · 개인 여행 데이터는 이 기기에 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
 
+  function vArchive(){
+    const records=archivedTrips().slice().sort((a,b)=>(b.end||b.completedAt).localeCompare(a.end||a.completedAt));
+    return `<div class="screen"><div class="between"><h1>나의 여행 보관함</h1><a class="link" href="#/my">마이</a></div><p class="muted">함께한 시간, 오래 남는 추억.</p>${records.length?records.map(t=>`<article class="card col"><div class="between"><strong>${esc(t.dest)}</strong><span class="pill">여행 완료</span></div><span class="sub">${esc(dateRange(t))} · ${esc(t.people)}명</span><div class="grid2"><button class="btn line" data-act="openArchive" data-v="${esc(t.id)}">일정 보기</button><button class="btn line" data-act="archiveMoney" data-v="${esc(t.id)}">경비 · 정산</button><a class="btn line" href="#/diary">세줄일기</a><button class="btn line" data-act="archivePDF" data-v="${esc(t.id)}">PDF 저장</button></div><div class="between"><button class="link" data-act="reopenArchive" data-v="${esc(t.id)}">여행 다시 시작</button><button class="link" data-act="delTrip" data-v="${esc(t.id)}">휴지통 이동</button></div></article>`).join(''):'<div class="card empty">아직 완료한 여행이 없어요.</div>'}</div>${tabs('my')}`;
+  }
   function vTrash() {
     const trips = trashedTrips();
     return `<div class="screen">
@@ -705,6 +726,12 @@
 
   // ---------- 동작 ----------
   const actions = {
+    finishTrip(){const t=trip();if(!t||t.completedAt||!confirm('여행을 마무리하고 보관함에 저장할까요? 경비와 일기는 계속 이용할 수 있어요.'))return;if(save({...store,trips:store.trips.map(x=>x.id===t.id?{...x,completedAt:new Date().toISOString()}:x),currentId:null})){viewingArchive=null;reconcileTrips();go('#/archive');}},
+    openArchive(id){if(!archivedTrips().some(t=>t.id===id))return;viewingArchive=id;tripDay=0;go('#/trip');},
+    archiveMoney(id){if(!archivedTrips().some(t=>t.id===id))return;viewingArchive=id;go('#/money');},
+    archivePDF(id){if(!archivedTrips().some(t=>t.id===id))return;viewingArchive=id;try{actions.localReport();}finally{viewingArchive=null;}},
+    reopenArchive(id){const t=archivedTrips().find(x=>x.id===id);if(!t)return;if(!confirm('진행 중인 여행으로 되돌릴까요? 종료일이 지난 여행은 종료일을 수정할 때까지 자동 보관하지 않아요.'))return;if(save({...store,trips:store.trips.map(x=>x.id===id?{...x,completedAt:null,manualReopen:true}:x),currentId:id})){viewingArchive=null;go('#/home');}},
+
     localReport() {
       const t=trip();if(!t){toast('개인 여행을 먼저 선택해 주세요');return;}
       const date=(d)=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
@@ -804,7 +831,7 @@
         if (hiddenPlan) { toast('기간 밖 일정이 있어요. 먼저 일정을 다른 날로 옮겨 주세요'); return false; }
         if (t.expenses.some((entry) => entry.payer >= people)) { toast('줄이려는 일행의 지출이 있어요. 먼저 결제자를 바꿔 주세요'); return false; }
         const members = Array.from({ length: people }, (_, index) => t.members[index] || `일행${index}`);
-        Object.assign(t, { dest, start, end, people, members });
+        Object.assign(t, { dest, start, end, people, members, manualReopen:false });
         save(); render();
       });
     },
@@ -860,6 +887,7 @@
     people(v) { draft.people = Math.min(20, Math.max(1, draft.people + Number(v))); keepDates(); render(); },
     draftWho(v) { draft.who[v] = !draft.who[v]; keepDates(); render(); },
     create() {
+      viewingArchive=null;
       keepDates();
       if (draft.start && draft.end && draft.end < draft.start) return toast('오는 날이 가는 날보다 빨라요');
       const t = {
@@ -1074,7 +1102,7 @@
   </div>${tabs('diary')}`;
   const routes = {
     '/welcome': vWelcome, '/start/place': vPlace, '/start/when': vWhen, '/home': vHome,
-    '/trip': vTrip, '/kit': vKit, '/apps': vApps, '/money': vMoney, '/diary': vDiary, '/my': vMy, '/trash': vTrash
+    '/trip': vTrip, '/kit': vKit, '/apps': vApps, '/money': vMoney, '/diary': vDiary, '/my': vMy, '/trash': vTrash, '/archive': vArchive
   };
   const historyKey = 'travel-navigation';
   const homeRoute = () => store.trips.length ? '/home' : '/welcome';
@@ -1108,7 +1136,9 @@
 
   let lastRoute = '';
   function render() {
+    reconcileTrips();
     const route = currentRoute();
+    if(!['/trip','/money','/kit','/apps','/diary'].includes(route))viewingArchive=null;
     if (route.startsWith('/start') && !draft) newDraft();
     const html = routes[route]();
     const home = homeRoute();
@@ -1117,7 +1147,7 @@
       <button type="button" data-history="-1" ${position === 0 ? 'disabled' : ''}>${svg('back', 17)}<span>뒤로</span></button>
       <button type="button" data-history="1" ${position >= trail.end ? 'disabled' : ''}>${svg('forward', 17)}<span>앞으로</span></button>
       <a href="#${home}" aria-label="홈 화면 가기">${svg('home', 17)}<span>홈 화면</span></a>
-    </nav>${html}`;
+    </nav>${viewingArchive?'<div class="screen" style="padding-bottom:0"><a class="btn line" href="#/archive">‹ 여행 보관함</a></div>':''}${html}`;
     showInviteCount();
     showMemberSession();
     void refreshInviteCount();
@@ -1175,6 +1205,7 @@
     go(next[0] === 'home' ? '#' + homeRoute() : '#/' + next[0]);
   }, { passive: true });
 
+  window.addEventListener('focus',()=>{if(!document.querySelector('.sheet-bg,dialog[open]')&&currentRoute()==='/home')render();});
   window.addEventListener('popstate', locationChanged);
   window.addEventListener('hashchange', () => {
     if (currentRoute() !== lastRoute) locationChanged();
