@@ -25,8 +25,8 @@ const pdf=Buffer.from(await blob.arrayBuffer()),latin=pdf.toString('latin1');
 assert.ok(latin.startsWith('%PDF-1.4'));assert.ok(latin.includes('/Count 2'));
 const offset=Number(latin.match(/startxref\n(\d+)/)[1]);assert.equal(latin.slice(offset,offset+4),'xref');
 const refs=latin.slice(offset).split('\n');for(let i=1;i<=8;i++){const off=Number(refs[i+2].slice(0,10));assert.ok(latin.startsWith(i+' 0 obj',off));}
-const shared=read('shared.html'),sw=read('sw.js');for(const name of ['shared-expenses.js','travel-pdf.js','shared-report.js','shared.js']){assert.ok(shared.includes(name+'?v=0.6.20'));assert.ok(sw.includes(name+'?v=0.6.20'));}
-assert.ok(read('groups.html').includes('groups.js?v=0.6.20'));assert.ok(sw.includes("const VERSION = 'v0.6.20'"));
+const shared=read('shared.html'),sw=read('sw.js');for(const name of ['shared-expenses.js','travel-pdf.js','shared-report.js','shared.js']){assert.ok(shared.includes(name+'?v=0.6.21'));assert.ok(sw.includes(name+'?v=0.6.21'));}
+assert.ok(read('groups.html').includes('groups.js?v=0.6.21'));assert.ok(sw.includes("const VERSION = 'v0.6.21'"));
 console.log('PASS: syntax, 1000 settlement cases, currency rounding, markup escaping, PDF xref structure, cache wiring. Browser, JPEG rendering and live RPC are not tested.');
 
 const app=read('app.js'),sharedJs=read('shared.js'),groups=read('groups.js');
@@ -36,13 +36,13 @@ const noTrip=app.slice(app.indexOf('function vNoTrip'),app.indexOf('let tripTab'
 assert.ok(noTrip.includes('${memberLinks()}'));
 for(const view of ['plan','pack','expenses','claims','report']){assert.ok(app.includes('href="shared.html"'));assert.ok(groups.includes("['"+view+"'"));assert.ok(sharedJs.includes(view+':'));}
 assert.ok(sharedJs.includes('view='+ "'+selectedView"));assert.ok(app.includes('data-act="localReport"'));assert.ok(read('diary.js').includes('readReportEntry'));
-for(const name of ['app.js','diary.js','shared-expenses.js','travel-pdf.js','shared-report.js']){assert.ok(read('index.html').includes(name+'?v=0.6.20'));assert.ok(sw.includes(name+'?v=0.6.20'));}
+for(const name of ['app.js','diary.js','shared-expenses.js','travel-pdf.js','shared-report.js']){assert.ok(read('index.html').includes(name+'?v=0.6.21'));assert.ok(sw.includes(name+'?v=0.6.21'));}
 console.log('PASS: home shortcuts available without local trip, shared view routing and personal PDF wiring (static checks).');
 
 assert.ok(groups.indexOf('진행 중인 모임')<groups.indexOf('새 모임 만들기'));
 assert.ok(groups.indexOf('<div id="group-room-details"></div>')<groups.indexOf('<section class="group-chat"'));
-for(const name of ['groups.html','shared.html']){assert.ok(read(name).includes('data-page-nav'));assert.ok(read(name).includes('page-nav.js?v=0.6.20'));}
-assert.ok(sharedJs.includes('travel_record_trash'));assert.ok(sharedJs.includes('travel_settlement_sms_allowed'));assert.ok(read('shared-expenses.js').includes("form('expense-trash'"));assert.ok(shared.includes('settlement-sms.js?v=0.6.20'));console.log('PASS: group navigation, trash and SMS wiring (static only)');
+for(const name of ['groups.html','shared.html']){assert.ok(read(name).includes('data-page-nav'));assert.ok(read(name).includes('page-nav.js?v=0.6.21'));}
+assert.ok(sharedJs.includes('travel_record_trash'));assert.ok(sharedJs.includes('travel_settlement_sms_allowed'));assert.ok(read('shared-expenses.js').includes("form('expense-trash'"));assert.ok(shared.includes('settlement-sms.js?v=0.6.21'));console.log('PASS: group navigation, trash and SMS wiring (static only)');
 
 assert.ok(groups.includes('travel_group_workspace'));assert.ok(groups.includes('room-quick'));assert.ok(groups.includes('room-settings'));assert.ok(!groups.includes('이 모임에 여행 추가'));assert.ok(sharedJs.includes('el.hidden=name!==key'));console.log('PASS: compact group workspace and single-feature routing');
 
@@ -69,3 +69,5 @@ assert.equal(outcome.archived.length,1);assert.equal(outcome.active.length,4);as
 console.log('PASS: archive date boundary, reopening, and record preservation');
 
 assert.ok(groups.includes('travel_group_completion'));assert.ok(groups.includes('group-archive-panel'));assert.ok(groups.includes('data-group-completion'));assert.ok(groups.includes('!completion?.completed_at'));console.log('PASS: group archive wiring');
+
+assert.ok(groups.includes('message-actions-dialog'));assert.ok(groups.includes("'pointermove'"));assert.ok(groups.includes('dx>=45'));assert.ok(groups.includes('meta.append(unread,time)'));assert.ok(!groups.includes('meta.append(remove)'));console.log('PASS: compact chat gesture wiring (static checks)');
