@@ -179,7 +179,7 @@
   const inviteBanner = '<div data-invite-banner hidden><a class="btn primary" href="groups.html?inbox=1"></a></div>';
 
   let memberSession = false;
-  const memberLinks = () => `<section class="col" aria-label="함께하는 여행" style="gap:8px"><a class="btn primary" href="groups.html">내 모임 바로가기</a><a class="btn line" href="shared.html">공유받은 여행</a></section>`;
+  const memberLinks = () => `<section class="col" aria-label="함께 또 같이 여행" style="gap:8px"><a class="btn primary" href="groups.html">내 모임 바로가기</a><a class="btn line" href="shared.html">함께 또 같이 여행</a></section>`;
   function showMemberSession() {
     $app.querySelectorAll('[data-account-link]').forEach(a=>a.textContent=memberSession?'내 계정':'로그인 · 회원가입');
     $app.querySelectorAll('[data-member-title]').forEach(a=>a.textContent=memberSession?'함께 떠나는 여행':'다음 여행을 준비해 볼까요?');
@@ -558,7 +558,7 @@
         <a class="item" href="account.html"><span class="title" data-account-link>로그인 · 내 계정</span></a>
         <a class="item" data-signup-link href="account.html?view=signup"><span class="title">회원가입</span></a>
       </div></section>
-      <section class="col"><h2>내 여행 목록</h2><a class="btn line" href="shared.html">공유받은 여행</a>
+      <section class="col"><h2>내 여행 목록</h2><a class="btn line" href="shared.html">함께 또 같이 여행</a>
         <a class="btn line" href="groups.html">내 모임</a>
         <a class="btn line" href="groups.html?alerts=1">모임 초대 알림 설정</a>
         ${n ? `<div class="list">${store.trips.slice().reverse().map((t) => `<div class="item">
