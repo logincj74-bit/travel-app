@@ -161,10 +161,10 @@
       (open('group-member-search') || (!lastRoom && params.has('invite')) ? ' open' : '') + '><summary>회원 찾아 초대</summary>' +
       actionForm('direct-search', '<label>성명 또는 닉네임<input name="query" minlength="2" maxlength="40" required></label>', '검색') +
       '<div id="member-matches" aria-live="polite"></div></details></section>' : '';
-    const chosen=view.trips.find(t=>t.id===workspace)||view.trips[0]||(workspace?{id:workspace,title:view.title}:null);
+    const chosen=view.trips.find(t=>t.id===workspace)||view.trips[0];
     const other=view.trips.filter(t=>t.id!==chosen?.id);
     const shortcuts=chosen?'<nav class="room-quick" aria-label="공동 여행 기능">'+[['plan','일정','calendar'],['pack','준비물','case'],['expenses','경비','wallet'],['claims','정산·문자','send'],['diary','일기','book'],['report','PDF','file']].map(([key,label,icon])=>'<a href="shared.html?trip='+encodeURIComponent(chosen.id)+'&amp;view='+key+'"><span class="room-symbol">'+({calendar:'▦',case:'▣',wallet:'▤',send:'↗',book:'▥',file:'▧'}[icon])+'</span><span>'+label+'</span></a>').join('')+'</nav>':'<p class="muted">'+(workspaceState==='archived'?'공동 여행이 휴지통에 있어요. 여행 휴지통에서 복원해 주세요.':workspaceState==='restricted'?'공동 여행 생성 권한이 제한되어 있어요.':workspaceState==='error'?'공동 여행을 불러오지 못했어요. 새로고침해 주세요.':'공동 여행을 준비하고 있어요.')+'</p>';
-    area.innerHTML='<div class="room-summary"><span>'+ (view.members.length+1)+'명 참여</span><details id="room-settings"'+open('room-settings')+'><summary>⚙ 모임 설정</summary><div class="room-settings-body">'+notifications.settingsMarkup()+
+    area.innerHTML='<div class="room-summary"><span>'+ (view.members.length+1)+'명 참여</span><details id="room-settings"'+(open('room-settings')||(!lastRoom&&params.has('invite'))?' open':'')+'><summary>⚙ 모임 설정</summary><div class="room-settings-body">'+notifications.settingsMarkup()+
       inviteMembers + '<section class="group-section"><h2>멤버</h2><ul><li>' + escape(view.owner_label) + ' · 모임장</li>' + memberList + '</ul>' +
       (view.owner ? '<details id="group-manage"' + open('group-manage') + '><summary>초대와 참여 승인</summary>' +
         actionForm('invite',field('초대할 사람 이름','label',40),'초대 링크 만들기') + '<div id="group-share-result" class="group-share-result" hidden></div>' +
