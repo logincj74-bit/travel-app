@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {TextEncoder} from 'node:util';
 const root=new URL('../',import.meta.url);
 const read=name=>fs.readFileSync(new URL(name,root),'utf8');
-for(const name of ['app.js','diary.js','groups.js','shared.js','shared-expenses.js','shared-report.js','travel-pdf.js','sw.js'])new vm.Script(read(name),{filename:name});
+for(const name of ['app.js','diary.js','groups.js','shared.js','shared-expenses.js','shared-report.js','travel-pdf.js','settlement-sms.js','page-nav.js','sw.js'])new vm.Script(read(name),{filename:name});
 const window={};
 const sandbox=vm.createContext({window,TextEncoder,Blob});
 vm.runInContext(read('shared-expenses.js'),sandbox);
@@ -25,8 +25,8 @@ const pdf=Buffer.from(await blob.arrayBuffer()),latin=pdf.toString('latin1');
 assert.ok(latin.startsWith('%PDF-1.4'));assert.ok(latin.includes('/Count 2'));
 const offset=Number(latin.match(/startxref\n(\d+)/)[1]);assert.equal(latin.slice(offset,offset+4),'xref');
 const refs=latin.slice(offset).split('\n');for(let i=1;i<=8;i++){const off=Number(refs[i+2].slice(0,10));assert.ok(latin.startsWith(i+' 0 obj',off));}
-const shared=read('shared.html'),sw=read('sw.js');for(const name of ['shared-expenses.js','travel-pdf.js','shared-report.js','shared.js']){assert.ok(shared.includes(name+'?v=0.6.14'));assert.ok(sw.includes(name+'?v=0.6.14'));}
-assert.ok(read('groups.html').includes('groups.js?v=0.6.14'));assert.ok(sw.includes("const VERSION = 'v0.6.14'"));
+const shared=read('shared.html'),sw=read('sw.js');for(const name of ['shared-expenses.js','travel-pdf.js','shared-report.js','shared.js']){assert.ok(shared.includes(name+'?v=0.6.15'));assert.ok(sw.includes(name+'?v=0.6.15'));}
+assert.ok(read('groups.html').includes('groups.js?v=0.6.15'));assert.ok(sw.includes("const VERSION = 'v0.6.15'"));
 console.log('PASS: syntax, 1000 settlement cases, currency rounding, markup escaping, PDF xref structure, cache wiring. Browser, JPEG rendering and live RPC are not tested.');
 
 const app=read('app.js'),sharedJs=read('shared.js'),groups=read('groups.js');
@@ -36,5 +36,10 @@ const noTrip=app.slice(app.indexOf('function vNoTrip'),app.indexOf('let tripTab'
 assert.ok(noTrip.includes('${memberLinks()}'));
 for(const view of ['plan','pack','expenses','claims','report']){assert.ok(app.includes('shared.html?view='+view));assert.ok(groups.includes("['"+view+"'"));assert.ok(sharedJs.includes(view+':'));}
 assert.ok(sharedJs.includes('view='+ "'+selectedView"));assert.ok(app.includes('data-act="localReport"'));assert.ok(read('diary.js').includes('readReportEntry'));
-for(const name of ['app.js','diary.js','shared-expenses.js','travel-pdf.js','shared-report.js']){assert.ok(read('index.html').includes(name+'?v=0.6.14'));assert.ok(sw.includes(name+'?v=0.6.14'));}
+for(const name of ['app.js','diary.js','shared-expenses.js','travel-pdf.js','shared-report.js']){assert.ok(read('index.html').includes(name+'?v=0.6.15'));assert.ok(sw.includes(name+'?v=0.6.15'));}
 console.log('PASS: home shortcuts available without local trip, shared view routing and personal PDF wiring (static checks).');
+
+assert.ok(groups.indexOf('내가 참여한 모임')<groups.indexOf('새 모임 만들기'));
+assert.ok(groups.indexOf('<div id="group-room-details"></div>')<groups.indexOf('<section class="group-chat"'));
+for(const name of ['groups.html','shared.html']){assert.ok(read(name).includes('data-page-nav'));assert.ok(read(name).includes('page-nav.js?v=0.6.15'));}
+assert.ok(sharedJs.includes('travel_record_trash'));assert.ok(sharedJs.includes('travel_settlement_sms_allowed'));assert.ok(read('shared-expenses.js').includes("form('expense-trash'"));assert.ok(shared.includes('settlement-sms.js?v=0.6.15'));console.log('PASS: group navigation, trash and SMS wiring (static only)');
