@@ -192,7 +192,8 @@
       <div class="welcome-intro">
         <h1 data-member-title>다음 여행을 준비해 볼까요?</h1>
         <p>일정표, 준비물, 경비를<br>여행별로 한곳에 모아 보세요.</p>
-        ${memberLinks()}\n        <button class="btn line" data-act="start">새 개인 여행 만들기</button>
+        ${memberLinks()}
+        <button class="btn line" data-act="start">새 개인 여행 만들기</button>
         <a class="btn line" href="#/diary">세줄일기</a>
         <a class="btn ghost" data-account-link href="account.html">로그인 · 회원가입</a>
         <a class="btn ghost" href="groups.html?alerts=1">모임 초대 알림 설정</a>
@@ -374,7 +375,7 @@
     return `<div class="screen">
       ${brand()}
       <div class="between"><h1>내 여행</h1><div class="inline-tools"><button class="link" data-act="editTrip">편집</button><button class="btn primary sm" data-act="start">+ 새 여행</button></div></div>
-      <a class="btn line" href="shared.html?local=${encodeURIComponent(t.id)}">이 여행 공유 · 가족 또는 친구</a>
+      <a class="btn line" href="shared.html?local=${encodeURIComponent(t.id)}">이 여행 공유 · 가족 또는 친구</a><button class="btn line" data-act="localReport">개인 여행 PDF 저장 · 공유</button>
       <div class="card grid3" style="padding:14px 16px">
         <div class="col" style="gap:2px"><span class="sub" style="font-size:12px">여행지</span><b>${esc(t.dest)}</b></div>
         <div class="col" style="gap:2px"><span class="sub" style="font-size:12px">기간</span><b>${n != null ? `${n}박 ${n + 1}일` : '미정'}</b></div>
@@ -518,7 +519,7 @@
           <b>${curSym(e.cur)}${num(e.amount)}</b><button class="link" data-act="editExp" data-v="${esc(e.id)}" aria-label="${esc(e.title)} 지출 수정">수정</button></div>`).join('')}</div>`
           : '<div class="card empty">쓴 돈을 적으면 누가 얼마 보낼지 계산해 드려요</div>'}
       </section>
-      <section class="col"><div class="between"><h2>정산하기</h2><button class="link" data-act="names">이름 바꾸기</button></div>
+      <a class="btn line" href="shared.html?view=claims">공동 여행 비용 청구 · 입금</a><button class="btn line" data-act="localReport">개인 여행 PDF 저장 · 공유</button><section class="col"><div class="between"><h2>정산하기</h2><button class="link" data-act="names">이름 바꾸기</button></div>
         ${moves.length ? moves.map((m) => `<div class="card between" style="padding:12px 14px"><span><b>${esc(m.from)}</b> → <b>${esc(m.to)}</b></span><b style="color:var(--accent)">${curSym(m.cur)}${num(m.amt)}</b></div>`).join('')
           : `<div class="card empty">${t.expenses.length ? '모두 똑같이 냈어요. 보낼 돈이 없어요' : '아직 정산할 지출이 없어요'}</div>`}
       </section>
@@ -704,6 +705,15 @@
 
   // ---------- 동작 ----------
   const actions = {
+    localReport() {
+      const t=trip();if(!t){toast('개인 여행을 먼저 선택해 주세요');return;}
+      const date=(d)=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+      const items=Object.entries(t.plan||{}).flatMap(([offset,plans])=>{const d=parseDate(t.start);if(d)d.setDate(d.getDate()+Number(offset));return plans.map(p=>({kind:'plan',day:d?date(d):'',at_time:p.time,name:[p.place,p.memo].filter(Boolean).join(' · ')}));});
+      const members=t.members.map((label,i)=>({id:String(i),label}));
+      const expenses={members,expenses:t.expenses.map(x=>({payer:String(x.payer),payer_label:t.members[x.payer],title:x.title,amount:x.amount,currency:x.cur}))};
+      const rpc=async(action,{day})=>{const entry=await diary.readReportEntry(day);return {lines:(entry?.lines||[]).map(line=>({name:entry.place||'개인 일기',line})),photo:entry?.photo?await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(entry.photo);}):''};};
+      window.travelReport({rpc,view:{title:t.dest,items},day:t.start||date(today()),expenses,say:toast,personal:true});
+    },
     editProfile() {
       const profile = store.profile || {};
       let photo = profilePhoto(profile.photo), processing = false;
