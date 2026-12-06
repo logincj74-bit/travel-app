@@ -3,6 +3,10 @@
   const app = window.travelAuth;
   const content = document.querySelector('#content');
   const message = document.querySelector('#message');
+  const requestedView = new URLSearchParams(location.search).get('view');
+  const views = {plan:'공동 일정',pack:'공동 준비물',expenses:'공동 경비 · 정산',claims:'비용 청구 · 입금',report:'여행 PDF'};
+  const selectedView = Object.hasOwn(views,requestedView) ? requestedView : '';
+  let focusedView = false;
   const localId = new URLSearchParams(location.search).get('local');
   const audienceName = { family: '가족여행', friends: '친구여행' };
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char =>
@@ -25,7 +29,7 @@
   const field = (label, control) => '<label>' + label + control + '</label>';
   const button = text => '<button class="btn primary" type="submit">' + text + '</button>';
   const form = (action, fields) => '<form data-action="' + action + '">' + fields + '</form>';
-  const section = (title, body) => '<section><h2>' + title + '</h2>' + body + '</section>';
+  const section = (title, body, id='') => '<section'+(id?' id="'+id+'" tabindex="-1"':'')+'><h2>' + title + '</h2>' + body + '</section>';
 
   function readLocal(id) {
     try { return JSON.parse(localStorage.getItem('travel-app-v1'))?.trips?.find(trip => trip.id === id); }
@@ -101,22 +105,26 @@
     content.innerHTML = '<p><a href="shared.html">모든 공유 여행</a>' +
       (view.room ? ' · <a href="groups.html?room=' + encodeURIComponent(view.room) + '">모임으로 돌아가기</a>' : '') + '</p>' +
       '<section><span class="tag">' + audienceName[view.audience] + '</span><h2>' + escape(view.title) + '</h2></section>' +
+      '<section aria-label="공동 여행 바로가기"><div class="grid2">'+Object.entries(views).map(([key,label])=>'<button type="button" class="btn line" data-view="'+key+'">'+label+'</button>').join('')+'</div></section>' +
       (view.owner && !view.room ? section('이 여행에만 초대', form('invite',field('초대할 사람 이름',input('label','','text','required maxlength="40"')) + button('초대 링크 만들기')) +
         '<div id="invite-link"></div><details><summary>참여 신청과 공유 중인 사람</summary>' + requests + members + invites + '</details>') : '') +
-      '<section><h2>여행 기록</h2><button type="button" class="btn line" id="trip-report">여행 보고서 · PDF 저장</button></section>' +
-      section('공동 일정표',collection(view.items,'plan')) + section('공동 준비물',collection(view.items,'pack')) +
-      (expenseData ? window.travelExpenseMarkup(expenseData,memberId) : section('공동 경비','<p>경비를 불러올 수 없어요. 새로고침해 주세요.</p>')) +
+      '<section id="view-report" tabindex="-1"><h2>여행 기록</h2><button type="button" class="btn line" id="trip-report">여행 보고서 · PDF 저장</button></section>' +
+      section('공동 일정표',collection(view.items,'plan'),'view-plan') + section('공동 준비물',collection(view.items,'pack'),'view-pack') +
+      (expenseData ? window.travelExpenseMarkup(expenseData,memberId) : section('공동 경비','<p>경비를 불러올 수 없어요. 새로고침해 주세요.</p>','view-expenses')) +
       section('함께 쓰는 세줄일기',byDay + '<article>' +
         (safePhoto ? '<img class="shared-photo" alt="이날의 대표 사진" src="' + safePhoto + '">' : '<p>오늘의 대표 사진을 남겨보세요.</p>') +
         lines + '</article>' +
         form('photo',field('대표 사진',input('photo','','file','accept="image/*" required')) + button('사진 저장')) +
         (ownLine || view.lines.length < 3 ? form('line',field('내 한 줄',input('line',ownLine?.line,'text','maxlength="120" required')) + button('한 줄 저장')) : '<p>오늘의 세 줄이 모두 채워졌어요.</p>'));
     content.querySelector('#trip-report').onclick = () => window.travelReport({rpc,view,day,expenses:expenseData,say});
+    const focus = key => {const el=document.getElementById('view-'+key)||document.getElementById('view-expenses');if(el){el.scrollIntoView({block:'start'});el.focus({preventScroll:true});}};
+    content.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>focus(b.dataset.view));
+    if(selectedView&&!focusedView){focusedView=true;focus(selectedView);}
   }
 
   async function refresh(force = false) {
     if (!active) return;
-    if (!force && (document.hidden || pending || unsaved || content.contains(document.activeElement) || content.querySelector('#invite-link input, details[open]'))) return;
+    if (!force && (document.hidden || document.querySelector('dialog[open]') || pending || unsaved || content.contains(document.activeElement) || content.querySelector('#invite-link input, details[open]'))) return;
     try {
       const view = await rpc('get',{day});
       try { expenseData = await rpc('expenses'); } catch { expenseData = null; }
@@ -131,7 +139,7 @@
   async function showList() {
     const trips = await rpc('list');
     const list = document.querySelector('#shared-trip-list');
-    list.innerHTML = trips.length ? trips.map(t => manager.entry(t, audienceName[t.audience] + ' · ' + t.title)).join('') :
+    list.innerHTML = trips.length ? trips.map(t => selectedView ? '<a class="btn line" href="shared.html?trip='+encodeURIComponent(t.id)+'&amp;view='+selectedView+'">'+escape(t.title)+' · '+views[selectedView]+'</a>' : manager.entry(t, audienceName[t.audience] + ' · ' + t.title)).join('') :
       '<p>아직 공유 여행이 없어요.</p>';
   }
 
@@ -160,6 +168,7 @@
     const localTrip = readLocal(localId || savedId);
     draft = copyItems(localTrip);
     if (new URLSearchParams(location.search).has('pending')) say('참여를 신청했어요. 여행장이 승인하면 아래 공유 여행 목록에 표시됩니다.');
+    if(selectedView){content.innerHTML=section(views[selectedView]+' · 여행 선택','<p>참여 중인 여행을 선택하세요.</p><div id="shared-trip-list"></div><a class="btn line" href="groups.html">내 모임으로</a>');await showList();return;}
     content.innerHTML = section('공유 여행 만들기',
       '<p>선택한 여행의 일정 이름·날짜·시작 시간과 준비물을 복사해요. 개인 일기와 경비는 복사하지 않아요.</p>' +
       form('create',field('여행 이름', input('title',localTrip?.dest,'text','required maxlength="100"')) +
