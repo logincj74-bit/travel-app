@@ -283,6 +283,26 @@
     reply.setAttribute('aria-label',message.label + ' 님의 메시지에 답장');
     reply.addEventListener('click',() => selectReply(message.id,message.label,message.body));
     meta.append(reply,unread,time);
+    if (message.mine) {
+      for (const [action,label] of [['message-delete-mine','나에게만 삭제'],['message-delete-all','모두에게 삭제']]) {
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'group-reply';
+        remove.textContent = label;
+        remove.addEventListener('click', async () => {
+          if (!confirm(label + '할까요?')) return;
+          remove.disabled = true;
+          try {
+            await rpc(action,{message_id:message.id});
+            item.remove();
+            document.querySelector('#empty-chat').hidden = !!document.querySelector('#group-messages').children.length;
+            say('메시지를 삭제했어요.');
+          } catch (error) { fail(error,action); }
+          finally { remove.disabled = false; }
+        });
+        meta.append(remove);
+      }
+    }
     item.append(label);
     if (message.reply) {
       const quote = document.createElement('blockquote');
@@ -312,6 +332,12 @@
       if (!list.isConnected) return;
       const stick = list.scrollHeight - list.clientHeight - list.scrollTop < 80;
       const previousHeight = list.scrollHeight;
+      const existing = [...list.children].map(el => el.dataset.mid).filter(Boolean);
+      for (let offset=0; offset<existing.length; offset+=250) {
+        const hidden = await rpc('message-visibility',{ids:existing.slice(offset,offset+250)});
+        const removed = new Set(hidden.map(String));
+        for (const el of [...list.children]) if (removed.has(el.dataset.mid)) el.remove();
+      }
       const rendered = batch.map(renderMessage);
       if (previous) list.prepend(...rendered);
       else list.append(...rendered);
