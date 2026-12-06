@@ -242,10 +242,11 @@
       document.body.append(dialog);dialog.showModal();
     }
     let gesture=null,timer=null,suppress=0;
-    const clear=()=>{clearTimeout(timer);timer=null;gesture=null;item.style.transform='';item.classList.remove('reply-swipe');};
+    const clear=()=>{clearTimeout(timer);timer=null;const id=gesture?.id;gesture=null;if(id!=null&&item.hasPointerCapture?.(id)){try{item.releasePointerCapture(id);}catch{}}item.style.transform='';item.classList.remove('reply-swipe');};
     item.addEventListener('pointerdown',e=>{
       if(!e.isPrimary||e.button!==0||e.target.closest('a,button,input,textarea,select'))return;
       clear();gesture={id:e.pointerId,x:e.clientX,y:e.clientY,swipe:false};
+      try{item.setPointerCapture(e.pointerId);}catch{}
       timer=setTimeout(()=>{if(!gesture||!item.isConnected)return;suppress=Date.now()+700;clear();openActions();},500);
     });
     item.addEventListener('pointermove',e=>{
