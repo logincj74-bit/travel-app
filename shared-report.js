@@ -23,7 +23,28 @@ window.travelReport=async function({rpc,view,day,expenses,say}){
   b.disabled=true;area.textContent='기록을 불러오는 중…';records=[];
   try{
    for(let i=0;i<count;i++){const d=new Date(a.getTime()+i*86400000).toISOString().slice(0,10);const v=await rpc('get',{day:d});records.push({day:d,lines:v.lines||[],photo:safePhoto(v.photo)});}
-   area.innerHTML=records.map((r,i)=>'<article><b>'+esc(r.day)+'</b><p>'+r.lines.length+'개 일기</p>'+(r.photo?'<label><input type="checkbox" data-photo="'+i+'" checked> 사진 포함 <img alt="선택할 여행 사진" style="display:block;max-width:160px;max-height:100px" src="'+r.photo+'"></label>':'<p>대표 사진 없음</p>')+'</article>').join('')+'<p><button type="button" class="btn primary" data-print>PDF 저장 / 인쇄</button></p><small>인쇄 화면에서 PDF로 저장하거나 iPhone 공유 메뉴에서 파일을 전송할 수 있습니다.</small>';
+   area.innerHTML=records.map((r,i)=>'<article><b>'+esc(r.day)+'</b><p>'+r.lines.length+'개 일기</p>'+(r.photo?'<label><input type="checkbox" data-photo="'+i+'" checked> 사진 포함 <img alt="선택할 여행 사진" style="display:block;max-width:160px;max-height:100px" src="'+r.photo+'"></label>':'<p>대표 사진 없음</p>')+'</article>').join('')+'<p><button type="button" class="btn primary" data-print>PDF 인쇄</button><button type="button" class="btn primary" data-generate>PDF 파일 만들기</button></p><div data-file></div><p></p><small>인쇄 화면에서 PDF로 저장하거나 iPhone 공유 메뉴에서 파일을 전송할 수 있습니다.</small>';
+   let fileUrl;
+   const release=()=>{if(fileUrl){URL.revokeObjectURL(fileUrl);fileUrl=null;}};
+   dialog.addEventListener('close',release,{once:true});
+   area.querySelector('[data-generate]').onclick=async ev=>{
+    const button=ev.currentTarget,out=area.querySelector('[data-file]');
+    button.disabled=true;release();out.textContent='PDF 파일을 만드는 중…';
+    try{
+     const chosen=new Set([...area.querySelectorAll('[data-photo]:checked')].map(x=>Number(x.dataset.photo)));
+     const blob=await window.travelCreatePdf({view,start,end,records,chosen,expenses});
+     if(!dialog.open)return;
+     const name=String(view.title||'여행').replace(/[\\/:*?"<>|]/g,'_').slice(0,80)+'_'+start+'.pdf';
+     const file=new File([blob],name,{type:'application/pdf'});
+     fileUrl=URL.createObjectURL(file);out.textContent='';
+     const link=document.createElement('a');link.className='btn line';link.href=fileUrl;link.download=name;link.textContent='PDF 저장';out.append(link);
+     if(navigator.canShare?.({files:[file]})){
+      const share=document.createElement('button');share.type='button';share.className='btn primary';share.textContent='PDF 공유 / 전송';
+      share.onclick=async()=>{try{await navigator.share({files:[file],title:name});}catch(e){if(e.name!=='AbortError')say('PDF 저장 후 파일 앱에서 공유해 주세요.');}};out.append(share);
+     }
+     const note=document.createElement('p');note.textContent='사진 선택을 바꾸면 PDF를 다시 만들어 주세요. 공유 버튼이 없으면 저장한 파일을 전송하세요.';out.append(note);
+    }catch{out.textContent='PDF 생성에 실패했어요. 사진 수를 줄여 다시 시도해 주세요.';}finally{button.disabled=false;}
+   };
    area.querySelector('[data-print]').onclick=()=>{
     const chosen=new Set([...area.querySelectorAll('[data-photo]:checked')].map(x=>Number(x.dataset.photo)));
     const frame=document.createElement('iframe');frame.title='여행 보고서 인쇄';frame.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0';document.body.append(frame);
