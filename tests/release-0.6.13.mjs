@@ -60,3 +60,10 @@ const smsSource=read('settlement-sms.js');assert.ok(!smsSource.includes('data-pr
 assert.ok(app.includes('함께 또 같이 여행'));assert.ok(!app.includes('공유받은 여행'));assert.ok(sharedJs.includes('함께 또 같이 여행'));console.log('PASS: travel label');
 
 assert.ok(app.includes('function reconcileTrips()'));assert.ok(app.includes('completedAt:stamp'));assert.ok(app.includes("'/archive': vArchive"));assert.ok(app.includes('archiveMoney(id)'));assert.ok(sharedJs.includes('travel_trip_completion'));assert.ok(sharedJs.includes('공동 여행 보관함'));console.log('PASS: archive and shared completion wiring (static checks)');
+
+const localCode=app.slice(app.indexOf('  let viewingArchive=null;'),app.indexOf('  // ---------- 도구 ----------'));
+const archiveTest=vm.runInNewContext('(function(initial){let store=initial;const today=()=>new Date(2026,11,7);const parseDate=s=>s?new Date(s+"T00:00:00"):null;const save=n=>{store=n;return true;};'+localCode+';reconcileTrips();return {store,archived:archivedTrips(),active:activeTrips()};})');
+const original={id:'old',start:'2026-12-06',end:'2026-12-06',plan:{0:[{place:'서울'}]},expenses:[{amount:100}]};
+const outcome=archiveTest({trips:[original,{id:'next',start:'2026-12-08',end:'2026-12-09'},{id:'today',end:'2026-12-07'},{id:'undated'},{id:'reopened',end:'2026-12-01',manualReopen:true}],currentId:'old'});
+assert.equal(outcome.archived.length,1);assert.equal(outcome.active.length,4);assert.equal(outcome.archived[0].expenses[0].amount,100);assert.equal(outcome.archived[0].plan[0][0].place,'서울');assert.ok(outcome.store.currentId!=='old');assert.equal(original.completedAt,undefined);
+console.log('PASS: archive date boundary, reopening, and record preservation');
