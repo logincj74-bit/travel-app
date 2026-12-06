@@ -35,3 +35,6 @@
 .settlement-sms-dialog .sms-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .settlement-sms-dialog .sms-actions .btn{display:block;width:100%;box-sizing:border-box;text-align:center;min-height:44px}
 @media(max-width:360px){.settlement-sms-dialog{padding:14px}}
+
+.settlement-sms-dialog .sms-actions [data-send][aria-disabled=true]{opacity:.45;cursor:default}
+.settlement-sms-dialog .sms-copy{justify-self:center;border:0;background:transparent;color:var(--muted,#64736b);font:inherit;font-size:.82rem;padding:8px 12px;cursor:pointer}
