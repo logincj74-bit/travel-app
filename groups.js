@@ -3,6 +3,9 @@
   const api = window.travelAuth;
   const places = window.travelPlaces;
   let roomTrips = [];
+  let workspace;
+  let workspaceState='loading';
+  let workspaceChecked=false;
   let selectedPlace;
   let replyTarget;
   let touchStart;
@@ -121,7 +124,7 @@
   function showRoom() {
     back.href = 'groups.html';
     back.textContent = '‹ 내 모임 목록';
-    content.innerHTML = '<nav class="group-actions"><a class="btn line" href="#group-room-details">공동 여행 관리</a><a class="btn line" href="#group-chat-heading">모임 대화</a></nav><div id="group-room-details"></div><section class="group-chat" aria-labelledby="group-chat-heading"><h2 id="group-chat-heading" tabindex="-1">모임 채팅</h2>' + notifications.settingsMarkup() +
+    content.innerHTML = '<div id="group-room-details"></div><section class="group-chat" aria-labelledby="group-chat-heading"><h2 id="group-chat-heading" tabindex="-1">모임 채팅</h2>' +
       '<button class="btn line" id="older-messages" type="button" hidden>이전 대화 보기</button>' +
       '<div class="group-messages" id="group-messages" role="log" aria-label="모임 대화" aria-live="polite"></div>' +
       '<p id="empty-chat" class="muted">첫 대화를 남겨보세요.</p>' +
@@ -139,8 +142,6 @@
       '<label>날짜<input name="day" type="date" required></label><label>시간 (선택)<input name="time" type="time"></label>' +
       '<p data-place-error class="group-status" role="status" data-error></p><div class="group-actions">' +
       '<button class="btn primary" type="submit">일정에 저장</button><button type="button" class="btn line" data-close-place>취소</button></div></form></dialog>';
-    notifications.attach();
-    void notifications.prepare().catch(() => {});
   }
 
   function renderDetails(view) {
@@ -160,11 +161,10 @@
       (open('group-member-search') || (!lastRoom && params.has('invite')) ? ' open' : '') + '><summary>회원 찾아 초대</summary>' +
       actionForm('direct-search', '<label>성명 또는 닉네임<input name="query" minlength="2" maxlength="40" required></label>', '검색') +
       '<div id="member-matches" aria-live="polite"></div></details></section>' : '';
-    area.innerHTML = '<section class="group-section"><h2>공동 여행 관리</h2><p>모임원 모두가 함께 일정, 준비물, 경비와 여행 기록을 관리해요.</p>' +
-      (view.trips.length ? view.trips.map(trip => '<article><strong>'+escape(trip.title)+'</strong><div class="grid2">'+[['plan','일정'],['pack','준비물'],['expenses','경비·정산'],['claims','청구·입금'],['diary','공동 일기'],['report','PDF']].map(([key,label])=>'<a class="btn line" href="shared.html?trip='+encodeURIComponent(trip.id)+'&amp;view='+key+'">'+label+'</a>').join('')+'</div></article>').join('')
-        : '<p>아직 공동 여행이 없어요. 모임장이 아래에서 공동 여행을 만들면 모든 모임원이 이용할 수 있어요.</p>') +
-      (view.can_create_trip ? '<details id="group-add-trip"' + open('group-add-trip') + '><summary>이 모임에 여행 추가</summary>' +
-        actionForm('trip',field('여행 이름','title',100) + '<label>여행 유형<select name="audience"><option value="friends">친구여행</option><option value="family">가족여행</option></select></label>','공동 여행 만들기') + '</details>' : '') + '</section>' +
+    const chosen=view.trips.find(t=>t.id===workspace)||view.trips[0];
+    const other=view.trips.filter(t=>t.id!==chosen?.id);
+    const shortcuts=chosen?'<nav class="room-quick" aria-label="공동 여행 기능">'+[['plan','일정','calendar'],['pack','준비물','case'],['expenses','경비','wallet'],['claims','정산·문자','send'],['diary','일기','book'],['report','PDF','file']].map(([key,label,icon])=>'<a href="shared.html?trip='+encodeURIComponent(chosen.id)+'&amp;view='+key+'"><span class="room-symbol">'+({calendar:'▦',case:'▣',wallet:'▤',send:'↗',book:'▥',file:'▧'}[icon])+'</span><span>'+label+'</span></a>').join('')+'</nav>':'<p class="muted">'+(workspaceState==='archived'?'공동 여행이 휴지통에 있어요. 여행 휴지통에서 복원해 주세요.':workspaceState==='restricted'?'공동 여행 생성 권한이 제한되어 있어요.':workspaceState==='error'?'공동 여행을 불러오지 못했어요. 새로고침해 주세요.':'공동 여행을 준비하고 있어요.')+'</p>';
+    area.innerHTML='<div class="room-summary"><span>'+ (view.members.length+1)+'명 참여</span><details id="room-settings"'+(open('room-settings')||(!lastRoom&&params.has('invite'))?' open':'')+'><summary>⚙ 모임 설정</summary><div class="room-settings-body">'+notifications.settingsMarkup()+
       inviteMembers + '<section class="group-section"><h2>멤버</h2><ul><li>' + escape(view.owner_label) + ' · 모임장</li>' + memberList + '</ul>' +
       (view.owner ? '<details id="group-manage"' + open('group-manage') + '><summary>초대와 참여 승인</summary>' +
         actionForm('invite',field('초대할 사람 이름','label',40),'초대 링크 만들기') + '<div id="group-share-result" class="group-share-result" hidden></div>' +
@@ -172,7 +172,10 @@
         '<h3>보낸 초대</h3>' + (invites || '<p>아직 사용하지 않은 초대가 없어요.</p>') + '</details>' +
         '<details id="group-rename"' + open('group-rename') + '><summary>모임 이름 수정</summary>' +
         actionForm('rename','<label>모임 이름<input name="title" maxlength="80" value="' + escape(view.title) + '" required></label>','이름 저장') + '</details>'
-        : actionForm('leave','','모임 나가기')) + '</section>';
+        : actionForm('leave','','모임 나가기')) + '</section>'+'</div></details></div>'+shortcuts+(other.length?'<details><summary>다른 공동 여행</summary>'+other.map(t=>'<a class="btn line" href="shared.html?trip='+encodeURIComponent(t.id)+'">'+escape(t.title)+'</a>').join('')+'</details>':'');
+    notifications.attach();
+    if(!workspaceChecked){workspaceChecked=true;void notifications.prepare().catch(()=>{});}else{void notifications.refreshSettings().catch(()=>{});}
+
   }
 
   async function refreshRoom(force = false) {
@@ -182,9 +185,12 @@
     const request = ++roomRead;
     roomReading = true;
     try {
-      const view = await rpc('detail');
+      let view = await rpc('detail');
+      if(!view.trips.length && !workspace){
+        try{const {data,error}=await api.rpc('travel_group_workspace',{room_id:room});if(error)throw error;workspace=data.id;workspaceState=data.status;if(workspace)view=await rpc('detail');}catch{workspaceState='error';}
+      }
       if (request !== roomRead || !details.isConnected) return;
-      const signature = JSON.stringify(view);
+      const signature = JSON.stringify([view,workspaceState]);
       if (force || (lastRoom !== signature && !details.contains(document.activeElement) && !busy && !details.querySelector('form[data-dirty]'))) {
         renderDetails(view);
         lastRoom = signature;

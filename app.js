@@ -179,7 +179,7 @@
   const inviteBanner = '<div data-invite-banner hidden><a class="btn primary" href="groups.html?inbox=1"></a></div>';
 
   let memberSession = false;
-  const memberLinks = () => `<section class="col" aria-label="공동 여행 메뉴" style="gap:10px"><a class="btn primary" href="groups.html">내 모임 바로가기</a><div class="grid2"><a class="btn line" href="shared.html?view=plan">공동 일정</a><a class="btn line" href="shared.html?view=pack">공동 준비물</a><a class="btn line" href="shared.html?view=expenses">공동 경비 · 정산</a><a class="btn line" href="shared.html?view=claims">비용 청구 · 입금</a><a class="btn line" href="shared.html?view=report">공동 여행 PDF</a><a class="btn line" href="#/my">내 여행 · 계정</a></div></section>`;
+  const memberLinks = () => `<section class="col" aria-label="함께하는 여행" style="gap:8px"><a class="btn primary" href="groups.html">내 모임 바로가기</a><a class="btn line" href="shared.html">공유받은 여행</a></section>`;
   function showMemberSession() {
     $app.querySelectorAll('[data-account-link]').forEach(a=>a.textContent=memberSession?'내 계정':'로그인 · 회원가입');
     $app.querySelectorAll('[data-member-title]').forEach(a=>a.textContent=memberSession?'함께 떠나는 여행':'다음 여행을 준비해 볼까요?');

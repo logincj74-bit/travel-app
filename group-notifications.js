@@ -209,16 +209,19 @@
       });
     }
 
+    let presenceAttached=false;
     function attach() {
       content.querySelector('#group-alert-enable').addEventListener('click',() => { void enable(); });
       if (!room) return;
       const list = content.querySelector('#group-messages');
+      if(!presenceAttached){presenceAttached=true;
       attachPresence(list);
       list.addEventListener('scroll',scheduleReceipts,{passive:true});
       window.addEventListener('scroll',scheduleReceipts,{passive:true});
       document.addEventListener('visibilitychange',() => {
         if (!document.hidden) { scheduleReceipts(); void refreshSettings().catch(() => {}); }
       });
+      }
       content.querySelector('#group-alert-resume').addEventListener('click',() => { void mute('0'); });
       content.querySelector('#group-alert-mute').addEventListener('submit',event => {
         event.preventDefault();

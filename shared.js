@@ -7,6 +7,7 @@
   const views = {plan:'공동 일정',pack:'공동 준비물',expenses:'공동 경비 · 정산',claims:'비용 청구 · 입금',report:'여행 PDF',diary:'공동 일기'};
   const selectedView = Object.hasOwn(views,requestedView) ? requestedView : '';
   let focusedView = false;
+  let currentView=selectedView||'plan';
   const localId = new URLSearchParams(location.search).get('local');
   const audienceName = { family: '가족여행', friends: '친구여행' };
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char =>
@@ -133,10 +134,16 @@
       }catch{say('휴지통을 불러오지 못했어요.');}
     };
     const sms=content.querySelector('#settlement-sms');
+    if(sms){const claims=document.getElementById('view-claims');if(claims)claims.insertAdjacentElement('afterend',sms.parentElement);}
     if(sms){sms.hidden=true;app.rpc('travel_settlement_sms_allowed',{trip_id:active}).then(({data,error})=>{if(!error&&data===true&&sms.isConnected)sms.hidden=false;}).catch(()=>{});sms.onclick=()=>window.travelSettlementSms({api:app,tripId:active,title:view.title,data:expenseData,me:memberId,say});}
-    const focus = key => {const el=document.getElementById('view-'+key)||document.getElementById('view-expenses');if(el){el.scrollIntoView({block:'start'});el.focus({preventScroll:true});}};
+    const focus = (key,scroll=true) => {
+      currentView=key;
+      for(const name of ['plan','pack','expenses','report','diary']){const el=document.getElementById('view-'+name);if(el)el.hidden=name!==key&&!(name==='expenses'&&key==='claims');}
+      content.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('primary',b.dataset.view===key);b.classList.toggle('line',b.dataset.view!==key);b.setAttribute('aria-pressed',String(b.dataset.view===key));});
+      const el=document.getElementById('view-'+key)||document.getElementById('view-expenses');if(el&&scroll){el.scrollIntoView({block:'start'});}
+    };
     content.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>focus(b.dataset.view));
-    if(selectedView&&!focusedView){focusedView=true;focus(selectedView);}
+    focus(currentView,false);if(selectedView&&!focusedView){focusedView=true;if(selectedView==='report')content.querySelector('#trip-report').click();}
   }
 
   async function refresh(force = false) {
