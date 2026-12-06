@@ -104,7 +104,7 @@
     const requests = (view.requests || []).map(r => '<article><b>' + escape(r.label) + '</b><small>초대 링크로 참여 신청</small>' +
       form('approve',input('member',r.id,'hidden')+button('이 여행 공유 승인')) +
       form('decline',input('member',r.id,'hidden')+button('신청 거절')) + '</article>').join('');
-    content.innerHTML = '<p><a href="shared.html">모든 공유 여행</a>' +
+    content.innerHTML = '<p><a href="shared.html">함께 또 같이 여행</a>' +
       (view.room ? ' · <a href="groups.html?room=' + encodeURIComponent(view.room) + '">모임으로 돌아가기</a>' : '') + '</p>' +
       '<section><span class="tag">' + audienceName[view.audience] + '</span><h2>' + escape(view.title) + '</h2></section>' +
       '<section aria-label="공동 여행 바로가기"><div class="grid2">'+Object.entries(views).map(([key,label])=>'<button type="button" class="btn line" data-view="'+key+'">'+label+'</button>').join('')+'</div></section>' +
@@ -198,7 +198,7 @@
       form('create',field('여행 이름', input('title',localTrip?.dest,'text','required maxlength="100"')) +
         field('누구와 공유하나요?','<select name="audience" required><option value="">선택해 주세요</option><option value="family">가족여행 · 초대한 가족만</option><option value="friends">친구여행 · 초대한 친구만</option></select>') +
         button('공유 여행 만들기'))) +
-      section('내가 참여한 공유 여행', '<div id="shared-trip-list"></div>' + manager.trashLink);
+      section('함께 또 같이 여행', '<div id="shared-trip-list"></div>' + manager.trashLink);
     await showList();
   }
 
