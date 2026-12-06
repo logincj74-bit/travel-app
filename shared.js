@@ -4,7 +4,7 @@
   const content = document.querySelector('#content');
   const message = document.querySelector('#message');
   const requestedView = new URLSearchParams(location.search).get('view');
-  const views = {plan:'공동 일정',pack:'공동 준비물',expenses:'공동 경비 · 정산',claims:'비용 청구 · 입금',report:'여행 PDF'};
+  const views = {plan:'공동 일정',pack:'공동 준비물',expenses:'공동 경비 · 정산',claims:'비용 청구 · 입금',report:'여행 PDF',diary:'공동 일기'};
   const selectedView = Object.hasOwn(views,requestedView) ? requestedView : '';
   let focusedView = false;
   const localId = new URLSearchParams(location.search).get('local');
@@ -111,12 +111,15 @@
       '<section id="view-report" tabindex="-1"><h2>여행 기록</h2><button type="button" class="btn line" id="trip-report">여행 보고서 · PDF 저장</button></section>' +
       section('공동 일정표',collection(view.items,'plan'),'view-plan') + section('공동 준비물',collection(view.items,'pack'),'view-pack') +
       (expenseData ? window.travelExpenseMarkup(expenseData,memberId) : section('공동 경비','<p>경비를 불러올 수 없어요. 새로고침해 주세요.</p>','view-expenses')) +
+      (view.room && expenseData ? '<section><button type="button" class="btn line" id="settlement-sms">정산 문자 보내기 · 모임장 전용</button></section>' : '') +
       section('함께 쓰는 세줄일기',byDay + '<article>' +
         (safePhoto ? '<img class="shared-photo" alt="이날의 대표 사진" src="' + safePhoto + '">' : '<p>오늘의 대표 사진을 남겨보세요.</p>') +
         lines + '</article>' +
         form('photo',field('대표 사진',input('photo','','file','accept="image/*" required')) + button('사진 저장')) +
-        (ownLine || view.lines.length < 3 ? form('line',field('내 한 줄',input('line',ownLine?.line,'text','maxlength="120" required')) + button('한 줄 저장')) : '<p>오늘의 세 줄이 모두 채워졌어요.</p>'));
+        (ownLine || view.lines.length < 3 ? form('line',field('내 한 줄',input('line',ownLine?.line,'text','maxlength="120" required')) + button('한 줄 저장')) : '<p>오늘의 세 줄이 모두 채워졌어요.</p>'),'view-diary');
     content.querySelector('#trip-report').onclick = () => window.travelReport({rpc,view,day,expenses:expenseData,say});
+    const sms=content.querySelector('#settlement-sms');
+    if(sms){sms.hidden=true;app.rpc('travel_settlement_sms_allowed',{trip_id:active}).then(({data,error})=>{if(!error&&data===true&&sms.isConnected)sms.hidden=false;}).catch(()=>{});sms.onclick=()=>window.travelSettlementSms({api:app,tripId:active,title:view.title,data:expenseData,me:memberId,say});}
     const focus = key => {const el=document.getElementById('view-'+key)||document.getElementById('view-expenses');if(el){el.scrollIntoView({block:'start'});el.focus({preventScroll:true});}};
     content.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>focus(b.dataset.view));
     if(selectedView&&!focusedView){focusedView=true;focus(selectedView);}
