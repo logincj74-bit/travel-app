@@ -25,8 +25,8 @@ const pdf=Buffer.from(await blob.arrayBuffer()),latin=pdf.toString('latin1');
 assert.ok(latin.startsWith('%PDF-1.4'));assert.ok(latin.includes('/Count 2'));
 const offset=Number(latin.match(/startxref\n(\d+)/)[1]);assert.equal(latin.slice(offset,offset+4),'xref');
 const refs=latin.slice(offset).split('\n');for(let i=1;i<=8;i++){const off=Number(refs[i+2].slice(0,10));assert.ok(latin.startsWith(i+' 0 obj',off));}
-const shared=read('shared.html'),sw=read('sw.js');for(const name of ['shared-expenses.js','travel-pdf.js','shared-report.js','shared.js']){assert.ok(shared.includes(name+'?v=0.6.18'));assert.ok(sw.includes(name+'?v=0.6.18'));}
-assert.ok(read('groups.html').includes('groups.js?v=0.6.18'));assert.ok(sw.includes("const VERSION = 'v0.6.18'"));
+const shared=read('shared.html'),sw=read('sw.js');for(const name of ['shared-expenses.js','travel-pdf.js','shared-report.js','shared.js']){assert.ok(shared.includes(name+'?v=0.6.19'));assert.ok(sw.includes(name+'?v=0.6.19'));}
+assert.ok(read('groups.html').includes('groups.js?v=0.6.19'));assert.ok(sw.includes("const VERSION = 'v0.6.19'"));
 console.log('PASS: syntax, 1000 settlement cases, currency rounding, markup escaping, PDF xref structure, cache wiring. Browser, JPEG rendering and live RPC are not tested.');
 
 const app=read('app.js'),sharedJs=read('shared.js'),groups=read('groups.js');
@@ -36,13 +36,13 @@ const noTrip=app.slice(app.indexOf('function vNoTrip'),app.indexOf('let tripTab'
 assert.ok(noTrip.includes('${memberLinks()}'));
 for(const view of ['plan','pack','expenses','claims','report']){assert.ok(app.includes('href="shared.html"'));assert.ok(groups.includes("['"+view+"'"));assert.ok(sharedJs.includes(view+':'));}
 assert.ok(sharedJs.includes('view='+ "'+selectedView"));assert.ok(app.includes('data-act="localReport"'));assert.ok(read('diary.js').includes('readReportEntry'));
-for(const name of ['app.js','diary.js','shared-expenses.js','travel-pdf.js','shared-report.js']){assert.ok(read('index.html').includes(name+'?v=0.6.18'));assert.ok(sw.includes(name+'?v=0.6.18'));}
+for(const name of ['app.js','diary.js','shared-expenses.js','travel-pdf.js','shared-report.js']){assert.ok(read('index.html').includes(name+'?v=0.6.19'));assert.ok(sw.includes(name+'?v=0.6.19'));}
 console.log('PASS: home shortcuts available without local trip, shared view routing and personal PDF wiring (static checks).');
 
 assert.ok(groups.indexOf('내가 참여한 모임')<groups.indexOf('새 모임 만들기'));
 assert.ok(groups.indexOf('<div id="group-room-details"></div>')<groups.indexOf('<section class="group-chat"'));
-for(const name of ['groups.html','shared.html']){assert.ok(read(name).includes('data-page-nav'));assert.ok(read(name).includes('page-nav.js?v=0.6.18'));}
-assert.ok(sharedJs.includes('travel_record_trash'));assert.ok(sharedJs.includes('travel_settlement_sms_allowed'));assert.ok(read('shared-expenses.js').includes("form('expense-trash'"));assert.ok(shared.includes('settlement-sms.js?v=0.6.18'));console.log('PASS: group navigation, trash and SMS wiring (static only)');
+for(const name of ['groups.html','shared.html']){assert.ok(read(name).includes('data-page-nav'));assert.ok(read(name).includes('page-nav.js?v=0.6.19'));}
+assert.ok(sharedJs.includes('travel_record_trash'));assert.ok(sharedJs.includes('travel_settlement_sms_allowed'));assert.ok(read('shared-expenses.js').includes("form('expense-trash'"));assert.ok(shared.includes('settlement-sms.js?v=0.6.19'));console.log('PASS: group navigation, trash and SMS wiring (static only)');
 
 assert.ok(groups.includes('travel_group_workspace'));assert.ok(groups.includes('room-quick'));assert.ok(groups.includes('room-settings'));assert.ok(!groups.includes('이 모임에 여행 추가'));assert.ok(sharedJs.includes('el.hidden=name!==key'));console.log('PASS: compact group workspace and single-feature routing');
 
@@ -58,3 +58,12 @@ assert.ok(read('settlement-sms.js').includes('settlement-sms-dialog'));assert.ok
 const smsSource=read('settlement-sms.js');assert.ok(!smsSource.includes('data-prepare'));assert.ok(smsSource.includes('void loadPhone()'));assert.ok(smsSource.includes('sms-copy'));console.log('PASS: single SMS action wiring');
 
 assert.ok(app.includes('함께 또 같이 여행'));assert.ok(!app.includes('공유받은 여행'));assert.ok(sharedJs.includes('함께 또 같이 여행'));console.log('PASS: travel label');
+
+assert.ok(app.includes('function reconcileTrips()'));assert.ok(app.includes('completedAt:stamp'));assert.ok(app.includes("'/archive': vArchive"));assert.ok(app.includes('archiveMoney(id)'));assert.ok(sharedJs.includes('travel_trip_completion'));assert.ok(sharedJs.includes('공동 여행 보관함'));console.log('PASS: archive and shared completion wiring (static checks)');
+
+const localCode=app.slice(app.indexOf('  let viewingArchive=null;'),app.indexOf('  // ---------- 도구 ----------'));
+const archiveTest=vm.runInNewContext('(function(initial){let store=initial;const today=()=>new Date(2026,11,7);const parseDate=s=>s?new Date(s+"T00:00:00"):null;const save=n=>{store=n;return true;};'+localCode+';reconcileTrips();return {store,archived:archivedTrips(),active:activeTrips()};})');
+const original={id:'old',start:'2026-12-06',end:'2026-12-06',plan:{0:[{place:'서울'}]},expenses:[{amount:100}]};
+const outcome=archiveTest({trips:[original,{id:'next',start:'2026-12-08',end:'2026-12-09'},{id:'today',end:'2026-12-07'},{id:'undated'},{id:'reopened',end:'2026-12-01',manualReopen:true}],currentId:'old'});
+assert.equal(outcome.archived.length,1);assert.equal(outcome.active.length,4);assert.equal(outcome.archived[0].expenses[0].amount,100);assert.equal(outcome.archived[0].plan[0][0].place,'서울');assert.ok(outcome.store.currentId!=='old');assert.equal(original.completedAt,undefined);
+console.log('PASS: archive date boundary, reopening, and record preservation');

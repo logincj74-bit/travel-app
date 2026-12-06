@@ -94,6 +94,9 @@
       '<details><summary>' + (kind==='plan' ? '일정 추가' : '준비물 추가') + '</summary>' + itemEditor(kind) + '</details>';
   }
 
+  let completion=null;
+  async function completionRpc(action,fields={}){const {data,error}=await app.rpc('travel_trip_completion',{input:{action,trip:active,...fields}});if(error)throw error;return data;}
+  function completionMarkup(){if(!completion)return '';return '<section class="completion-panel"><p><strong>'+(completion.completed_at?'여행 완료 · 보관 중':'진행 중인 여행')+'</strong>'+(completion.planned_end?' · 종료일 '+escape(completion.planned_end):'')+'</p>'+(completion.owner?'<details><summary>여행 마무리 설정</summary><label>여행 종료일<input id="completion-date" type="date" value="'+escape(completion.planned_end||'')+'"></label><button type="button" class="btn line" data-completion="end-date">종료일 저장</button><button type="button" class="btn primary" data-completion="'+(completion.completed_at?'reopen':'finish')+'">'+(completion.completed_at?'여행 다시 시작':'여행 마무리 · 보관')+'</button></details>':'')+'</section>';}
   function renderTrip(view) {
     const ownLine = view.lines.find(line => line.mine);
     const safePhoto = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(view.photo || '') ? view.photo : '';
@@ -107,7 +110,7 @@
     content.innerHTML = '<p><a href="shared.html">함께 또 같이 여행</a>' +
       (view.room ? ' · <a href="groups.html?room=' + encodeURIComponent(view.room) + '">모임으로 돌아가기</a>' : '') + '</p>' +
       '<section><span class="tag">' + audienceName[view.audience] + '</span><h2>' + escape(view.title) + '</h2></section>' +
-      '<section aria-label="공동 여행 바로가기"><div class="grid2">'+Object.entries(views).map(([key,label])=>'<button type="button" class="btn line" data-view="'+key+'">'+label+'</button>').join('')+'</div></section>' +
+      completionMarkup() + '<section aria-label="공동 여행 바로가기"><div class="grid2">'+Object.entries(views).map(([key,label])=>'<button type="button" class="btn line" data-view="'+key+'">'+label+'</button>').join('')+'</div></section>' +
       (view.owner && !view.room ? section('이 여행에만 초대', form('invite',field('초대할 사람 이름',input('label','','text','required maxlength="40"')) + button('초대 링크 만들기')) +
         '<div id="invite-link"></div><details><summary>참여 신청과 공유 중인 사람</summary>' + requests + members + invites + '</details>') : '') +
       '<section><button type="button" class="btn line" id="record-trash">공동 기록 휴지통</button></section>' +
@@ -120,6 +123,7 @@
         lines + '</article>' +
         form('photo',field('대표 사진',input('photo','','file','accept="image/*" required')) + button('사진 저장')) +
         (ownLine || view.lines.length < 3 ? form('line',field('내 한 줄',input('line',ownLine?.line,'text','maxlength="120" required')) + button('한 줄 저장')) : '<p>오늘의 세 줄이 모두 채워졌어요.</p>'),'view-diary');
+    content.querySelectorAll('[data-completion]').forEach(b=>b.onclick=async()=>{const action=b.dataset.completion;if(action!=='end-date'&&!confirm(action==='finish'?'공동 여행을 마무리하고 보관할까요? 정산과 기록 편집은 계속 가능합니다.':'공동 여행을 다시 시작할까요? 기존 종료일 설정은 해제됩니다.'))return;b.disabled=true;try{await completionRpc(action,action==='end-date'?{end:content.querySelector('#completion-date').value}:{});await refresh(true);say('여행 상태를 저장했어요.');}catch{say('여행 상태를 저장하지 못했어요.');}finally{b.disabled=false;}});
     content.querySelector('#trip-report').onclick = () => window.travelReport({rpc,view,day,expenses:expenseData,say});
     content.querySelector('#record-trash').onclick=async()=>{
       try{
@@ -152,7 +156,8 @@
     try {
       const view = await rpc('get',{day});
       try { expenseData = await rpc('expenses'); } catch { expenseData = null; }
-      const signature = JSON.stringify([view,expenseData]);
+      try{completion=await completionRpc('get');}catch{completion=null;}
+      const signature = JSON.stringify([view,expenseData,completion]);
       if (force || signature !== lastView) { lastView = signature; renderTrip(view); }
     } catch {
       content.textContent='공유 여행을 볼 수 없어요. 여행 접근 권한과 인터넷 연결을 확인해 주세요.';
@@ -163,8 +168,11 @@
   async function showList() {
     const trips = await rpc('list');
     const list = document.querySelector('#shared-trip-list');
-    list.innerHTML = trips.length ? trips.map(t => selectedView ? '<a class="btn line" href="shared.html?trip='+encodeURIComponent(t.id)+'&amp;view='+selectedView+'">'+escape(t.title)+' · '+views[selectedView]+'</a>' : manager.entry(t, audienceName[t.audience] + ' · ' + t.title)).join('') :
-      '<p>아직 공유 여행이 없어요.</p>';
+    let states={};try{states=await completionRpc('list');}catch{}
+    const entries=rows=>rows.map(t => selectedView ? '<a class="btn line" href="shared.html?trip='+encodeURIComponent(t.id)+'&amp;view='+selectedView+'">'+escape(t.title)+' · '+views[selectedView]+'</a>' : manager.entry(t, audienceName[t.audience] + ' · ' + t.title)).join('');
+    const done=t=>states[t.id]?.completed_at||(states[t.id]?.planned_end&&states[t.id].planned_end<new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date()));
+    const ongoing=trips.filter(t=>!done(t)),archive=trips.filter(done);
+    list.innerHTML=(ongoing.length?entries(ongoing):'<p>진행 중인 여행이 없어요.</p>')+'<details><summary>공동 여행 보관함 ('+archive.length+')</summary>'+(archive.length?entries(archive):'<p>아직 완료한 여행이 없어요.</p>')+'</details>';
   }
 
   async function start() {
