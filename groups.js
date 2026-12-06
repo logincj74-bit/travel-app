@@ -106,7 +106,7 @@
     if (!force && (signature === lastList || active.contains(document.activeElement) || active.querySelector('details[open]') || archive?.contains(document.activeElement))) return;
     lastList = signature;
     const ongoing=list.rooms.filter(e=>!states[e.id]?.completed_at),done=list.rooms.filter(e=>states[e.id]?.completed_at);
-    const entryMarkup=(entry,completed)=>manager.entry(entry,entry.title+(entry.owner?' · 모임장':'')+(completed?' · 완료':''));
+    const entryMarkup=(entry,completed)=>manager.entry(entry,entry.title+(entry.owner?' · 모임장':'')+(completed?' · 완료':'')).replace('<article class="collection-entry">','<article class="collection-entry premium-group-entry"><div class="premium-group-meta"><span class="premium-eyebrow">'+(completed?'ARCHIVED JOURNEY':'TOGETHER')+'</span><span class="premium-state">'+(completed?'완료':'진행 중')+'</span></div>');
     active.innerHTML=ongoing.length?ongoing.map(e=>entryMarkup(e,false)).join(''):'<p>진행 중인 모임이 없어요.</p>';
     if(archive){archive.innerHTML=done.length?done.map(e=>entryMarkup(e,true)).join(''):'<p>보관한 모임이 없어요.</p>';document.querySelector('#archive-count').textContent=String(done.length);}
     pending.innerHTML = list.pending.map(entry =>
@@ -119,8 +119,8 @@
 
   function showList() {
     content.innerHTML = '<section id="direct-inbox" class="group-section" tabindex="-1" hidden></section>' +
-      '<section class="group-section"><h2>진행 중인 모임</h2><div id="group-list"></div><div id="group-pending"></div></section>' +
-      '<section><details><summary>＋ 새 모임 만들기</summary>' +
+      '<section class="premium-landscape premium-group-hero"><span class="premium-eyebrow">TOGETHER WE GO</span><h2>함께 또 같이 여행</h2><p>좋은 사람들과, 더 특별한 여정을.</p></section><section class="group-section"><h2>진행 중인 모임</h2><div id="group-list"></div><div id="group-pending"></div></section>' +
+      '<section class="premium-create"><details><summary>＋ 새 모임 만들기</summary>' +
       actionForm('create', field('모임 이름','title',80) + field('내가 쓸 이름','label',40), '새 모임 만들기') + '</details></section>' +
       '<section><details id="group-archive-panel"><summary>모임 보관함 (<span id="archive-count">0</span>)</summary><div id="group-archive"></div></details></section>'+notifications.settingsMarkup() + '<section>'+manager.trashLink+'</section>';
   }
