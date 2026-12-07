@@ -1,13 +1,13 @@
 // 오프라인에서도 열리도록 앱 파일을 저장해 둬요.
 // 앱 파일을 고쳐서 다시 올릴 때는 VERSION 숫자를 하나 올리세요.
-const VERSION = 'v0.6.28';
+const VERSION = 'v0.6.29';
 const CACHE = 'travel-' + VERSION;
 const FILES = [
-  'welcome-brand.svg?v=0.6.28',
-  'welcome-photos.js?v=0.6.28', 'welcome-manager.js?v=0.6.28', 'welcome-settings.json', 'premium.css?v=0.6.28', 'premium-landscape.svg',
-  './', 'index.html', 'app.css?v=0.4.1', 'app.css?v=0.6.1', 'data.js?v=0.6.28', 'diary.js?v=0.6.28', 'app.js?v=0.6.28', 'manifest.webmanifest?v=0.6.28',
-  'account.html', 'account.css?v=0.6.3', 'account-native.js?v=0.6.28', 'auth-client.js?v=0.5.1', 'auth-client.js?v=0.6.7', 'operator.html', 'operator.js?v=0.6.28', 'page-nav.js?v=0.6.28', 'settlement-sms.js?v=0.6.28', 'shared.html', 'shared.css?v=0.6.28', 'shared.js?v=0.6.28', 'shared-expenses.js?v=0.6.28', 'shared-report.js?v=0.6.28', 'travel-pdf.js?v=0.6.28', 'place-links.js?v=0.6.9', 'supabase-2.120.0.js',
-  'groups.html', 'groups.css?v=0.6.28', 'groups.js?v=0.6.28', 'group-notifications.js?v=0.6.28',
+  'welcome-brand.svg?v=0.6.29',
+  'welcome-photos.js?v=0.6.29', 'welcome-manager.js?v=0.6.29', 'welcome-settings.json', 'premium.css?v=0.6.29', 'premium-landscape.svg',
+  './', 'index.html', 'app.css?v=0.4.1', 'app.css?v=0.6.1', 'data.js?v=0.6.29', 'diary.js?v=0.6.29', 'app.js?v=0.6.29', 'manifest.webmanifest?v=0.6.29',
+  'account.html', 'account.css?v=0.6.3', 'account-native.js?v=0.6.29', 'auth-client.js?v=0.5.1', 'auth-client.js?v=0.6.7', 'operator.html', 'operator.js?v=0.6.29', 'page-nav.js?v=0.6.29', 'settlement-sms.js?v=0.6.29', 'shared.html', 'shared.css?v=0.6.29', 'shared.js?v=0.6.29', 'shared-expenses.js?v=0.6.29', 'shared-report.js?v=0.6.29', 'travel-pdf.js?v=0.6.29', 'place-links.js?v=0.6.9', 'supabase-2.120.0.js',
+  'groups.html', 'groups.css?v=0.6.29', 'groups.js?v=0.6.29', 'group-notifications.js?v=0.6.29',
   'collection-manager.js?v=0.6.2', 'collection-manager.css?v=0.6.2',
   'icon-192.png?v=0.4.0', 'icon-512.png?v=0.4.0', 'icon-maskable-512.png?v=0.4.0', 'apple-touch-icon.png?v=0.4.0'
 ];
