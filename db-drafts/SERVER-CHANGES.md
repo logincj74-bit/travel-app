@@ -83,3 +83,5 @@
 | v0.6.48 | 서버 변경 없음 (내 여행 아래로 함께 여행 · 길동무 메뉴 정리. 기존 조회 함수 `travel_shared_action`(list), `travel_trip_completion`(list)을 홈에서도 읽음) | 없음 |
 | v0.6.49 | 서버 변경 없음 (함께 여행 · 길동무 · 계정 · 운영 화면 어두운 화면 자동 전환) | 없음 |
 | v0.6.50 | 서버 변경 없음 (함께 여행 화면이 기존 `travel_group_action`(list)을, 길동무 화면이 기존 `travel_shared_action`(list)을 추가로 읽어 모임 이름표와 개수 표시. 2분 캐시) | 없음 |
+
+| v0.6.51 | 서버 변경 없음 (README 현행화 및 인계 기준 정리) | 없음 |
