@@ -17,22 +17,41 @@
         String(start).padStart(2, '0') + ':00–' + String(end).padStart(2, '0') + ':00'
     };
   }
-  let theme = seasonalTheme();
+  // Manual choice lasts until the next scheduled light/dark transition, within this tab.
+  function effectiveTheme(date = new Date()) {
+    const auto = seasonalTheme(date);
+    try {
+      const choice=JSON.parse(sessionStorage.getItem('travel-theme-override')||'null');
+      if(choice && (choice.mode==='light'||choice.mode==='dark') && choice.until>Date.now())return {...auto,mode:choice.mode,manual:true};
+    } catch {}
+    return {...auto,manual:false};
+  }
+  let theme = effectiveTheme();
   let themeTimer;
-  const themeStatus = () => '자동 · ' + (theme.mode === 'dark' ? '어두운 화면' : '밝은 화면');
+  const themeStatus = () => (theme.manual?'수동 · 다음 자동 전환까지':'자동') + ' · ' + (theme.mode === 'dark' ? '어두운 화면' : '밝은 화면');
   const themeIcon = () => svg(theme.mode === 'dark' ? 'moon' : 'sun', 19);
   // 시작 화면(비회원)은 사진이 맨 위까지 이어지도록 브라우저 상단 색을 어두운 포레스트 톤으로 맞춰요.
   function syncBarColor(){const guest=document.getElementById('app')?.classList.contains('guest-app');document.querySelector('meta[name="theme-color"]').content=guest?'#1C2E25':(theme.mode==='dark'?'#202724':'#F3F1E9');}
   function applyTheme() {
-    theme = seasonalTheme();
+    theme = effectiveTheme();
     document.documentElement.dataset.theme = theme.mode;
     syncBarColor();
     document.querySelectorAll('[data-theme-status]').forEach(node => { node.textContent = themeStatus(); });
     document.querySelectorAll('[data-theme-hours]').forEach(node => { node.textContent = theme.hours; });
-    document.querySelectorAll('[data-theme-icon]').forEach(node => { node.innerHTML = themeIcon(); });
+    document.querySelectorAll('[data-theme-icon]').forEach(node => { node.innerHTML = themeIcon(); if(node.matches('button'))node.setAttribute('aria-label',theme.mode==='dark'?'밝은 화면으로 전환':'어두운 화면으로 전환'); });
     clearTimeout(themeTimer);
     themeTimer = setTimeout(applyTheme, 60000 - Date.now() % 60000);
   }
+  document.addEventListener('click',event=>{
+    if(!event.target.closest('[data-theme-toggle]'))return;
+    event.preventDefault();
+    const now=new Date(),auto=seasonalTheme(now).mode;
+    const mode=theme.mode==='dark'?'light':'dark';
+    let boundary=new Date(now);boundary.setSeconds(0,0);
+    for(let i=0;i<1500;i++){boundary.setMinutes(boundary.getMinutes()+1);if(seasonalTheme(boundary).mode!==auto)break;}
+    try{if(mode===auto)sessionStorage.removeItem('travel-theme-override');else sessionStorage.setItem('travel-theme-override',JSON.stringify({mode,until:boundary.getTime()}));}catch{}
+    applyTheme();
+  });
   applyTheme();
   window.addEventListener('pageshow', applyTheme);
   window.addEventListener('focus', applyTheme);
@@ -180,7 +199,7 @@
     plane: '<path d="M2 16l20-8-8 14-2-6z"/><path d="M12 16l10-8"/>'
   };
   const svg = (k, s) => `<svg width="${s || 24}" height="${s || 24}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[k]}</svg>`;
-  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.51#${k}"></use></svg>`;
+  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.52#${k}"></use></svg>`;
   const menus = [['home', '홈'], ['trip', '내 여행'], ['kit', '생존 키트'], ['money', '경비'], ['diary', '세줄일기'], ['my', '마이']];
   function tabs(active) {
     return `<nav class="tabs" aria-label="메뉴">${menus.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}" ${k === active ? 'aria-current="page"' : ''}><span class="tab-art">${art(k,29)}</span><span class="tab-label">${l}</span></a>`).join('')}</nav>`;
@@ -189,7 +208,7 @@
   function brand(backToHome = true) {
     const mark = `<span class="brand-mark">${svg('plane', 19)}</span><span>${esc(D.appName)}</span>`;
     return `<header class="app-header">${backToHome ? `<a class="brand" href="#/home">${mark}</a>` : `<div class="brand">${mark}</div>`}
-      <a class="theme-button" href="#/my" aria-label="자동 화면 색상 설정" data-theme-icon>${themeIcon()}</a></header>`;
+      <button type="button" class="theme-button" data-theme-toggle aria-label="${theme.mode==='dark'?'밝은 화면으로 전환':'어두운 화면으로 전환'}" data-theme-icon>${themeIcon()}</button></header>`;
   }
 
   // ---------- 시작 화면 ----------
@@ -202,7 +221,7 @@
   let authReady = false;
   let authEpoch = 0;
   let operatorAccess = false;
-  // v0.6.51: 내 여행 하위 메뉴 (나의 여행 · 함께 여행 · 길동무). 길동무와 함께 여행은 내 여행 아래로 모았다.
+  // v0.6.52: 내 여행 하위 메뉴 (나의 여행 · 함께 여행 · 길동무). 길동무와 함께 여행은 내 여행 아래로 모았다.
   const tripNav = () => `<nav class="trip-subnav" aria-label="내 여행 메뉴"><a href="#/trip" aria-current="page">나의 여행</a><a href="shared.html">함께 여행</a><a href="groups.html">길동무<span class="trip-subnav-dot" data-invite-dot hidden></span></a></nav>`;
   const sharedNowSlot = '<div data-shared-now hidden></div>';
   function showMemberSession() {
@@ -229,13 +248,13 @@
     return preloadedPhotos.get(src);
   }
   function cinematicLayer(kind='home'){
-    return '<div class="cinematic-media photo-media" aria-hidden="true"><img alt="" decoding="sync" fetchpriority="high" src="'+esc(seasonalPhoto(kind))+'"></div>';
+    return '<div class="cinematic-media photo-media" aria-hidden="true"><img alt="" decoding="async" fetchpriority="high" src="'+esc(seasonalPhoto(kind))+'"></div>';
   }
   function cinematicControls(kind){return kind==="welcome"&&!welcomeConfig.credit?"":'<span class="photo-credit">Photography by 이청(以聽)</span>';}
   function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
   function vWelcome() {
     return `<div class="welcome"><div class="photo-stage welcome-stage" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div>
-      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.51" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}</div></section></div></div>`;
+      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.52" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}</div></section></div></div>`;
   }
 
   function stepHead(step, back) {
@@ -365,7 +384,7 @@
     }else if(active==='kit'){
       content=head('생존 키트','여행에 필요한 도구와 안전 정보를 모았어요.')+`<div class="feature-grid"><a class="card col" href="#/apps">${art("map",48)}<b>여행 필수 앱</b><span class="sub">지도 · 번역 · 교통</span></a><a class="card col" href="tel:1330">${art("phone",48)}<b>관광 안내 1330</b><span class="sub">국내 여행 도움</span></a><a class="card col" href="https://www.0404.go.kr/" target="_blank" rel="noopener">${art("globe",48)}<b>해외안전여행</b><span class="sub">외교부 안전 정보</span></a><a class="card col" href="${esc(mobileMaps ? naverAppURL() : "https://map.naver.com/")}" ${mobileMaps ? 'data-naver-launch' : 'target="_blank" rel="noopener noreferrer"'}>${art("map",48)}<b>길찾기</b><span class="sub">네이버 지도</span></a></div><section class="card col packing-banner"><h2>여행지 맞춤 준비물</h2><p class="sub">여행을 만들면 국가별 준비물과<br>필수 정보를 확인할 수 있어요.</p><button class="btn primary" data-act="start">여행 만들기</button></section>`;
     }else if(active==='money'){
-      content=head('경비','지출을 기록하고 함께 쓴 비용을 정산하세요.')+`<section class="feature-summary expense-overview">${art("money",72)}<span>진행 중인 여행</span><strong>없음</strong><p>여행을 선택해 총지출과 1인당 경비를 확인하세요.</p></section><a class="btn line claim-banner" href="shared.html?view=claims">${art("group",32)}<span>공동 여행 비용 청구 · 입금</span><span aria-hidden="true">›</span></a><section class="col"><h2>지난 여행 경비</h2>${archiveList('archiveMoney')}</section><button class="btn primary journey-create" data-act="start">${art("plus",32)}<span>새 여행 만들기</span></button>`;
+      content=head('경비','지출을 기록하고 함께 쓴 비용을 정산하세요.')+`<section class="feature-summary expense-overview">${art("money",72)}<span>진행 중인 여행</span><strong>없음</strong><p>여행을 선택해 총지출과 1인당 경비를 확인하세요.</p></section><a class="btn line claim-banner" href="shared.html?view=claims">${art("group",32)}<span>공동 여행 비용 청구 · 입금</span><span aria-hidden="true">›</span></a><section class="col"><h2>지난 여행 경비</h2>${archiveList('archiveMoney')}</section>`;
     }
     return `<div class="screen feature-screen feature-${active}">${content}</div>${tabs(active)}`;
   }
@@ -628,7 +647,7 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.51 · 개인 여행 데이터는 이 기기에 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.52 · 개인 여행 데이터는 이 기기에 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -709,7 +728,7 @@
 
   let inviteCount = 0;
   let inviteRequest = false;
-  // v0.6.51: 홈의 '함께 여행 중' 한 줄. 기존 조회 함수만 쓰고, 2분에 한 번만 새로 읽는다.
+  // v0.6.52: 홈의 '함께 여행 중' 한 줄. 기존 조회 함수만 쓰고, 2분에 한 번만 새로 읽는다.
   let sharedNow = null, sharedNowAt = 0, sharedNowOwner = null;
   const audienceLabel = { family: '가족여행', friends: '친구여행' };
   function showSharedNow() {
@@ -1288,7 +1307,8 @@
       if(body&&lastRoute&&body.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
         // Only menu content moves; the photograph and fixed navigation stay static.
         const targets=Array.from(body.children).filter(node=>!node.matches('.photo-stage'));
-        for(const node of targets)node.animate(direction?[{opacity:.72,transform:'translateX('+(direction*12)+'px)'},{opacity:1,transform:'translateX(0)'}]:[{opacity:.8},{opacity:1}],{duration:190,easing:'ease-out'});
+        // Avoid dozens of simultaneous animations on long travel lists.
+        for(const node of targets.slice(0,1))node.animate(direction?[{opacity:.92,transform:'translateX('+(direction*6)+'px)'},{opacity:1,transform:'translateX(0)'}]:[{opacity:.94},{opacity:1}],{duration:120,easing:'ease-out'});
       }
       lastRoute=route;
     }
@@ -1348,7 +1368,7 @@
   window.addEventListener('hashchange', () => {
     if (currentRoute() !== lastRoute) locationChanged();
   });
-  window.travelWelcomePhotos.load().then(config=>{welcomeConfig=config;welcomeChoice=null;homeChoice=null;preloadPhoto(seasonalPhoto('welcome'));preloadPhoto(seasonalPhoto('home'));render();checkAuth();});
+  window.travelWelcomePhotos.load().then(config=>{welcomeConfig=config;welcomeChoice=null;homeChoice=null;preloadPhoto(seasonalPhoto(memberSession?'home':'welcome'));render();checkAuth();});
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
