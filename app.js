@@ -208,7 +208,12 @@
   function cinematicSeason(date=new Date()){const m=Number(new Intl.DateTimeFormat('en-US',{month:'numeric',timeZone:'Asia/Seoul'}).format(date));return m===12||m<=2?'winter':m<=5?'spring':m<=8?'summer':'autumn';}
   const seasonalPhotos={spring:6,summer:4,autumn:6,winter:2,all:2};
   const photoChoice={};
+  let welcomeConfig=window.travelWelcomePhotos.defaults(), welcomeChoice=null;
   function seasonalPhoto(kind){
+    if(kind==='welcome'){
+      if(!welcomeChoice)welcomeChoice=window.travelWelcomePhotos.choose(welcomeConfig,{wide:window.innerWidth>window.innerHeight,storage:localStorage});
+      return window.travelWelcomePhotos.src(welcomeChoice);
+    }
     const season=cinematicSeason(),key=season+':'+kind;
     if(!photoChoice[key]){
       const portrait={spring:[1,2,4,6],summer:[1,4],autumn:[1,2,3],winter:[1,2]};
@@ -223,15 +228,20 @@
     }
     return 'photos/'+season+'-'+String(photoChoice[key]).padStart(2,'0')+'.jpg';
   }
-  function cinematicLayer(kind='home'){
-    return '<div class="cinematic-media photo-media" aria-hidden="true"><img alt="" decoding="async" src="'+seasonalPhoto(kind)+'"></div>';
+  const preloadedPhotos=new Map();
+  function preloadPhoto(src){
+    if(!preloadedPhotos.has(src)){const img=new Image();img.src=src;preloadedPhotos.set(src,img);if(img.decode)img.decode().catch(()=>{});}
+    return preloadedPhotos.get(src);
   }
-  function cinematicControls(){return '<span class="photo-credit">Photography by 이청(以聽)</span>';}
+  function cinematicLayer(kind='home'){
+    return '<div class="cinematic-media photo-media" aria-hidden="true"><img alt="" decoding="sync" fetchpriority="high" src="'+esc(seasonalPhoto(kind))+'"></div>';
+  }
+  function cinematicControls(kind){return kind==="welcome"&&!welcomeConfig.credit?"":'<span class="photo-credit">Photography by 이청(以聽)</span>';}
   function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
   function vWelcome() {
     return `<div class="welcome"><div class="photo-stage welcome-stage" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div>
       <header class="app-header"><div class="brand"><span class="brand-mark">${svg('plane',19)}</span><span>이청 Trip</span></div></header>
-      <section class="cinematic-welcome"><div class="cinematic-brand"><span class="cinematic-mark">${svg("plane",42)}</span><h1>이청 Trip</h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls()}</div></section></div></div>`;
+      <section class="cinematic-welcome"><div class="cinematic-brand"><span class="cinematic-mark">${svg("plane",42)}</span><h1>이청 Trip</h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}</div></section></div></div>`;
   }
 
   function stepHead(step, back) {
@@ -607,7 +617,7 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.25 · 개인 여행 데이터는 이 기기에 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.26 · 개인 여행 데이터는 이 기기에 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -1155,40 +1165,74 @@
   }
   markHistory();
 
+  let swipeDirection=0;
   function go(hash) {
     const route = hash.slice(1);
-    if (route !== currentRoute()) {
-      position++;
-      trail.end = position;
-      history.pushState({ travel: { id: trail.id, index: position } }, '', hash);
-      try { sessionStorage.setItem(historyKey, JSON.stringify(trail)); } catch (e) {}
-    }
+    if (route === currentRoute()) {swipeDirection=0;return;}
+    position++;
+    trail.end = position;
+    history.pushState({ travel: { id: trail.id, index: position } }, '', hash);
+    try { sessionStorage.setItem(historyKey, JSON.stringify(trail)); } catch (e) {}
     render();
   }
 
   let lastRoute = '';
   function render() {
     if(memberSession)reconcileTrips();
-    const route = currentRoute();
+    const route = currentRoute(), changed=route!==lastRoute;
+    const direction=swipeDirection;swipeDirection=0;
     if(!['/trip','/money','/kit','/apps','/diary'].includes(route))viewingArchive=null;
     if (route.startsWith('/start') && !draft) newDraft();
     const html = routes[route]();
     const home = homeRoute();
     $app.className = (html.includes('class="tabs"') ? 'with-nav ' : '') + 'premium-app' + (!memberSession?' guest-app':'');
     if(!memberSession){$app.innerHTML=html;diary.mount(null);mountCinematic();lastRoute=route;window.scrollTo(0,0);return;}
-    $app.innerHTML = `<nav class="travel-controls" aria-label="화면 이동">
+    const markup = `<nav class="travel-controls" aria-label="화면 이동">
       <button type="button" data-history="-1" ${position === 0 ? 'disabled' : ''}>${svg('back', 17)}<span>뒤로</span></button>
       <button type="button" data-history="1" ${position >= trail.end ? 'disabled' : ''}>${svg('forward', 17)}<span>앞으로</span></button>
       <a href="#${home}" aria-label="홈 화면 가기">${svg('home', 17)}<span>홈 화면</span></a>
     </nav>${viewingArchive?'<div class="screen" style="padding-bottom:0"><a class="btn line" href="#/archive">‹ 여행 보관함</a></div>':''}${html}`;
-    showInviteCount();
-    showMemberSession();
-    diary.mount($app.querySelector('#diary-view'));
-    mountCinematic();
-    if (route !== lastRoute) {
+    const template=document.createElement('template');template.innerHTML=markup;
+    const previousTop=$app.querySelector(':scope > .travel-controls');
+    const previousTabs=$app.querySelector(':scope > .tabs');
+    const nextTop=template.content.querySelector('.travel-controls');
+    const nextTabs=template.content.querySelector('.tabs');
+    if(previousTop&&nextTop){
+      for(const button of nextTop.querySelectorAll('button[data-history]')){
+        const old=previousTop.querySelector('[data-history="'+button.dataset.history+'"]');
+        if(old)old.disabled=button.disabled;
+      }
+      nextTop.remove();
+    }
+    if(previousTabs&&nextTabs){
+      for(const link of nextTabs.querySelectorAll('a')){
+        const old=Array.from(previousTabs.querySelectorAll('a')).find(a=>a.getAttribute('href')===link.getAttribute('href'));
+        if(old){old.className=link.className;if(link.hasAttribute('aria-current'))old.setAttribute('aria-current','page');else old.removeAttribute('aria-current');}
+      }
+      nextTabs.remove();
+    }
+    // Keep the actual navigation nodes attached; replace only the page body.
+    for(const node of Array.from($app.children)){
+      if(node===previousTop&&nextTop||node===previousTabs&&nextTabs)continue;
+      node.remove();
+    }
+    if(previousTabs&&nextTabs)$app.insertBefore(template.content,previousTabs);
+    else $app.append(template.content);
+    // A newly created top bar belongs before the screen.
+    const top=$app.querySelector(':scope > .travel-controls');
+    if(top&&top!==$app.firstElementChild)$app.prepend(top);
+    showInviteCount();showMemberSession();
+    diary.mount($app.querySelector('#diary-view'));mountCinematic();
+    if(changed){
       document.querySelector('.sheet-bg')?.remove();
-      window.scrollTo(0, 0);
-      lastRoute = route;
+      window.scrollTo({top:0,left:0,behavior:'instant'});
+      const body=$app.querySelector(':scope > .screen:last-of-type');
+      if(body&&lastRoute&&body.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+        // Only menu content moves; the photograph and fixed navigation stay static.
+        const targets=Array.from(body.children).filter(node=>!node.matches('.photo-stage'));
+        for(const node of targets)node.animate(direction?[{opacity:.72,transform:'translateX('+(direction*12)+'px)'},{opacity:1,transform:'translateX(0)'}]:[{opacity:.8},{opacity:1}],{duration:190,easing:'ease-out'});
+      }
+      lastRoute=route;
     }
     document.title = D.appName;
   }
@@ -1237,16 +1281,16 @@
     const next = menus[start.index + (x < 0 ? 1 : -1)];
     if (!next) return;
     suppressClickUntil = Date.now() + 350;
+    swipeDirection=x<0?1:-1;
     go(next[0] === 'home' ? '#' + homeRoute() : '#/' + next[0]);
   }, { passive: true });
 
-  window.addEventListener('focus',()=>{if(!document.querySelector('.sheet-bg,dialog[open]')&&currentRoute()==='/home')render();});
+  // Authentication focus check remains; avoid unnecessary homepage reconstruction.
   window.addEventListener('popstate', locationChanged);
   window.addEventListener('hashchange', () => {
     if (currentRoute() !== lastRoute) locationChanged();
   });
-  render();
-  checkAuth();
+  window.travelWelcomePhotos.load().then(config=>{welcomeConfig=config;welcomeChoice=null;preloadPhoto(seasonalPhoto('welcome'));preloadPhoto(seasonalPhoto('home'));render();checkAuth();});
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

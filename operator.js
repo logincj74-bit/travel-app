@@ -40,6 +40,7 @@
       panel.querySelector('#totals').textContent = '회원 ' + stats.members + '명 · 공유 여행 ' + stats.shared_trips + '개';
     }
     if (access.operator) {
+      await window.mountWelcomeManager(panel,app);
       panel.insertAdjacentHTML('beforeend', '<section><h2>회원 권한</h2>' +
         '<form data-action="lookup"><label>로그인 이메일 또는 휴대폰 번호<input name="identity" autocomplete="off" required></label><button type="submit">회원 찾기</button></form>' +
         '<form data-action="save" hidden><p id="member-identity"></p>' +

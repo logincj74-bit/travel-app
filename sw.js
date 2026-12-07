@@ -1,12 +1,12 @@
 // 오프라인에서도 열리도록 앱 파일을 저장해 둬요.
 // 앱 파일을 고쳐서 다시 올릴 때는 VERSION 숫자를 하나 올리세요.
-const VERSION = 'v0.6.25';
+const VERSION = 'v0.6.26';
 const CACHE = 'travel-' + VERSION;
 const FILES = [
-  'premium.css?v=0.6.25', 'premium-landscape.svg',
-  './', 'index.html', 'app.css?v=0.4.1', 'app.css?v=0.6.1', 'data.js?v=0.6.25', 'diary.js?v=0.6.25', 'app.js?v=0.6.25', 'manifest.webmanifest?v=0.6.25',
-  'account.html', 'account.css?v=0.6.3', 'account-native.js?v=0.6.25', 'auth-client.js?v=0.5.1', 'auth-client.js?v=0.6.7', 'operator.html', 'operator.js?v=0.5.3', 'page-nav.js?v=0.6.25', 'settlement-sms.js?v=0.6.25', 'shared.html', 'shared.css?v=0.6.25', 'shared.js?v=0.6.25', 'shared-expenses.js?v=0.6.25', 'shared-report.js?v=0.6.25', 'travel-pdf.js?v=0.6.25', 'place-links.js?v=0.6.9', 'supabase-2.120.0.js',
-  'groups.html', 'groups.css?v=0.6.25', 'groups.js?v=0.6.25', 'group-notifications.js?v=0.6.25',
+  'welcome-photos.js?v=0.6.26', 'welcome-manager.js?v=0.6.26', 'welcome-settings.json', 'premium.css?v=0.6.26', 'premium-landscape.svg',
+  './', 'index.html', 'app.css?v=0.4.1', 'app.css?v=0.6.1', 'data.js?v=0.6.26', 'diary.js?v=0.6.26', 'app.js?v=0.6.26', 'manifest.webmanifest?v=0.6.26',
+  'account.html', 'account.css?v=0.6.3', 'account-native.js?v=0.6.26', 'auth-client.js?v=0.5.1', 'auth-client.js?v=0.6.7', 'operator.html', 'operator.js?v=0.6.26', 'page-nav.js?v=0.6.26', 'settlement-sms.js?v=0.6.26', 'shared.html', 'shared.css?v=0.6.26', 'shared.js?v=0.6.26', 'shared-expenses.js?v=0.6.26', 'shared-report.js?v=0.6.26', 'travel-pdf.js?v=0.6.26', 'place-links.js?v=0.6.9', 'supabase-2.120.0.js',
+  'groups.html', 'groups.css?v=0.6.26', 'groups.js?v=0.6.26', 'group-notifications.js?v=0.6.26',
   'collection-manager.js?v=0.6.2', 'collection-manager.css?v=0.6.2',
   'icon-192.png?v=0.4.0', 'icon-512.png?v=0.4.0', 'icon-maskable-512.png?v=0.4.0', 'apple-touch-icon.png?v=0.4.0'
 ];
