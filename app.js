@@ -266,7 +266,7 @@
     if (!draft) newDraft();
     const list = D.places[draft.kind];
     return `<div class="screen">
-      ${stepHead(1, '#/welcome')}
+      ${stepHead(1, '#/trip')}
       <div class="col" style="gap:6px"><h1 style="font-size:26px">어디로 떠나세요?</h1><p class="sub" style="font-size:14px">여행지에 맞는 생존 키트와 앱을 준비해 드려요</p></div>
       <div class="seg" role="group" aria-label="여행 종류">
         <button class="${draft.kind === 'abroad' ? 'on' : ''}" data-act="kind" data-v="abroad">해외</button>
@@ -289,9 +289,9 @@
     return `<div class="screen">
       ${stepHead(2, '#/start/place')}
       <div class="col" style="gap:6px"><h1 style="font-size:26px">언제, 누구와 가세요?</h1><p class="sub" style="font-size:14px">일정과 준비물을 일행에 맞춰 만들어 드려요</p></div>
-      <div class="grid2" style="gap:10px">
-        <label class="field">가는 날<input class="input" type="date" id="startIn" value="${esc(draft.start)}"></label>
-        <label class="field">오는 날<input class="input" type="date" id="endIn" value="${esc(draft.end)}"></label>
+      <div class="grid2 trip-date-fields" style="gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))">
+        <label class="field" style="min-width:0">가는 날<input class="input" type="date" id="startIn" style="width:100%;min-width:0;max-width:100%;box-sizing:border-box" aria-label="가는 날" value="${esc(draft.start)}"></label>
+        <label class="field" style="min-width:0">오는 날<input class="input" type="date" id="endIn" style="width:100%;min-width:0;max-width:100%;box-sizing:border-box" aria-label="오는 날" min="${esc(draft.start)}" value="${esc(draft.end)}"></label>
       </div>
       <div class="card between">
         <span class="col" style="gap:1px"><b>함께 가는 사람</b><span class="sub" style="font-size:12px">나를 포함한 인원</span></span>
@@ -382,7 +382,7 @@
     if(active==='trip'){
       content=head('내 여행','여행을 계획하고 지난 여정을 다시 만나보세요.')+`${tripNav()}<button class="btn primary journey-create" data-act="start">${art("plus",32)}<span>새 개인 여행 만들기</span></button><section class="col"><h2>진행 중 · 예정 여행</h2><div class="card empty illustrated-empty">${art("map",44)}<div>아직 진행 중인 여행이 없어요.<small>지금 새로운 여행을 계획해 보세요.</small></div></div></section><section class="col"><div class="between"><h2>지난 여행</h2><a class="link" href="#/archive">전체 보기 (${archived.length})</a></div>${archiveList('openArchive')}</section>`;
     }else if(active==='kit'){
-      content=head('생존 키트','여행에 필요한 도구와 안전 정보를 모았어요.')+`<div class="feature-grid"><a class="card col" href="#/apps">${art("map",48)}<b>여행 필수 앱</b><span class="sub">지도 · 번역 · 교통</span></a><a class="card col" href="tel:1330">${art("phone",48)}<b>관광 안내 1330</b><span class="sub">국내 여행 도움</span></a><a class="card col" href="https://www.0404.go.kr/" target="_blank" rel="noopener">${art("globe",48)}<b>해외안전여행</b><span class="sub">외교부 안전 정보</span></a><a class="card col" href="${esc(mobileMaps ? naverAppURL() : "https://map.naver.com/")}" ${mobileMaps ? 'data-naver-launch' : 'target="_blank" rel="noopener noreferrer"'}>${art("map",48)}<b>길찾기</b><span class="sub">네이버 지도</span></a></div><section class="card col packing-banner"><h2>여행지 맞춤 준비물</h2><p class="sub">여행을 만들면 국가별 준비물과<br>필수 정보를 확인할 수 있어요.</p><button class="btn primary" data-act="start">여행 만들기</button></section>`;
+      content=head('생존 키트','여행에 필요한 도구와 안전 정보를 모았어요.')+`<div class="feature-grid"><a class="card col" href="#/apps">${art("map",48)}<b>여행 필수 앱</b><span class="sub">지도 · 번역 · 교통</span></a><a class="card col" href="tel:1330">${art("phone",48)}<b>관광 안내 1330</b><span class="sub">국내 여행 도움</span></a><a class="card col" href="https://www.0404.go.kr/" target="_blank" rel="noopener">${art("globe",48)}<b>해외안전여행</b><span class="sub">외교부 안전 정보</span></a><a class="card col" href="${esc(mobileMaps ? naverAppURL() : "https://map.naver.com/")}" ${mobileMaps ? 'data-naver-launch' : 'target="_blank" rel="noopener noreferrer"'}>${art("map",48)}<b>길찾기</b><span class="sub">네이버 지도</span></a></div><section class="card col packing-banner"><h2>여행지 맞춤 준비물</h2><p class="sub">여행을 만들면 국가별 준비물과<br>필수 정보를 확인할 수 있어요.</p><a class="btn primary" href="#/trip">내 여행에서 계획하기</a></section>`;
     }else if(active==='money'){
       content=head('경비','지출을 기록하고 함께 쓴 비용을 정산하세요.')+`<section class="feature-summary expense-overview">${art("money",72)}<span>진행 중인 여행</span><strong>없음</strong><p>여행을 선택해 총지출과 1인당 경비를 확인하세요.</p></section><a class="btn line claim-banner" href="shared.html?view=claims">${art("group",32)}<span>공동 여행 비용 청구 · 입금</span><span aria-hidden="true">›</span></a><section class="col"><h2>지난 여행 경비</h2>${archiveList('archiveMoney')}</section>`;
     }
@@ -432,7 +432,9 @@
     if (Array.isArray(t.packList)) return t.packList.map((label) => [label, '']);
     const base = D.pack.base[t.kind === 'home' ? 'home' : 'abroad'].map((l) => [l, '']);
     const extra = Object.keys(t.who).filter((w) => t.who[w]).flatMap((w) => (D.pack[w] || []).map((l) => [l, w === '혼자 여행' ? '혼자' : w]));
-    return base.concat(extra, (t.packExtra || []).map((l) => [l, '직접 추가']));
+    const regional={japan:['일본 교통카드 준비'],vietnam:['모기 기피제'],thailand:['모기 기피제'],taiwan:['현지 교통카드 준비']};
+    const month=parseDate(t.start)?.getMonth();const seasonal=t.kind==='home'||t.country==='japan'? (month===11||month===0||month===1?['방한용품']:month>=5&&month<=7?['자외선 차단제']:[]):[];
+    const list=base.concat(extra,(regional[t.country]||[]).map(l=>[l,'여행지']),seasonal.map(l=>[l,'계절']),(t.packExtra||[]).map(l=>[l,'직접 추가']));return list.filter(([l],i)=>list.findIndex(([x])=>x===l)===i);
   }
   function vTrip() {
     const t = trip(); if (!t) return vNoTrip('trip');
@@ -482,8 +484,9 @@
 
   // ---------- 생존 키트 ----------
   function vKit() {
-    const t = trip(); if (!t) return vNoTrip('kit');
+    const t = trip() || archivedTrips()[0]; if (!t) return vNoTrip('kit'); if(!trip())viewingArchive=t.id;
     const k = kitOf(t);
+    const pack=packList(t), got=t.packDone||{};
     const domestic = t.kind === 'home';
     const hotline = domestic ? '1330' : D.consular;
     const guide = domestic ? D.domesticHelp : D.appSites['해외안전여행'];
@@ -494,7 +497,9 @@
     } : {};
     return `<div class="screen feature-screen feature-kit">
       <header class="feature-heading">${art("kit",48)}<div><h1>생존 키트</h1><p class="sub">${esc(t.dest)} · ${esc(k.label)}에서 꼭 알아야 할 것</p></div></header>
-      <div class="grid2">${k.facts.map(([label, value]) => {
+      <section class="card col"><label class="field">준비할 개인 여행<select class="input" id="kitTripSelect">${store.trips.map(x=>`<option value="${esc(x.id)}" ${x.id===t.id?"selected":""}>${esc(x.dest)} · ${esc(dateRange(x))}${x.completedAt?" · 완료":""}</option>`).join("")}</select></label><p class="sub">${esc(dateRange(t))} · ${t.people}명 · ${esc(Object.keys(t.who||{}).filter(w=>t.who[w]).join(" · "))}</p></section>
+       <section class="card col"><div class="between"><h2>여행지 맞춤 준비물</h2><span class="sub">${pack.filter(([l])=>got[l]).length}/${pack.length} 완료</span></div><div class="list">${pack.map(([l,tag])=>`<button class="item ${got[l]?"done":""}" data-act="pack" data-v="${esc(l)}" aria-pressed="${!!got[l]}"><span class="check box"></span><span class="grow">${esc(l)}</span><span class="small">${esc(tag)}</span></button>`).join("")}</div><button class="btn line" data-act="openPacking">준비물 편집</button></section>
+       <div class="grid2">${k.facts.map(([label, value]) => {
         const number = /^[0-9]{3,4}$/.test(value) ? telephoneURL(value) : '';
         const link = localLinks[label];
         if (link) return `<a class="card col contact-card" href="${esc(link[0])}" ${externalTarget(link[0])}><span class="sub">${esc(label)}</span><b>${esc(link[1])}</b></a>`;
@@ -977,6 +982,7 @@
       save(); render();
     },
     start() { newDraft(); go('#/start/place'); },
+    openPacking(){tripTab='pack';go('#/trip');},
     openPlan(v) { tripTab = 'plan'; tripDay = Number(v); go('#/trip'); },
     kind(v) { draft.kind = v; const p = D.places[v][0]; draft.dest = p.name; draft.country = p.country; render(); },
     pick(v) { const p = D.places[draft.kind].find((x) => x.name === v); draft.dest = p.name; draft.country = p.country; render(); },
@@ -986,8 +992,8 @@
       if (!draft.dest) return toast('여행지를 골라 주세요');
       go('#/start/when');
     },
-    people(v) { draft.people = Math.min(20, Math.max(1, draft.people + Number(v))); keepDates(); render(); },
-    draftWho(v) { draft.who[v] = !draft.who[v]; keepDates(); render(); },
+    people(v) { draft.people = Math.min(20, Math.max(1, draft.people + Number(v))); if(draft.people>1)delete draft.who['혼자 여행']; keepDates(); render(); },
+    draftWho(v) { const on=!draft.who[v]; if(v==='혼자 여행'&&on){draft.who={'혼자 여행':true};draft.people=1;}else{draft.who[v]=on;if(on){delete draft.who['혼자 여행'];if(draft.people===1)draft.people=2;}} keepDates(); render(); },
     create() {
       viewingArchive=null;
       keepDates();
@@ -999,13 +1005,13 @@
         todosDone: {}, plan: {}, packDone: {}, packExtra: [], expenses: []
       };
       store.trips.push(t); store.currentId = t.id; save(); draft = null; tripDay = 0;
-      toast('여행을 만들었어요'); go('#/home');
+      toast('여행을 만들었어요'); tripTab='plan'; go('#/trip');
     },
     todo(v) { const t = trip(), st = stageOf(t); t.todosDone[st] = t.todosDone[st] || {}; t.todosDone[st][v] = !t.todosDone[st][v]; save(); render(); },
     tripWho(v) { const t = trip(); t.who[v] = !t.who[v]; save(); render(); },
     tripTab(v) { tripTab = v; render(); },
     day(v) { tripDay = Number(v); render(); },
-    pack(v) { const t = trip(); t.packDone[v] = !t.packDone[v]; save(); render(); },
+    pack(v) { const t = trip(); t.packDone=t.packDone||{}; t.packDone[v] = !t.packDone[v]; save(); render(); },
     togglePlan(v) {
       const p = (trip().plan[tripDay] || []).find((item) => item.id === v);
       if (!p) return;
@@ -1183,6 +1189,9 @@
     }
   });
   $app.addEventListener('change', (e) => {
+    if(e.target.id==='kitTripSelect'){const t=store.trips.find(x=>x.id===e.target.value);if(!t)return;viewingArchive=t.completedAt?t.id:null;if(!t.completedAt&&!save({...store,currentId:t.id}))return;render();return;}
+    if(e.target.id==='startIn'){const end=document.getElementById('endIn');if(end){end.min=e.target.value;if(end.value&&end.value<e.target.value)end.value=e.target.value;}keepDates();return;}
+    if(e.target.id==='endIn'){keepDates();return;}
     const form = e.target.closest('#trip-trash');
     if (!form) return;
     const all = form.querySelector('[data-trash-all]');
