@@ -159,7 +159,7 @@
   }
   function showList() {
     content.innerHTML = '<section id="direct-inbox" class="group-section" tabindex="-1" hidden></section>' +
-      '<section id="my-groups-cover" class="premium-landscape premium-group-hero trip-cover-hero"><span class="premium-eyebrow">MY GROUP</span><h2>내 모임</h2><p>좋은 사람들과, 더 특별한 여정을.</p>'+groupCoverMarkup(readGroupCover())+'</section><p id="my-groups-cover-status" class="trip-cover-status" role="status" aria-live="polite"></p><section class="group-section"><h2>진행 중인 모임</h2><div id="group-list"></div><div id="group-pending"></div></section>' +
+      '<section id="my-groups-cover" class="premium-landscape premium-group-hero trip-cover-hero"><span class="premium-eyebrow">MY GROUP</span><h2>길동무</h2><p>좋은 사람들과, 더 특별한 여정을.</p>'+groupCoverMarkup(readGroupCover())+'</section><p id="my-groups-cover-status" class="trip-cover-status" role="status" aria-live="polite"></p><section class="group-section"><h2>진행 중인 모임</h2><div id="group-list"></div><div id="group-pending"></div></section>' +
       '<section class="premium-create"><details><summary>＋ 새 모임 만들기</summary>' +
       actionForm('create', field('모임 이름','title',80) + field('내가 쓸 이름','label',40), '새 모임 만들기') + '</details></section>' +
       '<section><details id="group-archive-panel"><summary>모임 보관함 (<span id="archive-count">0</span>)</summary><div id="group-archive"></div></details></section>'+notifications.settingsMarkup() + '<section>'+manager.trashLink+'</section>';
