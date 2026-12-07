@@ -251,6 +251,20 @@
   }
 
   const manager = window.createCollectionManager({ kind:'trip', content, say, refresh: showList });
+  // v0.6.50: 모임에서 만든 함께 여행에 모임 이름표. 기존 모임 목록(travel_group_action list)에서 이름만 읽는다. 2분 동안 다시 쓰고, 실패하면 이름표를 숨긴다.
+  let roomTitles = {}, roomTitlesAt = 0;
+  async function loadRoomTitles() {
+    if (Date.now() - roomTitlesAt < 120000) return roomTitles;
+    roomTitlesAt = Date.now();
+    try {
+      const { data, error } = await app.rpc('travel_group_action', { input: { action: 'list', room: null } });
+      if (error || !Array.isArray(data?.rooms)) return roomTitles;
+      const titles = {};
+      for (const room of data.rooms) if (room && room.id) titles[room.id] = String(room.title || '');
+      roomTitles = titles;
+    } catch { roomTitlesAt = 0; }
+    return roomTitles;
+  }
   function reorderSharedTripSections(root, hasOngoing) {
     const create=root.querySelector('#shared-create-panel');
     const current=root.querySelector('#shared-current-panel');
@@ -264,10 +278,12 @@
     const trips = await rpc('list');
     const list = document.querySelector('#shared-trip-list');
     let states={};try{states=await completionRpc('list');}catch{}
+    const titles=trips.some(t=>t&&t.room)?await loadRoomTitles():{};
+    const groupTag=t=>t.room&&titles[t.room]?'<span class="trip-group-tag">'+escape(titles[t.room])+' 모임</span>':'';
     const done=t=>!!(states[t.id]?.completed_at||(states[t.id]?.planned_end&&states[t.id].planned_end<new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())));
     const entries=rows=>rows.map(t=>{
       if(selectedView)return '<a class="btn line" href="shared.html?trip='+encodeURIComponent(t.id)+'&amp;view='+selectedView+'">'+escape(t.title)+' · '+views[selectedView]+'</a>';
-      const entry=manager.entry(t,audienceName[t.audience]+' · '+t.title);
+      const entry=manager.entry(t,audienceName[t.audience]+' · '+t.title).replace('<article class="collection-entry">','<article class="collection-entry">'+groupTag(t));
       if(!states[t.id]?.owner&&!t.owner)return entry;
       return entry.replace('<div class="collection-actions">','<div class="collection-actions"><button type="button" class="btn line trip-finish-shortcut" data-list-completion="'+(done(t)?'reopen':'finish')+'" data-trip-id="'+escape(t.id)+'">'+(done(t)?'여행 다시 시작':'여행 마무리')+'</button>');
     }).join('');

@@ -261,3 +261,6 @@ html[data-theme="dark"] .premium-app .illustrated-empty{color:var(--text)}
 .premium-app .shared-now{border-color:var(--premium-gold,#C5A16A)}
 body.with-trip-tabs main{padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
 .trip-page-tabs .tabs{z-index:20}
+/* v0.6.50: 함께 여행의 모임 이름표, 모임의 함께 여행 개수 */
+.trip-group-tag{display:inline-block;width:fit-content;justify-self:start;align-self:flex-start;box-sizing:border-box;margin:0 0 6px;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--accent);font-size:12px;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top}
+.premium-group-badges{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}.premium-group-trips{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700}
