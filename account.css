@@ -31,3 +31,16 @@ small { line-height: 1.55; }
 
 .account-check { display: flex; align-items: center; gap: .65rem; min-height: 44px; }
 .account-check input[type=checkbox] { width: 19px; min-height: 0; height: 19px; margin: 0; flex: none; }
+
+/* v0.6.49: 계정 · 운영 화면도 앱과 같은 시간 규칙의 어두운 화면 (page-theme.js가 data-theme를 정한다) */
+:root[data-theme="dark"] { color-scheme: dark; color: #E2E6DD; background: #202724; }
+:root[data-theme="dark"] a, :root[data-theme="dark"] summary { color: #B5CBB8; }
+:root[data-theme="dark"] section { background: #28312C; border-color: #3B4940; }
+:root[data-theme="dark"] button, :root[data-theme="dark"] input, :root[data-theme="dark"] select, :root[data-theme="dark"] textarea { border-color: #65756A; }
+:root[data-theme="dark"] input, :root[data-theme="dark"] select, :root[data-theme="dark"] textarea { color: #E2E6DD; background: #1B231F; }
+:root[data-theme="dark"] input::placeholder, :root[data-theme="dark"] textarea::placeholder { color: #8E9C92; }
+:root[data-theme="dark"] button { color: #E2E6DD; background: #34483A; }
+:root[data-theme="dark"] button[aria-current], :root[data-theme="dark"] button[type=submit], :root[data-theme="dark"] .account-method button[aria-pressed="true"] { color: #1B231F; background: #B5CBB8; border-color: #B5CBB8; }
+:root[data-theme="dark"] #message { color: #E2E6DD; background: #34483A; }
+:root[data-theme="dark"] #message[data-error] { color: #FFD4D2; background: #492D32; }
+:root[data-theme="dark"] input:focus-visible, :root[data-theme="dark"] button:focus-visible, :root[data-theme="dark"] select:focus-visible { outline: 2px solid #B5CBB8; outline-offset: 2px; }
