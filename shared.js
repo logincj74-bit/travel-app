@@ -127,6 +127,16 @@
     hero.onclick=e=>{const b=e.target.closest('[data-cover]');if(!b||pending)return;const action=b.dataset.cover;if(action==='delete'){if(confirm('대표 사진을 삭제할까요? 기존 일기 사진은 유지됩니다.'))void change('delete');}else hero.querySelector('[data-cover-input="'+action+'"]')?.click();};
     hero.onchange=e=>{if(e.target.matches('[data-cover-input]')&&e.target.files?.[0]){const file=e.target.files[0];e.target.value='';void change('save',file);}};
   }
+  function sharedTripDateLabel(items,plannedEnd){
+    const valid=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&!isNaN(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+    const dates=(items||[]).filter(i=>i.kind==='plan'&&valid(i.day)).map(i=>i.day).sort();
+    const fmt=d=>d.replaceAll('-','.');
+    const end=valid(plannedEnd)?plannedEnd:null;
+    if(!dates.length)return end?'종료일 '+fmt(end):'여행 날짜 미설정';
+    const first=dates[0],last=dates[dates.length-1];
+    const finish=end&&end>last?end:last;
+    return first===finish?fmt(first):fmt(first)+' ~ '+fmt(finish);
+  }
   function renderTrip(view) {
     const ownLine = view.lines.find(line => line.mine);
     const safePhoto = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(view.photo || '') ? view.photo : '';
@@ -139,7 +149,7 @@
       form('decline',input('member',r.id,'hidden')+button('신청 거절')) + '</article>').join('');
     content.innerHTML = '<p><a href="shared.html">함께 또 같이 여행</a>' +
       (view.room ? ' · <a href="groups.html?room=' + encodeURIComponent(view.room) + '">모임으로 돌아가기</a>' : '') + '</p>' +
-      '<section class="premium-landscape premium-trip-hero trip-cover-hero"><span class="premium-eyebrow">'+escape(audienceName[view.audience])+'</span><h2>'+escape(view.title)+'</h2><p>'+(completion?.planned_end?'종료일 '+escape(completion.planned_end):'함께 만드는 여행 기록')+'</p>'+coverMarkup(cover)+'</section><p class="trip-cover-status" role="status" aria-live="polite"></p>' +
+      '<section class="premium-landscape premium-trip-hero trip-cover-hero"><span class="premium-eyebrow">'+escape(audienceName[view.audience])+'</span><h2>'+escape(view.title)+'</h2><p class="trip-cover-date"><span aria-hidden="true">▦</span> '+escape(sharedTripDateLabel(view.items,completion?.planned_end))+'</p><p>함께 만드는 여행 기록</p>'+coverMarkup(cover)+'</section><p class="trip-cover-status" role="status" aria-live="polite"></p>' +
       completionMarkup() + '<section aria-label="공동 여행 바로가기"><div class="grid2">'+Object.entries(views).map(([key,label])=>'<button type="button" class="btn line" data-view="'+key+'">'+label+'</button>').join('')+'</div></section>' +
       (view.owner && !view.room ? section('이 여행에만 초대', form('invite',field('초대할 사람 이름',input('label','','text','required maxlength="40"')) + button('초대 링크 만들기')) +
         '<div id="invite-link"></div><details><summary>참여 신청과 공유 중인 사람</summary>' + requests + members + invites + '</details>') : '') +
