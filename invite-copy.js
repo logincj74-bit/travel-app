@@ -24,3 +24,14 @@ window.bindTravelInviteCopy = function(button,input,status){
     if(!copied){try{input.focus();input.select();input.setSelectionRange(0,input.value.length);}catch{}}
   });
 };
+
+window.bindTravelInviteShare=function(area,url,name,kind){
+  const message=(name?name+'님, ':'')+'이청 Trip '+kind+'에 초대합니다.\n함께라서 더 좋은 길, 이청 Trip\n아래 링크에서 참여 신청해 주세요.\n'+url;
+  const status=area.querySelector('.invite-copy-status');
+  const actions=document.createElement('div');actions.className='invite-share-actions';
+  const sms=document.createElement('button');sms.type='button';sms.className='btn line';sms.textContent='문자 보내기';
+  sms.onclick=()=>{const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(/Mac/.test(navigator.platform||'')&&navigator.maxTouchPoints>1);location.href='sms:'+(ios?'&':'?')+'body='+encodeURIComponent(message);};
+  const share=document.createElement('button');share.type='button';share.className='btn line';share.textContent='카카오톡 · 공유';
+  share.onclick=async()=>{if(typeof navigator.share!=='function'){status.textContent='이 기기는 공유 기능을 지원하지 않아요. 문자 또는 링크 복사를 이용해 주세요.';return;}try{await navigator.share({title:'이청 Trip 초대',text:message});status.textContent='공유 화면을 이용했어요. 실제 전송 여부는 선택한 앱에서 확인해 주세요.';}catch(e){if(e.name!=='AbortError')status.textContent='공유를 열지 못했어요. 문자 또는 링크 복사를 이용해 주세요.';}};
+  actions.append(sms,share);area.append(actions);
+};
