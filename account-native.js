@@ -23,6 +23,7 @@
   let mode = params.get('code') ? 'login' : (params.get('view') === 'signup' ? 'signup' : 'login');
   let busy = false;
   let profile = null;
+  let operatorAccess = false;
   let method = 'email';
   const phoneAliasDomain = 'phone.travel-app.invalid';
 
@@ -61,7 +62,7 @@
       (id === mode ? ' aria-current="page"' : '') + '>' + label + '</button>').join('');
     if (loggedIn) {
       panel.innerHTML = section('로그인한 계정', '<p>' + escape(displayIdentity(user)) + '</p>' + appEntry +
-        '<a href="operator.html">앱 운영 · 회원 권한</a>' +
+        (operatorAccess ? '<a href="operator.html">앱 운영 · 회원 권한</a>' : '') +
         (profile ? form('profile', (profile.name ? '<p>성명 <strong>' + escape(profile.name) + '</strong></p>' :
           '<label>성명<input name="name" autocomplete="name" minlength="2" maxlength="40" required></label>') +
           '<label>닉네임<input name="nickname" minlength="2" maxlength="30" value="' + escape(profile.nickname) + '"></label>' +
@@ -99,6 +100,8 @@
         mode = 'member';
         const result = await client.rpc('travel_member_directory', { input: { action: 'profile' } });
         profile = result.error ? null : result.data;
+        const access=await client.rpc('travel_operator',{action:'status'});
+        operatorAccess=!access.error && access.data?.operator===true;
       }
     }
     render();
@@ -117,7 +120,7 @@
       if (!result.data.session) throw new Error('가입을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.');
       await loadMember();
       if (!loggedIn) throw new Error('가입 후 로그인하지 못했어요. 로그인 화면에서 다시 시도해 주세요.');
-      say('가입했어요.');
+      location.replace(returnToSharing?'shared.html':params.get('return')==='groups'?'groups.html':'./#/home');
     },
     async login(data) {
       const password = data.get('password');
@@ -146,7 +149,7 @@
       }
       await loadMember();
       if (!loggedIn) throw new Error('로그인 상태를 확인하지 못했어요. 다시 시도해 주세요.');
-      say('로그인했어요.');
+      location.replace(returnToSharing?'shared.html':params.get('return')==='groups'?'groups.html':'./#/home');
     },
     async profile(data) {
       const { data: next, error } = await client.rpc('travel_member_directory', { input: {
@@ -191,7 +194,8 @@
       loggedIn = false;
       mode = 'login';
       render();
-      say('로그아웃했어요.');
+      operatorAccess=false;
+      location.replace('./#/welcome');
     }
   };
 

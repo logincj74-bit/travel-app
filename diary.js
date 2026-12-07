@@ -24,7 +24,7 @@ window.scaleTravelPhoto = async function scaleTravelPhoto(file, maxEdge = 1600) 
     } finally { URL.revokeObjectURL(url); }
   };
 
-window.createDiary = function createDiary({ esc, notify, icon }) {
+window.createDiary = function createDiary({ esc, notify, icon, accountId }) {
   const dateKey = (date = new Date()) => [date.getFullYear(), date.getMonth() + 1, date.getDate()]
     .map((part, i) => String(part).padStart(i ? 2 : 4, '0')).join('-');
   const dateLabel = (date) => {
@@ -45,7 +45,8 @@ window.createDiary = function createDiary({ esc, notify, icon }) {
   function db() {
     if (!database) {
       database = new Promise((resolve, reject) => {
-        const request = indexedDB.open('travel-diary', 1);
+        if(!accountId){reject(new Error('로그인이 필요해요'));return;}
+        const request = indexedDB.open('travel-diary:' + accountId, 1);
         request.onupgradeneeded = () => request.result.createObjectStore('entries', { keyPath: 'date' });
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);

@@ -99,3 +99,12 @@
 .photo-stage .cinematic-home .pill{background:#0000002e}
 .photo-stage .photo-credit{color:#fff;opacity:.92}
 @media(min-width:650px){.dashboard>.photo-stage{grid-column:1/-1}}
+
+/* Member gate and full-bleed tablet photo stage. */
+#app.guest-app{max-width:none;width:100%;min-height:100dvh}
+#app.guest-app>.welcome{padding:0;display:block;gap:0}
+#app.guest-app .welcome-stage{margin:0;min-height:100dvh;padding:calc(18px + var(--safe-t)) clamp(16px,4vw,48px) calc(20px + var(--safe-b));box-sizing:border-box}
+.guest-app .cinematic-actions{width:min(100%,560px);margin:12px auto 0}
+.guest-app .cinematic-primary{text-shadow:none}
+.guest-app .cinematic-brand p{text-shadow:0 1px 4px #000,0 0 12px #000b}
+@media(min-width:761px){#app.premium-app:not(.guest-app) .photo-stage{width:100vw;margin-left:calc((100% - 100vw)/2);margin-right:0;box-sizing:border-box}}

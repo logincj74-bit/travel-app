@@ -1,6 +1,6 @@
 // 앱에서 쓰는 고정 데이터. 앱 목록이나 여행지 정보를 바꾸려면 이 파일만 고치면 돼요.
 window.DATA = {
-  appName: '어디까지 가봤니',
+  appName: '이청 Trip',
 
   // 여행지 선택 화면의 추천 목록. country 는 아래 kits 의 키와 같아야 해요.
   places: {
