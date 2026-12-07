@@ -211,3 +211,6 @@
 html[data-theme="dark"] .premium-app .tabs a.on{background:#34473e;color:#fff}
 html[data-theme="dark"] .premium-app .illustrated-empty{color:var(--text)}
 @media(max-width:360px){.premium-app .tabs a{font-size:10px;gap:3px}.premium-app .tabs a svg,.premium-app .tabs a.on svg{width:25px;height:25px}.premium-app .feature-heading{padding:13px 10px;gap:9px}.premium-app .journey-tile{padding:12px}.premium-app .journey-tile b{font-size:13px}}
+
+/* v0.6.32: screenshot regression fixes and personal camera photograph. */
+.premium-app .illustrated-empty>div{min-width:0;flex:1;word-break:keep-all;overflow-wrap:anywhere}.premium-app .packing-banner .sub,.premium-app .expense-overview p{word-break:keep-all;overflow-wrap:break-word;line-height:1.65}.premium-app .packing-banner .sub{font-size:14px}.diary-camera-photo{display:block;width:74px;height:74px;object-fit:cover;border-radius:15px;border:2px solid #fff9;box-shadow:0 4px 12px #0004}.premium-app .journal-edition .diary-photo-prompt{gap:12px}.premium-app .claim-banner.btn.line{background:linear-gradient(120deg,#F8F0FC,#EAE4F9);border-color:#DDD2EF;color:#493177}

@@ -139,7 +139,7 @@ window.createDiary = function createDiary({ esc, notify, icon, accountId }) {
 
   function editor(draft) {
     return `<form class="diary-form col">
-      <div class="diary-photo-box">${draft.photo ? imageMarkup(draft.photo, 'diary-photo') : '<p class="diary-photo-prompt"><svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.31#camera"/></svg><span>오늘을 기억할 사진 한 장</span></p>'}</div>
+      <div class="diary-photo-box">${draft.photo ? imageMarkup(draft.photo, 'diary-photo') : '<p class="diary-photo-prompt"><img class="diary-camera-photo" src="diary-camera.jpg?v=0.6.32" width="96" height="96" alt="이청의 카메라"><span>오늘을 기억할 사진 한 장</span></p>'}</div>
       <div class="grid2">
         <button class="btn line" type="button" data-diary="camera" ${draft.busy ? 'disabled' : ''}>${icon(19)} 사진 촬영</button>
         <button class="btn line" type="button" data-diary="library" ${draft.busy ? 'disabled' : ''}>사진 보관함</button>
