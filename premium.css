@@ -126,3 +126,19 @@
 .journal-edition .diary-paper{border:1px solid var(--line);border-radius:10px;box-shadow:var(--premium-shadow)}
 .journal-edition .diary-page{background:var(--card);padding:16px;border-radius:18px;border:1px solid var(--line)}
 @media(min-width:650px){.feature-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* v0.6.28: quiet editorial welcome, only the login landing page. */
+.guest-app .welcome-refined .cinematic-brand{padding-top:clamp(12px,6svh,54px);gap:clamp(8px,1.5svh,14px);min-width:0;justify-content:center}
+.welcome-brand-icon{display:block;width:clamp(78px,22vw,112px);height:auto;aspect-ratio:1;flex:none;filter:drop-shadow(0 3px 8px #0003)}
+.guest-app .welcome-refined .welcome-wordmark{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;column-gap:.22em;font-family:"Noto Serif KR","AppleMyungjo","Nanum Myeongjo",serif;font-weight:600;font-size:clamp(30px,8.4vw,53px);letter-spacing:-.065em;line-height:1.25;color:#fffdf8;text-shadow:0 2px 7px #0009;margin:0}
+.welcome-wordmark span{white-space:nowrap}
+.welcome-wordmark em{font-family:"Caveat","Snell Roundhand","Brush Script MT",cursive;font-style:normal;font-weight:600;font-size:1.35em;line-height:.95;color:inherit;letter-spacing:-.04em}
+.guest-app .welcome-refined .cinematic-kicker{display:flex;align-items:center;justify-content:center;gap:10px;letter-spacing:.19em;color:#fffdf8;font-size:clamp(9px,2.4vw,13px);white-space:nowrap;font-weight:600}
+.welcome-refined .cinematic-kicker::before,.welcome-refined .cinematic-kicker::after{content:"";width:clamp(12px,6vw,36px);height:1px;background:currentColor;opacity:.85}
+.welcome-mountain{width:65px;height:24px;color:#fffdf8;filter:drop-shadow(0 1px 3px #0009);margin-top:4px}
+.guest-app .welcome-refined .cinematic-brand p{font-family:"Noto Serif KR","AppleMyungjo","Nanum Myeongjo",serif;font-size:clamp(15px,4.3vw,21px);line-height:1.65;margin:0;color:#fffdf8;font-weight:500}
+.guest-app .welcome-refined .cinematic-actions>a{border-radius:999px;min-height:54px}
+.guest-app .welcome-refined .cinematic-primary{background:#fffdf6;color:#234f46}
+.guest-app .welcome-refined .cinematic-secondary{border:1px solid #fff9;color:#fffdf8;background:#34444b38}
+.guest-app .welcome-refined .photo-credit{font-size:11px;margin-top:4px}
+@media(max-height:480px) and (orientation:landscape){.guest-app .welcome-refined{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:20px}.guest-app .welcome-refined .cinematic-brand{padding:0;gap:5px}.guest-app .welcome-refined .welcome-brand-icon{width:64px}.guest-app .welcome-refined .welcome-wordmark{font-size:30px}.guest-app .welcome-refined .cinematic-actions{margin:0}.guest-app .welcome-refined .welcome-mountain{height:15px}}
