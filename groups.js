@@ -95,6 +95,20 @@
   }
 
   async function groupCompletion(action, id=room){const {data,error}=await api.rpc('travel_group_completion',{input:{action,room:id}});if(error)throw error;return data;}
+  // v0.6.50: 모임마다 '함께 여행 N개'. 기존 함께 여행 목록(travel_shared_action list)의 room 값으로 센다. 2분 동안 다시 쓰고, 실패하면 숫자를 숨긴다.
+  let roomTripCounts = {}, roomTripCountsAt = 0;
+  async function loadRoomTripCounts() {
+    if (Date.now() - roomTripCountsAt < 120000) return roomTripCounts;
+    roomTripCountsAt = Date.now();
+    try {
+      const { data, error } = await api.rpc('travel_shared_action', { input: { action: 'list' } });
+      if (error || !Array.isArray(data)) return roomTripCounts;
+      const counts = {};
+      for (const trip of data) if (trip && trip.room) counts[trip.room] = (counts[trip.room] || 0) + 1;
+      roomTripCounts = counts;
+    } catch { roomTripCountsAt = 0; }
+    return roomTripCounts;
+  }
   async function refreshList(force = false) {
     const list = await rpc('list');
     const active = document.querySelector('#group-list');
@@ -102,11 +116,12 @@
     if (!active || !pending) return;
     const archive=document.querySelector('#group-archive');
     let states={};try{states=await groupCompletion('list');}catch{}
-    const signature = JSON.stringify([list,states]);
+    const tripCounts = await loadRoomTripCounts();
+    const signature = JSON.stringify([list,states,tripCounts]);
     if (!force && (signature === lastList || active.contains(document.activeElement) || active.querySelector('details[open]') || archive?.contains(document.activeElement))) return;
     lastList = signature;
     const ongoing=list.rooms.filter(e=>!states[e.id]?.completed_at),done=list.rooms.filter(e=>states[e.id]?.completed_at);
-    const entryMarkup=(entry,completed)=>manager.entry(entry,entry.title+(entry.owner?' · 모임장':'')+(completed?' · 완료':'')).replace('<article class="collection-entry">','<article class="collection-entry premium-group-entry"><div class="premium-group-meta"><span class="premium-eyebrow">'+(completed?'ARCHIVED JOURNEY':'TOGETHER')+'</span><span class="premium-state">'+(completed?'완료':'진행 중')+'</span></div>');
+    const entryMarkup=(entry,completed)=>manager.entry(entry,entry.title+(entry.owner?' · 모임장':'')+(completed?' · 완료':'')).replace('<article class="collection-entry">','<article class="collection-entry premium-group-entry"><div class="premium-group-meta"><span class="premium-eyebrow">'+(completed?'ARCHIVED JOURNEY':'TOGETHER')+'</span><span class="premium-group-badges">'+(tripCounts[entry.id]>0?'<span class="premium-group-trips">함께 여행 '+Number(tripCounts[entry.id])+'개</span>':'')+'<span class="premium-state">'+(completed?'완료':'진행 중')+'</span></span></div>');
     active.innerHTML=ongoing.length?ongoing.map(e=>entryMarkup(e,false)).join(''):'<p>진행 중인 모임이 없어요.</p>';
     if(archive){archive.innerHTML=done.length?done.map(e=>entryMarkup(e,true)).join(''):'<p>보관한 모임이 없어요.</p>';document.querySelector('#archive-count').textContent=String(done.length);}
     pending.innerHTML = list.pending.map(entry =>
