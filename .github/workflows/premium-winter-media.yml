@@ -1,0 +1,29 @@
+name: Prepare winter welcome video
+on:
+  push:
+    branches: [premium-v0.6.24]
+    paths: ['.github/workflows/premium-winter-media.yml']
+permissions:
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download attributed winter footage
+        run: |
+          curl --fail --location --retry 2 --max-time 90 --user-agent 'IcheongTrip/0.6.24 (https://github.com/logincj74-bit/travel-app)' 'https://upload.wikimedia.org/wikipedia/commons/transcoded/1/17/Heavy_Snowfall_in_a_Village_in_Bharmour_Region%2C_Chamba_District%2C_Himachal_Pradesh.webm/Heavy_Snowfall_in_a_Village_in_Bharmour_Region%2C_Chamba_District%2C_Himachal_Pradesh.webm.360p.webm' -o /tmp/winter.webm
+      - name: Encode mobile MP4 and verify
+        run: |
+          ffmpeg -hide_banner -loglevel error -y -i /tmp/winter.webm -t 8 -an -vf 'scale=360:640:force_original_aspect_ratio=increase,crop=360:640,fps=24' -c:v libx264 -pix_fmt yuv420p -profile:v main -crf 27 -movflags +faststart premium-winter.mp4
+          ffprobe -v error -show_entries stream=codec_name,width,height:format=duration,size -of json premium-winter.mp4
+          test "$(stat -c%s premium-winter.mp4)" -lt 2500000
+          test "$(stat -c%s premium-winter.mp4)" -gt 10000
+      - name: Commit prepared media to development branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add premium-winter.mp4
+          git diff --cached --quiet || git commit -m 'Add licensed optimized winter MP4'
+          git push origin HEAD:premium-v0.6.24
