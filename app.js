@@ -180,7 +180,7 @@
     plane: '<path d="M2 16l20-8-8 14-2-6z"/><path d="M12 16l10-8"/>'
   };
   const svg = (k, s) => `<svg width="${s || 24}" height="${s || 24}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[k]}</svg>`;
-  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.31#${k}"></use></svg>`;
+  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.32#${k}"></use></svg>`;
   const menus = [['home', '홈'], ['trip', '내 여행'], ['kit', '생존 키트'], ['money', '경비'], ['diary', '세줄일기'], ['my', '마이']];
   function tabs(active) {
     return `<nav class="tabs" aria-label="메뉴">${menus.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}" ${k === active ? 'aria-current="page"' : ''}><span class="tab-art">${art(k,29)}</span><span class="tab-label">${l}</span></a>`).join('')}</nav>`;
@@ -233,7 +233,7 @@
   function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
   function vWelcome() {
     return `<div class="welcome"><div class="photo-stage welcome-stage" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div>
-      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.31" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}</div></section></div></div>`;
+      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.32" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}</div></section></div></div>`;
   }
 
   function stepHead(step, back) {
@@ -356,14 +356,14 @@
   function vFeatureEmpty(active){
     const archived=archivedTrips().slice().sort((a,b)=>(b.end||b.completedAt||'').localeCompare(a.end||a.completedAt||''));
     const head=(title,subtitle)=>`<header class="feature-heading"><span class="premium-icon">${art(active,48)}</span><div><h1>${title}</h1><p class="sub">${subtitle}</p></div></header>`;
-    const archiveList=action=>archived.length?`<div class="list">${archived.slice(0,6).map(t=>`<button class="item" data-act="${action}" data-v="${esc(t.id)}"><span class="grow"><b class="title">${esc(t.dest)}</b><span class="sub">${esc(dateRange(t))} · 여행 완료</span></span>${svg('forward',18)}</button>`).join('')}</div>`:'<div class="card empty illustrated-empty">${art("archive",44)}<div>아직 완료된 여행이 없어요.<small>여행이 끝나면 기록을 다시 만나보세요.</small></div></div>';
+    const archiveList=action=>archived.length?`<div class="list">${archived.slice(0,6).map(t=>`<button class="item" data-act="${action}" data-v="${esc(t.id)}"><span class="grow"><b class="title">${esc(t.dest)}</b><span class="sub">${esc(dateRange(t))} · 여행 완료</span></span>${svg('forward',18)}</button>`).join('')}</div>`:`<div class="card empty illustrated-empty">${art("archive",44)}<div>아직 완료된 여행이 없어요.<small>여행이 끝나면 기록을 다시 만나보세요.</small></div></div>`;
     let content='';
     if(active==='trip'){
       content=head('내 여행','여행을 계획하고 지난 여정을 다시 만나보세요.')+`<button class="btn primary journey-create" data-act="start">${art("plus",32)}<span>새 개인 여행 만들기</span></button>${memberLinks()}<section class="col"><h2>진행 중 · 예정 여행</h2><div class="card empty illustrated-empty">${art("map",44)}<div>아직 진행 중인 여행이 없어요.<small>지금 새로운 여행을 계획해 보세요.</small></div></div></section><section class="col"><div class="between"><h2>지난 여행</h2><a class="link" href="#/archive">전체 보기 (${archived.length})</a></div>${archiveList('openArchive')}</section>`;
     }else if(active==='kit'){
-      content=head('생존 키트','여행에 필요한 도구와 안전 정보를 모았어요.')+`<div class="feature-grid"><a class="card col" href="#/apps">${art("map",48)}<b>여행 필수 앱</b><span class="sub">지도 · 번역 · 교통</span></a><a class="card col" href="tel:1330">${art("phone",48)}<b>관광 안내 1330</b><span class="sub">국내 여행 도움</span></a><a class="card col" href="https://www.0404.go.kr/" target="_blank" rel="noopener">${art("globe",48)}<b>해외안전여행</b><span class="sub">외교부 안전 정보</span></a><a class="card col" href="https://map.naver.com/" target="_blank" rel="noopener">${art("map",48)}<b>길찾기</b><span class="sub">네이버 지도</span></a></div><section class="card col packing-banner"><h2>여행지 맞춤 준비물</h2><p class="sub">여행을 만들면 국가별 준비물과 필수 정보를 확인할 수 있어요.</p><button class="btn primary" data-act="start">여행 만들기</button></section>`;
+      content=head('생존 키트','여행에 필요한 도구와 안전 정보를 모았어요.')+`<div class="feature-grid"><a class="card col" href="#/apps">${art("map",48)}<b>여행 필수 앱</b><span class="sub">지도 · 번역 · 교통</span></a><a class="card col" href="tel:1330">${art("phone",48)}<b>관광 안내 1330</b><span class="sub">국내 여행 도움</span></a><a class="card col" href="https://www.0404.go.kr/" target="_blank" rel="noopener">${art("globe",48)}<b>해외안전여행</b><span class="sub">외교부 안전 정보</span></a><a class="card col" href="https://map.naver.com/" target="_blank" rel="noopener">${art("map",48)}<b>길찾기</b><span class="sub">네이버 지도</span></a></div><section class="card col packing-banner"><h2>여행지 맞춤 준비물</h2><p class="sub">여행을 만들면 국가별 준비물과<br>필수 정보를 확인할 수 있어요.</p><button class="btn primary" data-act="start">여행 만들기</button></section>`;
     }else if(active==='money'){
-      content=head('경비','지출을 기록하고 함께 쓴 비용을 정산하세요.')+`<section class="feature-summary expense-overview">${art("money",72)}<span>진행 중인 여행</span><strong>없음</strong><p>여행을 선택하면 총지출과 1인당 금액을 확인할 수 있어요.</p></section><a class="btn line claim-banner" href="shared.html?view=claims">${art("group",32)}<span>공동 여행 비용 청구 · 입금</span><span aria-hidden="true">›</span></a><section class="col"><h2>지난 여행 경비</h2>${archiveList('archiveMoney')}</section><button class="btn primary journey-create" data-act="start">${art("plus",32)}<span>새 여행 만들기</span></button>`;
+      content=head('경비','지출을 기록하고 함께 쓴 비용을 정산하세요.')+`<section class="feature-summary expense-overview">${art("money",72)}<span>진행 중인 여행</span><strong>없음</strong><p>여행을 선택해 총지출과 1인당 경비를 확인하세요.</p></section><a class="btn line claim-banner" href="shared.html?view=claims">${art("group",32)}<span>공동 여행 비용 청구 · 입금</span><span aria-hidden="true">›</span></a><section class="col"><h2>지난 여행 경비</h2>${archiveList('archiveMoney')}</section><button class="btn primary journey-create" data-act="start">${art("plus",32)}<span>새 여행 만들기</span></button>`;
     }
     return `<div class="screen feature-screen feature-${active}">${content}</div>${tabs(active)}`;
   }
@@ -614,7 +614,7 @@
           <button class="grow" style="text-align:left" data-act="switch" data-v="${esc(t.id)}"><span class="title">${esc(t.dest)}${t.id === store.currentId ? ' <span class="current-trip small">· 지금 여행</span>' : ''}</span>
           <span class="sub" style="font-size:12px">${t.start ? esc(t.start.replace(/-/g, '.')) : '날짜 미정'} · ${t.people}명</span></button>
           <button class="link" data-act="editTrip" data-v="${esc(t.id)}" aria-label="${esc(t.dest)} 여행 편집">편집</button>
-          <button class="small muted" style="padding:6px" data-act="delTrip" data-v="${esc(t.id)}" aria-label="${esc(t.dest)} 여행 휴지통으로 이동">삭제</button></div>`).join('')}</div>` : '<div class="card empty illustrated-empty">${art("archive",44)}<div>아직 여행이 없어요<small>지금 첫 여행을 만들어 보세요.</small></div></div>'}
+          <button class="small muted" style="padding:6px" data-act="delTrip" data-v="${esc(t.id)}" aria-label="${esc(t.dest)} 여행 휴지통으로 이동">삭제</button></div>`).join('')}</div>` : `<div class="card empty illustrated-empty">${art("archive",44)}<div>아직 여행이 없어요<small>지금 첫 여행을 만들어 보세요.</small></div></div>`}
         <button class="btn primary journey-create" data-act="start">${art("plus",32)}<span>새 여행 만들기</span></button>
         <a class="btn line archive-banner" href="#/archive">${art("archive")}<span>나의 여행 보관함 (${archivedTrips().length})<small>지금까지의 여행 기록과 사진</small></span><span aria-hidden="true">›</span></a>
          <a class="btn line my-link" href="#/trash">${art("trash",36)}<span>여행 휴지통 (${trashedTrips().length})</span></a>
@@ -626,7 +626,7 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.31 · 개인 여행 데이터는 이 기기에 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.32 · 개인 여행 데이터는 이 기기에 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
