@@ -171,10 +171,12 @@
     return requests+members+invites;
   }
   let participantSignature='';
-  async function refreshParticipants(){
+  let participantReading=false;
+  async function refreshParticipants(existingView){
     const panel=content.querySelector('#shared-participants');
-    if(!active||!panel||pending||document.hidden)return;
-    try{const view=await rpc('get',{day});if(!view.owner||view.room)return;const html=participantMarkup(view);if(html!==participantSignature&&!pending){panel.innerHTML=html;participantSignature=html;}}catch{}
+    if(!active||!panel||pending||document.hidden||participantReading)return;
+    participantReading=true;
+    try{const view=existingView||await rpc('get',{day});if(!view.owner||view.room||!panel.isConnected)return;const html=participantMarkup(view);if(html!==participantSignature&&!pending&&!panel.contains(document.activeElement)){panel.innerHTML=html;participantSignature=html;}}catch{}finally{participantReading=false;}
   }
   function renderTrip(view) {
     const ownLine = view.lines.find(line => line.mine);
@@ -234,20 +236,24 @@
     focus(currentView,false);if(selectedView&&!focusedView){focusedView=true;if(selectedView==='report')content.querySelector('#trip-report').click();}
   }
 
+  let refreshSequence=0, refreshReading=false;
   async function refresh(force = false) {
     if (!active) return;
-    if (!force && (document.hidden || document.querySelector('dialog[open]') || pending || unsaved || content.contains(document.activeElement) || content.querySelector('#invite-link input, details[open]'))) return;
+    if (!force && (refreshReading || document.hidden || document.querySelector('dialog[open]') || pending || unsaved || content.contains(document.activeElement) || content.querySelector('#invite-link input, details[open]'))) { if(!refreshReading)void refreshParticipants(); return; }
+    const sequence=++refreshSequence;refreshReading=true;
     try {
       const view = await rpc('get',{day});
-      try { expenseData = await rpc('expenses'); } catch { expenseData = null; }
-      try{completion=await completionRpc('get');}catch{completion=null;}
-      try{cover=await coverRpc('get');}catch{cover=null;}
-      try{tripPeriod=await periodRpc('get');}catch{tripPeriod=null;}
+      const [expensesResult,completionResult,coverResult,periodResult]=await Promise.all([
+        rpc('expenses').catch(()=>null),completionRpc('get').catch(()=>null),coverRpc('get').catch(()=>null),periodRpc('get').catch(()=>null)
+      ]);
+      if(sequence!==refreshSequence)return;
+      if(!force&&(pending||unsaved||document.hidden||document.querySelector('dialog[open]')||content.contains(document.activeElement)||content.querySelector('#invite-link input, details[open]'))){void refreshParticipants(view);return;}
+      expenseData=expensesResult;completion=completionResult;cover=coverResult;tripPeriod=periodResult;
       const signature = JSON.stringify([view,expenseData,completion,cover,tripPeriod]);
       if (force || signature !== lastView) { lastView = signature; renderTrip(view); }
     } catch {
-      content.textContent='공유 여행을 볼 수 없어요. 여행 접근 권한과 인터넷 연결을 확인해 주세요.';
-    }
+      if(sequence===refreshSequence&&(force||!lastView))content.textContent='공유 여행을 볼 수 없어요. 여행 접근 권한과 인터넷 연결을 확인해 주세요.';
+    } finally {if(sequence===refreshSequence)refreshReading=false;}
   }
 
   const manager = window.createCollectionManager({ kind:'trip', content, say, refresh: showList });
@@ -458,7 +464,7 @@
       buttons.forEach(button => { button.disabled = false; });
     }
   });
-  setInterval(() => { void refresh(); void refreshParticipants(); },15000);
+  setInterval(() => { void refresh(); },15000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshParticipants();});
   void start().catch(() => { content.textContent = '공유 여행을 불러오는 중 문제가 생겼어요.'; });
 })();

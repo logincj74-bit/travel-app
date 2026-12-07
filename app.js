@@ -180,7 +180,7 @@
     plane: '<path d="M2 16l20-8-8 14-2-6z"/><path d="M12 16l10-8"/>'
   };
   const svg = (k, s) => `<svg width="${s || 24}" height="${s || 24}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[k]}</svg>`;
-  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.51#${k}"></use></svg>`;
+  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.52#${k}"></use></svg>`;
   const menus = [['home', '홈'], ['trip', '내 여행'], ['kit', '생존 키트'], ['money', '경비'], ['diary', '세줄일기'], ['my', '마이']];
   function tabs(active) {
     return `<nav class="tabs" aria-label="메뉴">${menus.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}" ${k === active ? 'aria-current="page"' : ''}><span class="tab-art">${art(k,29)}</span><span class="tab-label">${l}</span></a>`).join('')}</nav>`;
@@ -202,7 +202,7 @@
   let authReady = false;
   let authEpoch = 0;
   let operatorAccess = false;
-  // v0.6.51: 내 여행 하위 메뉴 (나의 여행 · 함께 여행 · 길동무). 길동무와 함께 여행은 내 여행 아래로 모았다.
+  // v0.6.52: 내 여행 하위 메뉴 (나의 여행 · 함께 여행 · 길동무). 길동무와 함께 여행은 내 여행 아래로 모았다.
   const tripNav = () => `<nav class="trip-subnav" aria-label="내 여행 메뉴"><a href="#/trip" aria-current="page">나의 여행</a><a href="shared.html">함께 여행</a><a href="groups.html">길동무<span class="trip-subnav-dot" data-invite-dot hidden></span></a></nav>`;
   const sharedNowSlot = '<div data-shared-now hidden></div>';
   function showMemberSession() {
@@ -229,13 +229,13 @@
     return preloadedPhotos.get(src);
   }
   function cinematicLayer(kind='home'){
-    return '<div class="cinematic-media photo-media" aria-hidden="true"><img alt="" decoding="sync" fetchpriority="high" src="'+esc(seasonalPhoto(kind))+'"></div>';
+    return '<div class="cinematic-media photo-media" aria-hidden="true"><img alt="" decoding="async" fetchpriority="high" src="'+esc(seasonalPhoto(kind))+'"></div>';
   }
   function cinematicControls(kind){return kind==="welcome"&&!welcomeConfig.credit?"":'<span class="photo-credit">Photography by 이청(以聽)</span>';}
   function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
   function vWelcome() {
     return `<div class="welcome"><div class="photo-stage welcome-stage" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div>
-      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.51" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}</div></section></div></div>`;
+      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.52" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}</div></section></div></div>`;
   }
 
   function stepHead(step, back) {
@@ -628,7 +628,7 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.51 · 개인 여행 데이터는 이 기기에 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.52 · 개인 여행 데이터는 이 기기에 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -709,7 +709,7 @@
 
   let inviteCount = 0;
   let inviteRequest = false;
-  // v0.6.51: 홈의 '함께 여행 중' 한 줄. 기존 조회 함수만 쓰고, 2분에 한 번만 새로 읽는다.
+  // v0.6.52: 홈의 '함께 여행 중' 한 줄. 기존 조회 함수만 쓰고, 2분에 한 번만 새로 읽는다.
   let sharedNow = null, sharedNowAt = 0, sharedNowOwner = null;
   const audienceLabel = { family: '가족여행', friends: '친구여행' };
   function showSharedNow() {
@@ -1288,7 +1288,8 @@
       if(body&&lastRoute&&body.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
         // Only menu content moves; the photograph and fixed navigation stay static.
         const targets=Array.from(body.children).filter(node=>!node.matches('.photo-stage'));
-        for(const node of targets)node.animate(direction?[{opacity:.72,transform:'translateX('+(direction*12)+'px)'},{opacity:1,transform:'translateX(0)'}]:[{opacity:.8},{opacity:1}],{duration:190,easing:'ease-out'});
+        // Avoid dozens of simultaneous animations on long travel lists.
+        for(const node of targets.slice(0,1))node.animate(direction?[{opacity:.92,transform:'translateX('+(direction*6)+'px)'},{opacity:1,transform:'translateX(0)'}]:[{opacity:.94},{opacity:1}],{duration:120,easing:'ease-out'});
       }
       lastRoute=route;
     }
@@ -1348,7 +1349,7 @@
   window.addEventListener('hashchange', () => {
     if (currentRoute() !== lastRoute) locationChanged();
   });
-  window.travelWelcomePhotos.load().then(config=>{welcomeConfig=config;welcomeChoice=null;homeChoice=null;preloadPhoto(seasonalPhoto('welcome'));preloadPhoto(seasonalPhoto('home'));render();checkAuth();});
+  window.travelWelcomePhotos.load().then(config=>{welcomeConfig=config;welcomeChoice=null;homeChoice=null;preloadPhoto(seasonalPhoto(memberSession?'home':'welcome'));render();checkAuth();});
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
