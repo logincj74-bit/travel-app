@@ -200,44 +200,32 @@
     $app.querySelectorAll('[data-signup-link]').forEach(a=>a.hidden=memberSession);
   }
   function cinematicSeason(date=new Date()){const m=Number(new Intl.DateTimeFormat('en-US',{month:'numeric',timeZone:'Asia/Seoul'}).format(date));return m===12||m<=2?'winter':m<=5?'spring':m<=8?'summer':'autumn';}
-  function cinematicLayer(){
-    const season=cinematicSeason();
-    return '<div class="cinematic-media" aria-hidden="true" data-season="'+season+'"><video class="cinematic-video" muted loop playsinline webkit-playsinline preload="none" poster="premium-'+season+'.svg" data-source="premium-'+season+'.mp4"></video></div>';
-  }
-  function cinematicControls(){
-    return '<div class="cinematic-tools"><button type="button" data-motion-toggle aria-label="배경 영상 재생 또는 정지" aria-pressed="false">영상 재생</button><a class="cinematic-credit" href="premium-media-credits.html" target="_blank" rel="noopener noreferrer">영상 출처</a></div>';
-  }
-  let motionCleanup=()=>{};
-  function mountCinematic(){
-    motionCleanup();
-    const videos=[...$app.querySelectorAll('.cinematic-video')],cleanups=[];
-    for(const video of videos){
-      const container=video.closest('[data-cinematic]');
-      if(!container)continue;
-      const toggle=container.querySelector('[data-motion-toggle]');
-      const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-      let visible=true,manual=false,blocked=false,disposed=false;
-      let paused=false;try{paused=localStorage.getItem('travel-premium-motion')==='off';}catch{}
-      const sync=()=>{if(toggle){toggle.textContent=video.paused?'영상 재생':'영상 정지';toggle.setAttribute('aria-pressed',String(!video.paused));}};
-      const load=()=>{if(!video.getAttribute('src')){video.muted=true;video.defaultMuted=true;video.src=video.dataset.source;}};
-      const run=()=>{if(disposed||!visible||document.hidden||paused||blocked||(!manual&&(reduced.matches||navigator.connection?.saveData))){video.pause();sync();return;}load();const play=video.play();if(play?.catch)play.catch(()=>sync());};
-      const failure=()=>{if(disposed)return;blocked=true;video.classList.remove('is-playing');video.pause();sync();};
-      const playing=()=>{video.classList.add('is-playing');sync();};
-      video.addEventListener('error',failure);video.addEventListener('playing',playing);video.addEventListener('pause',sync);
-      const click=()=>{paused=!video.paused;manual=!paused;if(blocked&&!paused){video.removeAttribute('src');video.load();}blocked=false;try{localStorage.setItem('travel-premium-motion',paused?'off':'on');}catch{}run();};
-      toggle?.addEventListener('click',click);
-      document.addEventListener('visibilitychange',run);reduced.addEventListener?.('change',run);
-      const observer='IntersectionObserver'in window?new IntersectionObserver(entries=>{visible=entries.some(e=>e.isIntersecting);run();},{threshold:.15}):null;
-      if(observer){visible=false;observer.observe(container);}else run();
-      cleanups.push(()=>{disposed=true;observer?.disconnect();document.removeEventListener('visibilitychange',run);reduced.removeEventListener?.('change',run);toggle?.removeEventListener('click',click);video.removeEventListener('error',failure);video.removeEventListener('playing',playing);video.removeEventListener('pause',sync);video.pause();video.removeAttribute('src');video.load();});
+  const seasonalPhotos={spring:6,summer:4,autumn:6,winter:2,all:2};
+  const photoChoice={};
+  function seasonalPhoto(kind){
+    const season=cinematicSeason(),key=season+':'+kind;
+    if(!photoChoice[key]){
+      const portrait={spring:[1,2,4,6],summer:[1,4],autumn:[1,2,3],winter:[1,2]};
+      const landscape={spring:[3,5],summer:[2,3],autumn:[4,5,6],winter:[1,2]};
+      const choices=(kind==='welcome'?portrait:landscape)[season];
+      let previous=0;try{previous=Number(localStorage.getItem('trip-photo:'+key)||0);}catch{}
+      const candidates=choices.filter(n=>n!==previous),pool=candidates.length?candidates:choices;
+      photoChoice[key]=pool[Math.floor(Math.random()*pool.length)];
+      try{localStorage.setItem('trip-photo:'+key,String(photoChoice[key]));}catch{}
     }
-    motionCleanup=()=>cleanups.forEach(fn=>fn());
+    return 'photos/'+season+'-'+String(photoChoice[key]).padStart(2,'0')+'.jpg';
   }
+  function cinematicLayer(kind='home'){
+    return '<div class="cinematic-media photo-media" aria-hidden="true"><img alt="" decoding="async" src="'+seasonalPhoto(kind)+'"></div>';
+  }
+  function cinematicControls(){return '<span class="photo-credit">Photography by 이청(以聽)</span>';}
+  let motionCleanup=()=>{};
+  function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
   function vWelcome() {
     return `<div class="welcome">
       ${brand(false)}
       ${inviteBanner}
-      <section class="cinematic-welcome" data-cinematic>${cinematicLayer()}<div class="cinematic-shade"></div><div class="cinematic-brand"><span class="cinematic-mark">${svg("plane",42)}</span><h1>이청 Trip</h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div><div class="cinematic-actions"><button class="cinematic-primary" data-act="start">여행 시작하기</button><a class="cinematic-secondary" data-account-link href="account.html">로그인 · 회원가입</a><button type="button" class="cinematic-skip" data-act="exploreCinematic">둘러보기 ${svg("forward",16)}</button>${cinematicControls()}</div></section><div class="welcome-intro" id="cinematic-explore">
+      <section class="cinematic-welcome" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div><div class="cinematic-brand"><span class="cinematic-mark">${svg("plane",42)}</span><h1>이청 Trip</h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div><div class="cinematic-actions"><button class="cinematic-primary" data-act="start">여행 시작하기</button><a class="cinematic-secondary" data-account-link href="account.html">로그인 · 회원가입</a><button type="button" class="cinematic-skip" data-act="exploreCinematic">둘러보기 ${svg("forward",16)}</button>${cinematicControls()}</div></section><div class="welcome-intro" id="cinematic-explore">
         <h1 data-member-title>다음 여행을 준비해 볼까요?</h1>
         <p>일정표, 준비물, 경비를<br>여행별로 한곳에 모아 보세요.</p>
         ${memberLinks()}
