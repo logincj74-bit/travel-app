@@ -1,0 +1,3 @@
+# v0.6.33 — diary photo removal
+- Added explicit red-tinted 사진 삭제 button below selected photo, with confirmation. Draft attachment only is cleared, blob URL released, editor restored; writing/place/date/font/alignment unchanged. Existing saved entry stays intact unless replacement photo and Save succeed. Cancel restores saved reading view. Original device photo library untouched. Existing photo-required diary rule retained.
+- Added regression tests for attachment-only mutation, busy guard, saved entry preservation and UI wiring. Real iPhone camera/tap verification remains pending. No DB/RLS/RPC/auth changes.
