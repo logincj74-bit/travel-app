@@ -181,7 +181,7 @@
     const safePhoto = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(view.photo || '') ? view.photo : '';
     const lines = view.lines.map(line => '<div class="journal-line">' + escape(line.line) + '<small>' + escape(line.name) + '</small></div>').join('');
     const byDay = '<form id="note-date">' + field('날짜',input('day',day,'date','required')) + button('날짜 보기') + '</form>';
-    content.innerHTML = '<p><a href="shared.html">함께 또 같이 여행</a>' +
+    content.innerHTML = '<p><a href="shared.html">함께 여행</a>' +
       (view.room ? ' · <a href="groups.html?room=' + encodeURIComponent(view.room) + '">모임으로 돌아가기</a>' : '') + '</p>' +
       '<section class="premium-landscape premium-trip-hero trip-cover-hero"><span class="premium-eyebrow">'+escape(audienceName[view.audience])+'</span><h2>'+escape(view.title)+'</h2><p class="trip-cover-date"><span aria-hidden="true">▦</span> '+escape(periodLabel(tripPeriod?.start,tripPeriod?.end)||sharedTripDateLabel(view.items,completion?.planned_end))+'</p><p>함께 만드는 여행 기록</p>'+coverMarkup(cover)+'</section><p class="trip-cover-status" role="status" aria-live="polite"></p>' +
       periodPanel(view) + completionMarkup() + '<section aria-label="공동 여행 바로가기"><div class="grid2">'+Object.entries(views).map(([key,label])=>'<button type="button" class="btn line" data-view="'+key+'">'+label+'</button>').join('')+'</div></section>' +
@@ -324,7 +324,7 @@
       form('create',field('여행 이름', input('title',localTrip?.dest,'text','required maxlength="100"')) +
         field('누구와 공유하나요?','<select name="audience" required><option value="">선택해 주세요</option><option value="family">가족여행 · 초대한 가족만</option><option value="friends">친구여행 · 초대한 친구만</option></select>') +
         periodFields(localTrip?.start||'',localTrip?.end||'',false)+button('공유 여행 만들기')),'shared-create-panel') +
-      section('함께 또 같이 여행', '<div id="shared-trip-list"></div>','shared-current-panel') +
+      section('진행 중 · 예정', '<div id="shared-trip-list"></div>','shared-current-panel') +
       '<section id="shared-storage-panel"><div id="shared-archive-list"></div>'+manager.trashLink+'</section>';
     await showList();
   }

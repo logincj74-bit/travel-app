@@ -80,3 +80,4 @@
 | v0.6.45 | 서버 변경 없음. 정의 내보내기 SQL과 이 문서 추가 | `EXPORT-SERVER-DEFINITIONS.sql` |
 | v0.6.46 | 서버 변경 없음 (로그인 화면 사진 8장 추가) | 없음 |
 | v0.6.47 | 서버 변경 없음 (앱 아이콘을 위치 핀 풍경 그림으로 교체) | 없음 |
+| v0.6.48 | 서버 변경 없음 (내 여행 아래로 함께 여행 · 길동무 메뉴 정리. 기존 조회 함수 `travel_shared_action`(list), `travel_trip_completion`(list)을 홈에서도 읽음) | 없음 |

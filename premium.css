@@ -251,3 +251,13 @@ html[data-theme="dark"] .premium-app .illustrated-empty{color:var(--text)}
 #my-groups-cover>[data-group-cover-input][hidden]{display:none!important}
 
 .invite-share-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}.invite-share-actions button{min-width:0;font-size:14px;min-height:44px}.invite-share-actions button:last-child{background:#fee500;color:#392020;border-color:#e5cc00}
+/* v0.6.48: 내 여행 하위 메뉴(나의 여행 · 함께 여행 · 길동무)와 함께 여행·길동무 화면의 아래 메뉴 */
+.trip-subnav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;margin:4px 0 14px;background:var(--deep,#EDE9DF);border:1px solid var(--line,#E1DDD1);border-radius:16px}
+.trip-subnav a{position:relative;display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:0 4px;border-radius:12px;font-size:15px;font-weight:700;color:var(--muted,#58675C);text-decoration:none;white-space:nowrap}
+.trip-subnav a[aria-current="page"]{background:var(--accent,#234B37);color:var(--on-accent,#FFFDF8);box-shadow:0 2px 8px #0000001a}
+.trip-subnav a:focus-visible{outline:2px solid var(--accent,#234B37);outline-offset:2px}
+.trip-subnav-dot{min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#C6452F;color:#fff;font-size:11px;font-weight:800;line-height:19px;text-align:center}
+.trip-subnav-dot[hidden]{display:none}
+.premium-app .shared-now{border-color:var(--premium-gold,#C5A16A)}
+body.with-trip-tabs main{padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+.trip-page-tabs .tabs{z-index:20}
