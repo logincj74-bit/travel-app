@@ -21,10 +21,12 @@
   let themeTimer;
   const themeStatus = () => '자동 · ' + (theme.mode === 'dark' ? '어두운 화면' : '밝은 화면');
   const themeIcon = () => svg(theme.mode === 'dark' ? 'moon' : 'sun', 19);
+  // 시작 화면(비회원)은 사진이 맨 위까지 이어지도록 브라우저 상단 색을 어두운 포레스트 톤으로 맞춰요.
+  function syncBarColor(){const guest=document.getElementById('app')?.classList.contains('guest-app');document.querySelector('meta[name="theme-color"]').content=guest?'#1C2E25':(theme.mode==='dark'?'#202724':'#F3F1E9');}
   function applyTheme() {
     theme = seasonalTheme();
     document.documentElement.dataset.theme = theme.mode;
-    document.querySelector('meta[name="theme-color"]').content = theme.mode === 'dark' ? '#202724' : '#F3F1E9';
+    syncBarColor();
     document.querySelectorAll('[data-theme-status]').forEach(node => { node.textContent = themeStatus(); });
     document.querySelectorAll('[data-theme-hours]').forEach(node => { node.textContent = theme.hours; });
     document.querySelectorAll('[data-theme-icon]').forEach(node => { node.innerHTML = themeIcon(); });
@@ -230,7 +232,7 @@
   function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
   function vWelcome() {
     return `<div class="welcome"><div class="photo-stage welcome-stage" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div>
-      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.29" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><svg class="welcome-mountain" viewBox="0 0 80 26" aria-hidden="true"><path d="M2 24 22 8 30 15 40 2 55 16 61 11 78 24 M30 15 40 2 44 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}</div></section></div></div>`;
+      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.30" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}</div></section></div></div>`;
   }
 
   function stepHead(step, back) {
@@ -623,7 +625,7 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.29 · 개인 여행 데이터는 이 기기에 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.30 · 개인 여행 데이터는 이 기기에 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -1193,6 +1195,7 @@
     const html = routes[route]();
     const home = homeRoute();
     $app.className = (html.includes('class="tabs"') ? 'with-nav ' : '') + 'premium-app' + (!memberSession?' guest-app':'');
+    syncBarColor();
     if(!memberSession){$app.innerHTML=html;diary.mount(null);mountCinematic();lastRoute=route;window.scrollTo(0,0);return;}
     const markup = `<nav class="travel-controls" aria-label="화면 이동">
       <button type="button" data-history="-1" ${position === 0 ? 'disabled' : ''}>${svg('back', 17)}<span>뒤로</span></button>

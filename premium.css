@@ -152,3 +152,10 @@
 .guest-app .welcome-refined .welcome-copy .welcome-mountain{color:#fff;filter:drop-shadow(0 1px 3px #000)}
 .guest-app .welcome-refined .welcome-brand-icon{width:clamp(76px,20vw,104px);filter:drop-shadow(0 3px 8px #0005)}
 @media(max-height:480px) and (orientation:landscape){.guest-app .welcome-refined .welcome-copy{gap:5px;padding:4px}.guest-app .welcome-refined .welcome-brand-icon{width:64px}.guest-app .welcome-refined .welcome-copy::before{inset:-8px -12px;filter:blur(6px)}}
+
+/* v0.6.30: welcome polish — readable login button, darker foot for credit, no top band, gold kicker, fewer stacked marks. */
+.guest-app .welcome-stage>.cinematic-shade{background:linear-gradient(180deg,rgba(14,24,19,.55) 0,rgba(14,24,19,0) 16%,rgba(14,24,19,0) 52%,rgba(14,24,19,.42) 76%,rgba(14,24,19,.72) 100%)}
+.guest-app .welcome-refined .cinematic-secondary{background:rgba(35,75,55,.66);border:1px solid rgba(255,253,248,.72);color:#fffdf8;backdrop-filter:none;-webkit-backdrop-filter:none;text-shadow:none}
+.guest-app .welcome-refined .welcome-copy .cinematic-kicker{color:#E3C893!important}
+.guest-app .welcome-refined .welcome-brand-icon{filter:drop-shadow(0 0 1.5px rgba(35,75,55,.95)) drop-shadow(0 6px 16px rgba(0,0,0,.5))}
+.guest-app .welcome-refined .photo-credit{opacity:1;text-shadow:0 1px 3px #000,0 0 10px #000b}
