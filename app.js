@@ -199,11 +199,47 @@
     $app.querySelectorAll('[data-member-title]').forEach(a=>a.textContent=memberSession?'함께 떠나는 여행':'다음 여행을 준비해 볼까요?');
     $app.querySelectorAll('[data-signup-link]').forEach(a=>a.hidden=memberSession);
   }
+  const cinematicSource = 'https://upload.wikimedia.org/wikipedia/commons/transcoded/1/17/Heavy_Snowfall_in_a_Village_in_Bharmour_Region%2C_Chamba_District%2C_Himachal_Pradesh.webm/Heavy_Snowfall_in_a_Village_in_Bharmour_Region%2C_Chamba_District%2C_Himachal_Pradesh.webm.360p.webm';
+  const cinematicCredit = '<a class="cinematic-credit" href="https://commons.wikimedia.org/wiki/File:Heavy_Snowfall_in_a_Village_in_Bharmour_Region,_Chamba_District,_Himachal_Pradesh.webm" target="_blank" rel="noopener noreferrer">영상: Rajani Gairshail</a> · <a class="cinematic-credit" href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>';
+  function cinematicSeason(date=new Date()){const m=Number(new Intl.DateTimeFormat('en-US',{month:'numeric',timeZone:'Asia/Seoul'}).format(date));return m===12||m<=2?'winter':m<=5?'spring':m<=8?'summer':'autumn';}
+  function cinematicLayer(){
+    const season=cinematicSeason();
+    return '<div class="cinematic-media" aria-hidden="true" data-season="'+season+'">'+(season==='winter'?'<video class="cinematic-video" muted loop playsinline webkit-playsinline preload="none" poster="premium-landscape.svg" data-source="premium-winter.mp4" data-fallback="'+cinematicSource+'"></video>':'')+'</div>';
+  }
+  function cinematicControls(){
+    return cinematicSeason()==='winter'?'<div class="cinematic-tools"><button type="button" data-motion-toggle aria-label="배경 영상 재생 또는 정지" aria-pressed="false">영상 재생</button><span>'+cinematicCredit+'</span></div>':'';
+  }
+  let motionCleanup=()=>{};
+  function mountCinematic(){
+    motionCleanup();
+    const videos=[...$app.querySelectorAll('.cinematic-video')],cleanups=[];
+    for(const video of videos){
+      const container=video.closest('[data-cinematic]');
+      if(!container)continue;
+      const toggle=container.querySelector('[data-motion-toggle]');
+      const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+      let visible=true,manual=false,blocked=false,fallback=false,disposed=false;
+      let paused=false;try{paused=localStorage.getItem('travel-premium-motion')==='off';}catch{}
+      const sync=()=>{if(toggle){toggle.textContent=video.paused?'영상 재생':'영상 정지';toggle.setAttribute('aria-pressed',String(!video.paused));}};
+      const load=()=>{if(!video.getAttribute('src')){video.muted=true;video.defaultMuted=true;video.src=video.dataset.source;}};
+      const run=()=>{if(disposed||!visible||document.hidden||paused||blocked||(!manual&&(reduced.matches||navigator.connection?.saveData))){video.pause();sync();return;}load();const play=video.play();if(play?.catch)play.catch(()=>sync());};
+      const failure=()=>{if(disposed)return;if(!fallback&&video.dataset.fallback){fallback=true;video.src=video.dataset.fallback;run();}else{blocked=true;video.pause();sync();}};
+      const playing=()=>{video.classList.add('is-playing');sync();};
+      video.addEventListener('error',failure);video.addEventListener('playing',playing);video.addEventListener('pause',sync);
+      const click=()=>{paused=!video.paused;manual=!paused;blocked=false;try{localStorage.setItem('travel-premium-motion',paused?'off':'on');}catch{}run();};
+      toggle?.addEventListener('click',click);
+      document.addEventListener('visibilitychange',run);reduced.addEventListener?.('change',run);
+      const observer='IntersectionObserver'in window?new IntersectionObserver(entries=>{visible=entries.some(e=>e.isIntersecting);run();},{threshold:.15}):null;
+      if(observer){visible=false;observer.observe(container);}else run();
+      cleanups.push(()=>{disposed=true;observer?.disconnect();document.removeEventListener('visibilitychange',run);reduced.removeEventListener?.('change',run);toggle?.removeEventListener('click',click);video.removeEventListener('error',failure);video.removeEventListener('playing',playing);video.removeEventListener('pause',sync);video.pause();video.removeAttribute('src');video.load();});
+    }
+    motionCleanup=()=>cleanups.forEach(fn=>fn());
+  }
   function vWelcome() {
     return `<div class="welcome">
       ${brand(false)}
       ${inviteBanner}
-      <div class="welcome-intro"><section class="premium-landscape premium-welcome-hero"><span class="premium-eyebrow">ICHEONG TRIP</span><h1>함께 떠나고,<br>오래 남기는 여행 기록.</h1></section>
+      <section class="cinematic-welcome" data-cinematic>${cinematicLayer()}<div class="cinematic-shade"></div><div class="cinematic-brand"><span class="cinematic-mark">${svg("plane",42)}</span><h1>이청 Trip</h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div><div class="cinematic-actions"><button class="cinematic-primary" data-act="start">여행 시작하기</button><a class="cinematic-secondary" data-account-link href="account.html">로그인 · 회원가입</a><button type="button" class="cinematic-skip" data-act="exploreCinematic">둘러보기 ${svg("forward",16)}</button>${cinematicControls()}</div></section><div class="welcome-intro" id="cinematic-explore">
         <h1 data-member-title>다음 여행을 준비해 볼까요?</h1>
         <p>일정표, 준비물, 경비를<br>여행별로 한곳에 모아 보세요.</p>
         ${memberLinks()}
@@ -297,7 +333,7 @@
       ${brand()}
       ${inviteBanner}
       <div class="between dashboard-title"><div><span class="premium-eyebrow">YOUR JOURNEY</span><h1>여행 홈</h1></div><div class="inline-tools"><button class="link" data-act="editTrip">여행 편집</button><a class="link" href="#/my">여행 바꾸기</a></div></div>
-      <section class="hero dashboard-hero premium-landscape">
+      <section class="hero dashboard-hero premium-landscape cinematic-home" data-cinematic>${cinematicLayer()}<div class="cinematic-shade"></div>
         <div class="between" style="align-items:flex-start">
           <div class="col" style="gap:4px">
             <span class="pill">${t.kind === 'home' ? '국내' : '해외'} · ${t.people}명</span>
@@ -306,7 +342,7 @@
           </div>
           <div style="text-align:right"><div style="font-size:30px;font-weight:900;letter-spacing:-0.02em;line-height:1">${dday(t) || '-'}</div></div>
         </div>
-        <div class="stages">${names.map((nm, i) => `<div class="${i === si ? 'on' : i < si ? 'past' : ''}">${nm}</div>`).join('')}</div>
+        <div class="stages">${names.map((nm, i) => `<div class="${i === si ? 'on' : i < si ? 'past' : ''}">${nm}</div>`).join('')}</div>${cinematicControls()}
       </section>
       <div class="premium-home-actions"><a class="btn primary" href="#/trip">여행 일정 보기 ${svg("forward",18)}</a><button class="btn line" data-act="finishTrip">여행 마무리</button></div>
       ${memberLinks()}
@@ -1136,6 +1172,7 @@
 
   let lastRoute = '';
   function render() {
+    motionCleanup();motionCleanup=()=>{};
     reconcileTrips();
     const route = currentRoute();
     if(!['/trip','/money','/kit','/apps','/diary'].includes(route))viewingArchive=null;
@@ -1152,6 +1189,7 @@
     showMemberSession();
     void refreshInviteCount();
     diary.mount($app.querySelector('#diary-view'));
+    mountCinematic();
     if (route !== lastRoute) {
       document.querySelector('.sheet-bg')?.remove();
       window.scrollTo(0, 0);
@@ -1171,6 +1209,7 @@
     render();
   }
 
+  $app.addEventListener('click',event=>{if(event.target.closest('[data-act="exploreCinematic"]')){event.preventDefault();event.stopImmediatePropagation();document.querySelector('#cinematic-explore')?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}},true);
   let gesture = null;
   let suppressClickUntil = 0;
   $app.addEventListener('click', (event) => {
