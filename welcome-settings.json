@@ -129,6 +129,54 @@
       "season": "all",
       "orientation": "portrait",
       "enabled": true
+    },
+    {
+      "id": "photos/all-03.jpg",
+      "season": "all",
+      "orientation": "portrait",
+      "enabled": true
+    },
+    {
+      "id": "photos/all-04.jpg",
+      "season": "all",
+      "orientation": "portrait",
+      "enabled": true
+    },
+    {
+      "id": "photos/all-05.jpg",
+      "season": "all",
+      "orientation": "portrait",
+      "enabled": true
+    },
+    {
+      "id": "photos/all-06.jpg",
+      "season": "all",
+      "orientation": "portrait",
+      "enabled": true
+    },
+    {
+      "id": "photos/all-07.jpg",
+      "season": "all",
+      "orientation": "portrait",
+      "enabled": true
+    },
+    {
+      "id": "photos/all-08.jpg",
+      "season": "all",
+      "orientation": "portrait",
+      "enabled": true
+    },
+    {
+      "id": "photos/all-09.jpg",
+      "season": "all",
+      "orientation": "portrait",
+      "enabled": true
+    },
+    {
+      "id": "photos/all-10.jpg",
+      "season": "all",
+      "orientation": "portrait",
+      "enabled": true
     }
   ]
 }

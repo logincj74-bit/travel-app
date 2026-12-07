@@ -133,6 +133,54 @@
       "width": 1110,
       "height": 1700,
       "orientation": "portrait"
+    },
+    {
+      "file": "photos/all-03.jpg",
+      "width": 1125,
+      "height": 1366,
+      "orientation": "portrait"
+    },
+    {
+      "file": "photos/all-04.jpg",
+      "width": 1125,
+      "height": 1355,
+      "orientation": "portrait"
+    },
+    {
+      "file": "photos/all-05.jpg",
+      "width": 1125,
+      "height": 1356,
+      "orientation": "portrait"
+    },
+    {
+      "file": "photos/all-06.jpg",
+      "width": 1125,
+      "height": 1353,
+      "orientation": "portrait"
+    },
+    {
+      "file": "photos/all-07.jpg",
+      "width": 1125,
+      "height": 1346,
+      "orientation": "portrait"
+    },
+    {
+      "file": "photos/all-08.jpg",
+      "width": 1125,
+      "height": 1359,
+      "orientation": "portrait"
+    },
+    {
+      "file": "photos/all-09.jpg",
+      "width": 1125,
+      "height": 1345,
+      "orientation": "portrait"
+    },
+    {
+      "file": "photos/all-10.jpg",
+      "width": 1125,
+      "height": 1349,
+      "orientation": "portrait"
     }
   ]
 }
