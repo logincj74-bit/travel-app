@@ -699,6 +699,7 @@
   function clearMember() {
     authEpoch++;
     const changed=memberSession || !authReady;
+    diary.mount(null);
     memberSession=false; authReady=true; accountId=null; operatorAccess=false; inviteCount=0;
     store={trips:[],currentId:null}; viewingArchive=null; draft=null;
     document.querySelector('.sheet-bg')?.remove();
@@ -729,7 +730,8 @@
       if(epoch!==authEpoch || accountId!==user.id)return;
       operatorAccess=!status.error && status.data?.operator===true;
       // Legacy records lack an owner. Only the verified operator may explicitly claim them.
-      if(operatorAccess && !localStorage.getItem(accountKey()) && localStorage.getItem(LEGACY_KEY)){
+      if(operatorAccess && !localStorage.getItem(accountKey()) && !localStorage.getItem(LEGACY_KEY+':migration-reviewed:'+accountId) && localStorage.getItem(LEGACY_KEY)){
+        localStorage.setItem(LEGACY_KEY+':migration-reviewed:'+accountId,'yes');
         if(confirm('이 기기에 이전 버전의 개인 여행 기록이 있습니다. 현재 운영자 계정에 복사하시겠어요? 원본은 삭제하지 않습니다.')){
           const old=JSON.parse(localStorage.getItem(LEGACY_KEY));
           if(Array.isArray(old?.trips)){save(old);render();}
@@ -737,7 +739,7 @@
       }
       const result=await client.rpc('travel_member_directory',{input:{action:'inbox'}});
       if(epoch===authEpoch && accountId===user.id){inviteCount=!result.error&&Array.isArray(result.data)?result.data.length:0;showInviteCount();showMemberSession();}
-    }catch{if(!memberSession)clearMember();}
+    }catch{clearMember();}
     finally{inviteRequest=false;}
   }
   function checkAuth(){
