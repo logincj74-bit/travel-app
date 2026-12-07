@@ -83,7 +83,7 @@
 
 /* Full-screen photo stage: the photograph fills the first screen edge to edge in its own colours.
    Only a light neutral shadow at the very top and bottom keeps the white text readable. */
-.photo-stage{--stage-pad:clamp(16px,4vw,32px);position:relative;isolation:isolate;display:flex;flex-direction:column;gap:16px;margin:-16px calc(-1 * var(--stage-pad)) 0;padding:16px var(--stage-pad) 22px;min-height:calc(100svh - 45px - 76px - var(--safe-b,0px));color:#fff}
+.photo-stage{--stage-pad:clamp(16px,4vw,32px);position:relative;isolation:isolate;display:flex;flex-direction:column;gap:16px;margin:-16px calc(-1 * var(--stage-pad)) 0;padding:16px var(--stage-pad) 22px;min-height:calc(100svh - 45px - 74px - var(--safe-b,0px));color:#fff}
 .welcome .photo-stage{margin-top:calc(-16px - var(--safe-t,0px));min-height:calc(100svh - 45px)}
 .photo-stage>.cinematic-media,.photo-stage>.cinematic-shade{position:absolute;inset:0;z-index:-1;pointer-events:none}
 .photo-stage>.cinematic-media{background:#2b2f2c url('premium-landscape.svg') center/cover no-repeat}
