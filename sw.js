@@ -1,16 +1,16 @@
 // 오프라인에서도 열리도록 앱 파일을 저장해 둬요.
 // 앱 파일을 고쳐서 다시 올릴 때는 VERSION 숫자를 하나 올리세요.
-const VERSION = 'v0.6.39';
+const VERSION = 'v0.6.40';
 const CACHE = 'travel-' + VERSION;
 const FILES = [
-  'invite-copy.js?v=0.6.39',
-  'diary-camera.jpg?v=0.6.39',
-  'journey-icons.svg?v=0.6.39', 'journey-scene.svg',
-  'welcome-brand.svg?v=0.6.39',
-  'welcome-photos.js?v=0.6.39', 'welcome-manager.js?v=0.6.39', 'welcome-settings.json', 'premium.css?v=0.6.39', 'premium-landscape.svg',
-  './', 'index.html', 'app.css?v=0.4.1', 'app.css?v=0.6.1', 'data.js?v=0.6.39', 'diary.js?v=0.6.39', 'app.js?v=0.6.39', 'manifest.webmanifest?v=0.6.39',
-  'account.html', 'account.css?v=0.6.3', 'account-native.js?v=0.6.39', 'auth-client.js?v=0.5.1', 'auth-client.js?v=0.6.7', 'operator.html', 'operator.js?v=0.6.39', 'page-nav.js?v=0.6.39', 'settlement-sms.js?v=0.6.39', 'shared.html', 'shared.css?v=0.6.39', 'shared.js?v=0.6.39', 'shared-expenses.js?v=0.6.39', 'shared-report.js?v=0.6.39', 'travel-pdf.js?v=0.6.39', 'place-links.js?v=0.6.9', 'supabase-2.120.0.js',
-  'groups.html', 'groups.css?v=0.6.39', 'groups.js?v=0.6.39', 'group-notifications.js?v=0.6.39',
+  'invite-copy.js?v=0.6.40',
+  'diary-camera.jpg?v=0.6.40',
+  'journey-icons.svg?v=0.6.40', 'journey-scene.svg',
+  'welcome-brand.svg?v=0.6.40',
+  'welcome-photos.js?v=0.6.40', 'welcome-manager.js?v=0.6.40', 'welcome-settings.json', 'premium.css?v=0.6.40', 'premium-landscape.svg',
+  './', 'index.html', 'app.css?v=0.4.1', 'app.css?v=0.6.1', 'data.js?v=0.6.40', 'diary.js?v=0.6.40', 'app.js?v=0.6.40', 'manifest.webmanifest?v=0.6.40',
+  'account.html', 'account.css?v=0.6.3', 'account-native.js?v=0.6.40', 'auth-client.js?v=0.5.1', 'auth-client.js?v=0.6.7', 'operator.html', 'operator.js?v=0.6.40', 'page-nav.js?v=0.6.40', 'settlement-sms.js?v=0.6.40', 'shared.html', 'shared.css?v=0.6.40', 'shared.js?v=0.6.40', 'shared-expenses.js?v=0.6.40', 'shared-report.js?v=0.6.40', 'travel-pdf.js?v=0.6.40', 'place-links.js?v=0.6.9', 'supabase-2.120.0.js',
+  'groups.html', 'groups.css?v=0.6.40', 'groups.js?v=0.6.40', 'group-notifications.js?v=0.6.40',
   'collection-manager.js?v=0.6.2', 'collection-manager.css?v=0.6.2',
   'icon-192.png?v=0.4.0', 'icon-512.png?v=0.4.0', 'icon-maskable-512.png?v=0.4.0', 'apple-touch-icon.png?v=0.4.0'
 ];

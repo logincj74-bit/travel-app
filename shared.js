@@ -127,6 +127,31 @@
     hero.onclick=e=>{const b=e.target.closest('[data-cover]');if(!b||pending)return;const action=b.dataset.cover;if(action==='delete'){if(confirm('대표 사진을 삭제할까요? 기존 일기 사진은 유지됩니다.'))void change('delete');}else hero.querySelector('[data-cover-input="'+action+'"]')?.click();};
     hero.onchange=e=>{if(e.target.matches('[data-cover-input]')&&e.target.files?.[0]){const file=e.target.files[0];e.target.value='';void change('save',file);}};
   }
+  let tripPeriod=null;
+  async function periodRpc(action,fields={},trip=active){
+    const {data,error}=await app.rpc('travel_trip_period',{input:{action,trip,...fields}});
+    if(error)throw error;return data;
+  }
+  function validPeriod(start,end){
+    const valid=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&!isNaN(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+    return valid(start)&&valid(end)&&start<=end;
+  }
+  function periodLabel(start,end){
+    if(!validPeriod(start,end))return '';
+    const days=Math.round((Date.parse(end)-Date.parse(start))/86400000)+1;
+    const fmt=d=>d.replaceAll('-','.');
+    return fmt(start)+(start===end?'':' ~ '+fmt(end))+' · '+(days===1?'당일 여행':(days-1)+'박 '+days+'일');
+  }
+  function periodFields(start='',end='',required=true){
+    return '<div class="trip-period-grid">'+field('여행 시작일',input('start',start,'date',required?'required':''))+field('여행 종료일',input('end',end,'date',required?'required':''))+'</div>';
+  }
+  function periodPanel(view){
+    if(!tripPeriod)return '';
+    const saved=validPeriod(tripPeriod.start,tripPeriod.end);
+    const warning=saved&&(view.items||[]).some(i=>i.kind==='plan'&&i.day&&(i.day<tripPeriod.start||i.day>tripPeriod.end))?'<p class="trip-period-warning">여행 기간을 벗어난 일정이 있어요. 공동 일정에서 확인해 주세요. 기존 일정 날짜는 그대로 유지됩니다.</p>':'';
+    if(!tripPeriod.owner)return warning;
+    return '<section class="trip-period-panel"><details id="trip-period-editor"'+(saved?'':' open')+'><summary>▦ '+(saved?'여행 날짜 수정':'여행 날짜 설정')+'</summary>'+form('period-save',periodFields(tripPeriod.start||'',tripPeriod.end||'')+button(saved?'변경된 여행 날짜 저장':'여행 날짜 저장'))+'</details><p id="trip-period-status" role="status" aria-live="polite"></p>'+warning+'</section>';
+  }
   function sharedTripDateLabel(items,plannedEnd){
     const valid=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&!isNaN(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
     const dates=(items||[]).filter(i=>i.kind==='plan'&&valid(i.day)).map(i=>i.day).sort();
@@ -149,8 +174,8 @@
       form('decline',input('member',r.id,'hidden')+button('신청 거절')) + '</article>').join('');
     content.innerHTML = '<p><a href="shared.html">함께 또 같이 여행</a>' +
       (view.room ? ' · <a href="groups.html?room=' + encodeURIComponent(view.room) + '">모임으로 돌아가기</a>' : '') + '</p>' +
-      '<section class="premium-landscape premium-trip-hero trip-cover-hero"><span class="premium-eyebrow">'+escape(audienceName[view.audience])+'</span><h2>'+escape(view.title)+'</h2><p class="trip-cover-date"><span aria-hidden="true">▦</span> '+escape(sharedTripDateLabel(view.items,completion?.planned_end))+'</p><p>함께 만드는 여행 기록</p>'+coverMarkup(cover)+'</section><p class="trip-cover-status" role="status" aria-live="polite"></p>' +
-      completionMarkup() + '<section aria-label="공동 여행 바로가기"><div class="grid2">'+Object.entries(views).map(([key,label])=>'<button type="button" class="btn line" data-view="'+key+'">'+label+'</button>').join('')+'</div></section>' +
+      '<section class="premium-landscape premium-trip-hero trip-cover-hero"><span class="premium-eyebrow">'+escape(audienceName[view.audience])+'</span><h2>'+escape(view.title)+'</h2><p class="trip-cover-date"><span aria-hidden="true">▦</span> '+escape(periodLabel(tripPeriod?.start,tripPeriod?.end)||sharedTripDateLabel(view.items,completion?.planned_end))+'</p><p>함께 만드는 여행 기록</p>'+coverMarkup(cover)+'</section><p class="trip-cover-status" role="status" aria-live="polite"></p>' +
+      periodPanel(view) + completionMarkup() + '<section aria-label="공동 여행 바로가기"><div class="grid2">'+Object.entries(views).map(([key,label])=>'<button type="button" class="btn line" data-view="'+key+'">'+label+'</button>').join('')+'</div></section>' +
       (view.owner && !view.room ? section('이 여행에만 초대', form('invite',field('초대할 사람 이름',input('label','','text','required maxlength="40"')) + button('초대 링크 만들기')) +
         '<div id="invite-link"></div><details><summary>참여 신청과 공유 중인 사람</summary>' + requests + members + invites + '</details>') : '') +
       '<section><button type="button" class="btn line" id="record-trash">공동 기록 휴지통</button></section>' +
@@ -206,7 +231,8 @@
       try { expenseData = await rpc('expenses'); } catch { expenseData = null; }
       try{completion=await completionRpc('get');}catch{completion=null;}
       try{cover=await coverRpc('get');}catch{cover=null;}
-      const signature = JSON.stringify([view,expenseData,completion,cover]);
+      try{tripPeriod=await periodRpc('get');}catch{tripPeriod=null;}
+      const signature = JSON.stringify([view,expenseData,completion,cover,tripPeriod]);
       if (force || signature !== lastView) { lastView = signature; renderTrip(view); }
     } catch {
       content.textContent='공유 여행을 볼 수 없어요. 여행 접근 권한과 인터넷 연결을 확인해 주세요.';
@@ -274,7 +300,7 @@
       content.innerHTML = section('받은 여행 초대', '<p>신청하면 여행장이 확인하고 승인한 뒤 이 여행을 볼 수 있어요.</p>' + form('join',button('참여 신청')));
       return;
     }
-    if (active) { await refresh(true); return; }
+    if (active) { await refresh(true); try{if(sessionStorage.getItem('travel-period-create-error')){sessionStorage.removeItem('travel-period-create-error');const status=content.querySelector('#trip-period-status');if(status)status.textContent='여행은 생성됐지만 날짜를 저장하지 못했어요. 날짜를 다시 설정해 주세요.';else say('여행은 생성됐지만 날짜 저장에 실패했어요.');}}catch{} return; }
     if (new URLSearchParams(location.search).has('trash')) { await manager.showTrash(); return; }
     let savedId;
     try { savedId = sessionStorage.getItem('travel-share-local'); sessionStorage.removeItem('travel-share-local'); } catch {}
@@ -286,7 +312,7 @@
       '<p>선택한 여행의 일정 이름·날짜·시작 시간과 준비물을 복사해요. 개인 일기와 경비는 복사하지 않아요.</p>' +
       form('create',field('여행 이름', input('title',localTrip?.dest,'text','required maxlength="100"')) +
         field('누구와 공유하나요?','<select name="audience" required><option value="">선택해 주세요</option><option value="family">가족여행 · 초대한 가족만</option><option value="friends">친구여행 · 초대한 친구만</option></select>') +
-        button('공유 여행 만들기')),'shared-create-panel') +
+        periodFields(localTrip?.start||'',localTrip?.end||'',false)+button('공유 여행 만들기')),'shared-create-panel') +
       section('함께 또 같이 여행', '<div id="shared-trip-list"></div>','shared-current-panel') +
       '<section id="shared-storage-panel"><div id="shared-archive-list"></div>'+manager.trashLink+'</section>';
     await showList();
@@ -333,7 +359,25 @@
         await refresh(true);
         return;
       }
-      if (action === 'create') fields.items = draft;
+      if (action === 'period-save') {
+        const status=content.querySelector('#trip-period-status');
+        if(!validPeriod(fields.start,fields.end)){status.textContent='종료일은 시작일과 같거나 이후여야 합니다.';return;}
+        try{
+          tripPeriod=await periodRpc('save',{start:fields.start,end:fields.end});
+          unsaved=false;await refresh(true);
+          const updated=content.querySelector('#trip-period-status');
+          if(updated)updated.textContent='여행 날짜를 저장했어요.';
+        }catch{status.textContent='여행 날짜를 저장하지 못했어요. 다시 시도해 주세요.';}
+        return;
+      }
+      let createPeriod=null;
+      if (action === 'create') {
+        if(fields.start||fields.end){
+          if(!validPeriod(fields.start,fields.end)){say('시작일과 종료일을 모두 입력하고 날짜 순서를 확인해 주세요.');return;}
+          createPeriod={start:fields.start,end:fields.end};
+        }
+        delete fields.start;delete fields.end;fields.items=draft;
+      }
       if (action === 'join') fields.token = inviteToken;
       if (action === 'edit') fields.done = fields.done === 'on';
       if (action === 'line' || action === 'photo') fields.day = day;
@@ -352,6 +396,10 @@
       if (action === 'expense-claim') claimAttempt = null;
       if (action === 'expense-save') expenseAttempt = null;
       if (action === 'create' || action === 'join') {
+        if(action==='create'&&createPeriod){
+          try{await periodRpc('save',createPeriod,result.id);}
+          catch{try{sessionStorage.setItem('travel-period-create-error','yes');}catch{}}
+        }
         if (action === 'join') sessionStorage.removeItem('travel-share-invite');
         location.assign(action === 'join' && !result.joined ? 'shared.html?pending=1' :
           'shared.html?trip=' + encodeURIComponent(result.id));
