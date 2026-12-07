@@ -172,6 +172,15 @@
   }
 
   const manager = window.createCollectionManager({ kind:'trip', content, say, refresh: showList });
+  function reorderSharedTripSections(root, hasOngoing) {
+    const create=root.querySelector('#shared-create-panel');
+    const current=root.querySelector('#shared-current-panel');
+    if(!create||!current||create.parentNode!==current.parentNode)return;
+    const first=hasOngoing?current:create;
+    const second=hasOngoing?create:current;
+    if(first.nextElementSibling!==second)first.parentNode.insertBefore(first,second);
+  }
+
   async function showList() {
     const trips = await rpc('list');
     const list = document.querySelector('#shared-trip-list');
@@ -184,16 +193,21 @@
       return entry.replace('<div class="collection-actions">','<div class="collection-actions"><button type="button" class="btn line trip-finish-shortcut" data-list-completion="'+(done(t)?'reopen':'finish')+'" data-trip-id="'+escape(t.id)+'">'+(done(t)?'여행 다시 시작':'여행 마무리')+'</button>');
     }).join('');
     const ongoing=trips.filter(t=>!done(t)),archive=trips.filter(done);
-    const wasOpen=list.querySelector('#shared-archive-panel')?.open;
-    list.innerHTML=(ongoing.length?entries(ongoing):'<p>진행 중인 여행이 없어요.</p>')+'<details id="shared-archive-panel"'+(wasOpen?' open':'')+'><summary>공동 여행 보관함 ('+archive.length+')</summary>'+(archive.length?entries(archive):'<p>아직 완료한 여행이 없어요.</p>')+'</details>';
-    list.querySelectorAll('[data-list-completion]').forEach(button=>button.onclick=async()=>{
+    const archiveRoot=document.querySelector('#shared-archive-list');
+    const wasOpen=(archiveRoot||list).querySelector('#shared-archive-panel')?.open;
+    const archiveMarkup='<details id="shared-archive-panel"'+(wasOpen?' open':'')+'><summary>공동 여행 보관함 ('+archive.length+')</summary>'+(archive.length?entries(archive):'<p>아직 완료한 여행이 없어요.</p>')+'</details>';
+    list.innerHTML=ongoing.length?entries(ongoing):'<p>진행 중인 여행이 없어요.</p>';
+    if(archiveRoot)archiveRoot.innerHTML=archiveMarkup;else list.insertAdjacentHTML('beforeend',archiveMarkup);
+    reorderSharedTripSections(content,ongoing.length>0);
+    const completionButtons=()=>[...list.querySelectorAll('[data-list-completion]'),...(archiveRoot?[...archiveRoot.querySelectorAll('[data-list-completion]')]:[])];
+    completionButtons().forEach(button=>button.onclick=async()=>{
       const action=button.dataset.listCompletion;
       if(!confirm(action==='finish'?'여행을 마무리하고 보관함에 옮길까요? 일정, 사진, 일기, 경비와 정산 기록은 그대로 유지됩니다.':'보관한 여행을 다시 시작할까요?'))return;
-      const buttons=[...list.querySelectorAll('[data-list-completion]')];buttons.forEach(b=>b.disabled=true);
+      const buttons=completionButtons();buttons.forEach(b=>b.disabled=true);
       try{
         await completionRpc(action,{trip:button.dataset.tripId});
         await showList();
-        if(action==='finish'){const panel=list.querySelector('#shared-archive-panel');if(panel)panel.open=true;}
+        if(action==='finish'){const panel=(archiveRoot||list).querySelector('#shared-archive-panel');if(panel)panel.open=true;}
         say(action==='finish'?'여행을 보관함에 옮겼어요.':'여행을 다시 시작했어요.');
       }catch{say('여행 상태를 변경하지 못했어요. 권한과 연결 상태를 확인해 주세요.',true);}
       finally{buttons.forEach(b=>b.disabled=false);}
@@ -230,8 +244,9 @@
       '<p>선택한 여행의 일정 이름·날짜·시작 시간과 준비물을 복사해요. 개인 일기와 경비는 복사하지 않아요.</p>' +
       form('create',field('여행 이름', input('title',localTrip?.dest,'text','required maxlength="100"')) +
         field('누구와 공유하나요?','<select name="audience" required><option value="">선택해 주세요</option><option value="family">가족여행 · 초대한 가족만</option><option value="friends">친구여행 · 초대한 친구만</option></select>') +
-        button('공유 여행 만들기'))) +
-      section('함께 또 같이 여행', '<div id="shared-trip-list"></div>' + manager.trashLink);
+        button('공유 여행 만들기')),'shared-create-panel') +
+      section('함께 또 같이 여행', '<div id="shared-trip-list"></div>','shared-current-panel') +
+      '<section id="shared-storage-panel"><div id="shared-archive-list"></div>'+manager.trashLink+'</section>';
     await showList();
   }
 
