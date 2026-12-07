@@ -117,9 +117,49 @@
   let nextSettingsCheck = 0;
   const manager = window.createCollectionManager({ kind:'group', content, say, refresh: () => refreshList(true) });
 
+  let groupCoverKey='';
+  function groupCoverMarkup(photo){
+    const safe=/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo||'')?photo:'';
+    return (safe?'<img class="trip-cover-image" src="'+safe+'" alt="내 모임 대표 사진">':'')+
+      '<div class="trip-cover-controls"><button type="button" data-group-cover="camera">사진 촬영</button><button type="button" data-group-cover="library">'+(safe?'사진 변경':'사진 첨부')+'</button>'+(safe?'<button type="button" data-group-cover="delete">사진 삭제</button>':'')+'</div><input hidden type="file" accept="image/*" capture="environment" data-group-cover-input="camera"><input hidden type="file" accept="image/*" data-group-cover-input="library">';
+  }
+  function readGroupCover(){
+    try{return groupCoverKey?localStorage.getItem(groupCoverKey)||'':'';}catch{return '';}
+  }
+  function encodeGroupCover(file){
+    return new Promise((resolve,reject)=>{
+      const url=URL.createObjectURL(file),img=new Image();
+      img.onerror=()=>{URL.revokeObjectURL(url);reject(Error('unsupported photo'));};
+      img.onload=()=>{try{
+        const ratio=Math.min(1,1280/Math.max(img.naturalWidth,img.naturalHeight));
+        const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio));
+        const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+        let photo=canvas.toDataURL('image/jpeg',.85);if(photo.length>1000000)photo=canvas.toDataURL('image/jpeg',.65);
+        if(photo.length>1000000)throw Error('photo too large');resolve(photo);
+      }catch(e){reject(e);}finally{URL.revokeObjectURL(url);}};
+      img.src=url;
+    });
+  }
+  function bindGroupCover(){
+    const hero=content.querySelector('#my-groups-cover'),notice=content.querySelector('#my-groups-cover-status');if(!hero||!notice||!groupCoverKey)return;
+    let working=false;
+    const update=async(file,remove=false)=>{
+      if(working)return;working=true;hero.querySelectorAll('button').forEach(b=>b.disabled=true);notice.textContent='처리 중…';
+      try{
+        if(remove)localStorage.removeItem(groupCoverKey);
+        else localStorage.setItem(groupCoverKey,await encodeGroupCover(file));
+        hero.querySelectorAll('.trip-cover-image,.trip-cover-controls,[data-group-cover-input]').forEach(n=>n.remove());
+        hero.insertAdjacentHTML('beforeend',groupCoverMarkup(readGroupCover()));
+        notice.textContent=remove?'대표 사진을 삭제했어요.':'대표 사진을 저장했어요.';
+      }catch{notice.textContent='사진을 저장하거나 삭제하지 못했어요. 저장 공간과 사진 형식을 확인해 주세요.';}
+      finally{working=false;hero.querySelectorAll('button').forEach(b=>b.disabled=false);}
+    };
+    hero.onclick=e=>{const b=e.target.closest('[data-group-cover]');if(!b||working)return;const action=b.dataset.groupCover;if(action==='delete'){if(confirm('내 모임 대표 사진을 삭제할까요?'))void update(null,true);}else hero.querySelector('[data-group-cover-input="'+action+'"]')?.click();};
+    hero.onchange=e=>{if(e.target.matches('[data-group-cover-input]')&&e.target.files?.[0]){const file=e.target.files[0];e.target.value='';void update(file);}};
+  }
   function showList() {
     content.innerHTML = '<section id="direct-inbox" class="group-section" tabindex="-1" hidden></section>' +
-      '<section class="premium-landscape premium-group-hero"><span class="premium-eyebrow">TOGETHER WE GO</span><h2>함께 또 같이 여행</h2><p>좋은 사람들과, 더 특별한 여정을.</p></section><section class="group-section"><h2>진행 중인 모임</h2><div id="group-list"></div><div id="group-pending"></div></section>' +
+      '<section id="my-groups-cover" class="premium-landscape premium-group-hero trip-cover-hero"><span class="premium-eyebrow">TOGETHER WE GO</span><h2>함께 또 같이 여행</h2><p>좋은 사람들과, 더 특별한 여정을.</p>'+groupCoverMarkup(readGroupCover())+'</section><p id="my-groups-cover-status" class="trip-cover-status" role="status" aria-live="polite"></p><section class="group-section"><h2>진행 중인 모임</h2><div id="group-list"></div><div id="group-pending"></div></section>' +
       '<section class="premium-create"><details><summary>＋ 새 모임 만들기</summary>' +
       actionForm('create', field('모임 이름','title',80) + field('내가 쓸 이름','label',40), '새 모임 만들기') + '</details></section>' +
       '<section><details id="group-archive-panel"><summary>모임 보관함 (<span id="archive-count">0</span>)</summary><div id="group-archive"></div></details></section>'+notifications.settingsMarkup() + '<section>'+manager.trashLink+'</section>';
@@ -721,7 +761,9 @@
       }
     } else {
       if (params.has('trash')) { await manager.showTrash(); return; }
+      groupCoverKey='travel-my-groups-cover:'+data.user.id;
       showList();
+      bindGroupCover();
       notifications.attach();
       void notifications.prepare().catch(() => {});
       if (params.has('alerts')) document.querySelector('#group-alert-settings').open = true;
