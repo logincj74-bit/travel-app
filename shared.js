@@ -97,6 +97,36 @@
   let completion=null;
   async function completionRpc(action,fields={}){const {data,error}=await app.rpc('travel_trip_completion',{input:{action,trip:active,...fields}});if(error)throw error;return data;}
   function completionMarkup(){if(!completion)return '';return '<section class="completion-panel"><p><strong>'+(completion.completed_at?'여행 완료 · 보관 중':'진행 중인 여행')+'</strong>'+(completion.planned_end?' · 종료일 '+escape(completion.planned_end):'')+'</p>'+(completion.owner?'<details><summary>여행 마무리 설정</summary><label>여행 종료일<input id="completion-date" type="date" value="'+escape(completion.planned_end||'')+'"></label><button type="button" class="btn line" data-completion="end-date">종료일 저장</button><button type="button" class="btn primary" data-completion="'+(completion.completed_at?'reopen':'finish')+'">'+(completion.completed_at?'여행 다시 시작':'여행 마무리 · 보관')+'</button></details>':'')+'</section>';}
+  let cover=null;
+  async function coverRpc(action,photo){
+    const {data,error}=await app.rpc('travel_trip_cover',{input:{action,trip:active,photo}});
+    if(error)throw error;return data;
+  }
+  function coverMarkup(value){
+    const photo=/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value?.photo||'')?value.photo:'';
+    return (photo?'<img class="trip-cover-image" src="'+photo+'" alt="공동 여행 대표 사진">':'')+
+      (value?.owner?'<div class="trip-cover-controls"><button type="button" data-cover="camera">사진 촬영</button><button type="button" data-cover="library">'+(photo?'사진 변경':'사진 추가')+'</button>'+(photo?'<button type="button" data-cover="delete">사진 삭제</button>':'')+'</div><input hidden type="file" accept="image/*" capture="environment" data-cover-input="camera"><input hidden type="file" accept="image/*" data-cover-input="library">':'');
+  }
+  function bindCover(){
+    const hero=content.querySelector('.trip-cover-hero');if(!hero)return;
+    const status=hero.nextElementSibling;
+    async function change(action,file){
+      if(pending)return;pending=true;
+      hero.querySelectorAll('button').forEach(b=>b.disabled=true);
+      status.textContent='처리 중…';
+      try{
+        const photo=file?await compressPhoto(file):undefined;
+        if(photo&&photo.length>1000000)throw Error('photo too large');
+        cover=await coverRpc(action,photo);
+        hero.querySelectorAll('.trip-cover-image,.trip-cover-controls,[data-cover-input]').forEach(n=>n.remove());
+        hero.insertAdjacentHTML('afterbegin',coverMarkup(cover));
+        status.textContent=action==='delete'?'대표 사진을 삭제했어요.':'대표 사진을 저장했어요.';
+      }catch{status.textContent='대표 사진을 변경하지 못했어요. 다시 시도해 주세요.';}
+      finally{pending=false;hero.querySelectorAll('button').forEach(b=>b.disabled=false);}
+    }
+    hero.onclick=e=>{const b=e.target.closest('[data-cover]');if(!b||pending)return;const action=b.dataset.cover;if(action==='delete'){if(confirm('대표 사진을 삭제할까요? 기존 일기 사진은 유지됩니다.'))void change('delete');}else hero.querySelector('[data-cover-input="'+action+'"]')?.click();};
+    hero.onchange=e=>{if(e.target.matches('[data-cover-input]')&&e.target.files?.[0]){const file=e.target.files[0];e.target.value='';void change('save',file);}};
+  }
   function renderTrip(view) {
     const ownLine = view.lines.find(line => line.mine);
     const safePhoto = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(view.photo || '') ? view.photo : '';
@@ -109,7 +139,7 @@
       form('decline',input('member',r.id,'hidden')+button('신청 거절')) + '</article>').join('');
     content.innerHTML = '<p><a href="shared.html">함께 또 같이 여행</a>' +
       (view.room ? ' · <a href="groups.html?room=' + encodeURIComponent(view.room) + '">모임으로 돌아가기</a>' : '') + '</p>' +
-      '<section class="premium-landscape premium-trip-hero"><span class="premium-eyebrow">'+escape(audienceName[view.audience])+'</span><h2>'+escape(view.title)+'</h2><p>'+(completion?.planned_end?'종료일 '+escape(completion.planned_end):'함께 만드는 여행 기록')+'</p></section>' +
+      '<section class="premium-landscape premium-trip-hero trip-cover-hero">'+coverMarkup(cover)+'<span class="premium-eyebrow">'+escape(audienceName[view.audience])+'</span><h2>'+escape(view.title)+'</h2><p>'+(completion?.planned_end?'종료일 '+escape(completion.planned_end):'함께 만드는 여행 기록')+'</p></section><p class="trip-cover-status" role="status" aria-live="polite"></p>' +
       completionMarkup() + '<section aria-label="공동 여행 바로가기"><div class="grid2">'+Object.entries(views).map(([key,label])=>'<button type="button" class="btn line" data-view="'+key+'">'+label+'</button>').join('')+'</div></section>' +
       (view.owner && !view.room ? section('이 여행에만 초대', form('invite',field('초대할 사람 이름',input('label','','text','required maxlength="40"')) + button('초대 링크 만들기')) +
         '<div id="invite-link"></div><details><summary>참여 신청과 공유 중인 사람</summary>' + requests + members + invites + '</details>') : '') +
@@ -123,6 +153,7 @@
         lines + '</article>' +
         form('photo',field('대표 사진',input('photo','','file','accept="image/*" required')) + button('사진 저장')) +
         (ownLine || view.lines.length < 3 ? form('line',field('내 한 줄',input('line',ownLine?.line,'text','maxlength="120" required')) + button('한 줄 저장')) : '<p>오늘의 세 줄이 모두 채워졌어요.</p>'),'view-diary');
+    bindCover();
     content.querySelectorAll('[data-completion]').forEach(b=>b.onclick=async()=>{const action=b.dataset.completion;if(action!=='end-date'&&!confirm(action==='finish'?'공동 여행을 마무리하고 보관할까요? 정산과 기록 편집은 계속 가능합니다.':'공동 여행을 다시 시작할까요? 기존 종료일 설정은 해제됩니다.'))return;b.disabled=true;try{await completionRpc(action,action==='end-date'?{end:content.querySelector('#completion-date').value}:{});await refresh(true);say('여행 상태를 저장했어요.');}catch{say('여행 상태를 저장하지 못했어요.');}finally{b.disabled=false;}});
     content.querySelector('#trip-report').onclick = () => window.travelReport({rpc,view,day,expenses:expenseData,say});
     content.querySelector('#record-trash').onclick=async()=>{
@@ -164,7 +195,8 @@
       const view = await rpc('get',{day});
       try { expenseData = await rpc('expenses'); } catch { expenseData = null; }
       try{completion=await completionRpc('get');}catch{completion=null;}
-      const signature = JSON.stringify([view,expenseData,completion]);
+      try{cover=await coverRpc('get');}catch{cover=null;}
+      const signature = JSON.stringify([view,expenseData,completion,cover]);
       if (force || signature !== lastView) { lastView = signature; renderTrip(view); }
     } catch {
       content.textContent='공유 여행을 볼 수 없어요. 여행 접근 권한과 인터넷 연결을 확인해 주세요.';
