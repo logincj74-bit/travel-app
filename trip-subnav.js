@@ -3,7 +3,7 @@
 (()=>{'use strict';
   const main=document.querySelector('main');
   if(!main||main.querySelector('.trip-subnav'))return;
-  const V='0.6.52';
+  const V='0.6.53';
   const here=/groups\.html$/.test(location.pathname)?'groups':'shared';
   const art=(k,s)=>'<svg class="journey-art" width="'+s+'" height="'+s+'" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v='+V+'#'+k+'"></use></svg>';
   const sub=document.createElement('nav');
