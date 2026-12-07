@@ -57,9 +57,7 @@
 .cinematic-media,.cinematic-shade{position:absolute;inset:0;z-index:-1;pointer-events:none}
 .cinematic-media{background:url('premium-landscape.svg') center/cover no-repeat}
 
-.cinematic-shade{background:linear-gradient(180deg,#0b241e22 0%,#0e291e70 50%,#0e291ee8 100%)}
 .cinematic-home::before{display:none}
-.cinematic-home .cinematic-shade{background:linear-gradient(105deg,#102f21d9 0%,#183e2d99 62%,#183e2d55)}
 .cinematic-brand{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding-top:36px;text-shadow:0 2px 18px #0006}
 .cinematic-mark{display:grid;place-items:center;width:76px;height:76px;border:1px solid #fff9;border-radius:22px;background:#ffffff16;color:#fffdf8;backdrop-filter:blur(8px)}
 .cinematic-brand h1{font-size:clamp(34px,9vw,52px);font-weight:700;letter-spacing:-.055em;color:#fffdf8}
@@ -82,4 +80,22 @@
 .photo-media img[hidden]{display:none!important}
 .photo-credit{font-size:10px;letter-spacing:.025em;color:#fffdf8;text-shadow:0 1px 4px #0008;text-align:center;display:block}
 .cinematic-home .photo-credit{text-align:right}
-.cinematic-welcome .cinematic-shade{background:linear-gradient(180deg,#10271e30,#10271e55 43%,#10271ecc 100%)}
+
+/* Full-screen photo stage: the photograph fills the first screen edge to edge in its own colours.
+   Only a light neutral shadow at the very top and bottom keeps the white text readable. */
+.photo-stage{--stage-pad:clamp(16px,4vw,32px);position:relative;isolation:isolate;display:flex;flex-direction:column;gap:16px;margin:-16px calc(-1 * var(--stage-pad)) 0;padding:16px var(--stage-pad) 22px;min-height:calc(100svh - 45px - 76px - var(--safe-b,0px));color:#fff}
+.welcome .photo-stage{margin-top:calc(-16px - var(--safe-t,0px));min-height:calc(100svh - 45px)}
+.photo-stage>.cinematic-media,.photo-stage>.cinematic-shade{position:absolute;inset:0;z-index:-1;pointer-events:none}
+.photo-stage>.cinematic-media{background:#2b2f2c url('premium-landscape.svg') center/cover no-repeat}
+.photo-stage>.cinematic-shade{background:linear-gradient(180deg,#0000004d 0,#00000000 20%,#00000000 46%,#0000008c 100%)}
+.photo-stage .photo-media img{filter:none}
+.photo-stage .cinematic-home,.photo-stage .cinematic-welcome{background:none!important;box-shadow:none!important;border:0!important;border-radius:0!important;padding:0!important;min-height:0!important;margin:auto 0 0;overflow:visible}
+.photo-stage .cinematic-welcome{flex:1;margin:0;gap:24px}
+.photo-stage .cinematic-home::before{display:none}
+.photo-stage .brand,.photo-stage .dashboard-title h1,.photo-stage .premium-eyebrow,.photo-stage .dashboard-title .link,.photo-stage .cinematic-home,.photo-stage .cinematic-home h1,.photo-stage .cinematic-home h2,.photo-stage .cinematic-home p,.photo-stage .cinematic-home .sub{color:#fff!important}
+.photo-stage .brand,.photo-stage .dashboard-title,.photo-stage .cinematic-home,.photo-stage .cinematic-brand,.photo-stage .cinematic-skip,.photo-stage .photo-credit{text-shadow:0 1px 2px #000000a6,0 0 12px #00000080,0 2px 28px #00000059}
+.photo-stage .cinematic-kicker{color:#fff}
+.photo-stage .theme-button{background:#ffffff26;border-color:#ffffff73;color:#fff;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.photo-stage .cinematic-home .pill{background:#0000002e}
+.photo-stage .photo-credit{color:#fff;opacity:.92}
+@media(min-width:650px){.dashboard>.photo-stage{grid-column:1/-1}}
