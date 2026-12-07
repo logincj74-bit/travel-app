@@ -56,12 +56,12 @@
 .cinematic-welcome{display:flex;flex-direction:column;justify-content:space-between;min-height:calc(100svh - 120px);padding:clamp(20px,6vw,42px);border-radius:28px;gap:32px;box-shadow:0 15px 40px #183b2920;margin:0 0 20px}
 .cinematic-media,.cinematic-shade{position:absolute;inset:0;z-index:-1;pointer-events:none}
 .cinematic-media{background:url('premium-landscape.svg') center/cover no-repeat}
-.cinematic-media[data-season=spring]{background-color:#6c8972;background-blend-mode:soft-light}
-.cinematic-media[data-season=summer]{background-color:#42858e;background-blend-mode:soft-light}
-.cinematic-media[data-season=autumn]{background-color:#a98458;background-blend-mode:soft-light}
-.cinematic-media[data-season=winter]{background-color:#8fa6b1;background-blend-mode:soft-light}
-.cinematic-video{width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .7s ease}
-.cinematic-video.is-playing{opacity:1}
+
+
+
+
+
+
 .cinematic-shade{background:linear-gradient(180deg,#0b241e22 0%,#0e291e70 50%,#0e291ee8 100%)}
 .cinematic-home::before{display:none}
 .cinematic-home .cinematic-shade{background:linear-gradient(105deg,#102f21d9 0%,#183e2d99 62%,#183e2d55)}
@@ -80,12 +80,19 @@
 .cinematic-credit{color:#fffdf8;text-decoration:underline;text-underline-offset:2px}
 .cinematic-welcome .cinematic-tools{justify-content:center}
 #cinematic-explore{scroll-margin-top:80px}
-@media(prefers-reduced-motion:reduce){.cinematic-video{transition:none}}
+
 @media(max-width:360px){.cinematic-welcome{padding:18px;min-height:calc(100svh - 100px)}}
 
-.cinematic-media[data-season=spring]{background-image:url('premium-spring.svg'),url('premium-landscape.svg');background-blend-mode:normal}
-.cinematic-media[data-season=summer]{background-image:url('premium-summer.svg'),url('premium-landscape.svg');background-blend-mode:normal}
-.cinematic-media[data-season=autumn]{background-image:url('premium-autumn.svg'),url('premium-landscape.svg');background-blend-mode:normal}
-.cinematic-media[data-season=winter]{background-image:url('premium-winter.svg'),url('premium-landscape.svg');background-blend-mode:normal}
+
+
+
+
 .cinematic-welcome .cinematic-media{background-position:center}
 .cinematic-home .cinematic-media{background-position:center 55%}
+
+/* Original photography, no image motion or transitions. */
+.photo-media img{display:block;width:100%;height:100%;object-fit:cover;object-position:center;animation:none!important;transition:none!important;transform:none!important}
+.photo-media img[hidden]{display:none!important}
+.photo-credit{font-size:10px;letter-spacing:.025em;color:#fffdf8;text-shadow:0 1px 4px #0008;text-align:center;display:block}
+.cinematic-home .photo-credit{text-align:right}
+.cinematic-welcome .cinematic-shade{background:linear-gradient(180deg,#10271e30,#10271e55 43%,#10271ecc 100%)}
