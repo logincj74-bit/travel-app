@@ -1,0 +1,134 @@
+{
+  "mode": "seasonal",
+  "noRepeat": true,
+  "credit": true,
+  "fixed": "photos/winter-01.jpg",
+  "photos": [
+    {
+      "id": "photos/spring-01.jpg",
+      "season": "spring",
+      "orientation": "portrait",
+      "enabled": true
+    },
+    {
+      "id": "photos/spring-02.jpg",
+      "season": "spring",
+      "orientation": "portrait",
+      "enabled": true
+    },
+    {
+      "id": "photos/spring-03.jpg",
+      "season": "spring",
+      "orientation": "landscape",
+      "enabled": true
+    },
+    {
+      "id": "photos/spring-04.jpg",
+      "season": "spring",
+      "orientation": "landscape",
+      "enabled": true
+    },
+    {
+      "id": "photos/spring-05.jpg",
+      "season": "spring",
+      "orientation": "landscape",
+      "enabled": true
+    },
+    {
+      "id": "photos/spring-06.jpg",
+      "season": "spring",
+      "orientation": "portrait",
+      "enabled": true
+    },
+    {
+      "id": "photos/summer-01.jpg",
+      "season": "summer",
+      "orientation": "portrait",
+      "enabled": true
+    },
+    {
+      "id": "photos/summer-02.jpg",
+      "season": "summer",
+      "orientation": "landscape",
+      "enabled": true
+    },
+    {
+      "id": "photos/summer-03.jpg",
+      "season": "summer",
+      "orientation": "landscape",
+      "enabled": true
+    },
+    {
+      "id": "photos/summer-04.jpg",
+      "season": "summer",
+      "orientation": "portrait",
+      "enabled": true
+    },
+    {
+      "id": "photos/autumn-01.jpg",
+      "season": "autumn",
+      "orientation": "portrait",
+      "enabled": true
+    },
+    {
+      "id": "photos/autumn-02.jpg",
+      "season": "autumn",
+      "orientation": "portrait",
+      "enabled": true
+    },
+    {
+      "id": "photos/autumn-03.jpg",
+      "season": "autumn",
+      "orientation": "portrait",
+      "enabled": true
+    },
+    {
+      "id": "photos/autumn-04.jpg",
+      "season": "autumn",
+      "orientation": "landscape",
+      "enabled": true
+    },
+    {
+      "id": "photos/autumn-05.jpg",
+      "season": "autumn",
+      "orientation": "landscape",
+      "enabled": true
+    },
+    {
+      "id": "photos/autumn-06.jpg",
+      "season": "autumn",
+      "orientation": "landscape",
+      "enabled": true
+    },
+    {
+      "id": "photos/winter-01.jpg",
+      "season": "winter",
+      "orientation": "portrait",
+      "enabled": true
+    },
+    {
+      "id": "photos/winter-02.jpg",
+      "season": "winter",
+      "orientation": "portrait",
+      "enabled": true
+    },
+    {
+      "id": "photos/winter-03.jpg",
+      "season": "winter",
+      "orientation": "portrait",
+      "enabled": false
+    },
+    {
+      "id": "photos/all-01.jpg",
+      "season": "all",
+      "orientation": "portrait",
+      "enabled": true
+    },
+    {
+      "id": "photos/all-02.jpg",
+      "season": "all",
+      "orientation": "portrait",
+      "enabled": true
+    }
+  ]
+}

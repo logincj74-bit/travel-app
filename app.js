@@ -208,7 +208,12 @@
   function cinematicSeason(date=new Date()){const m=Number(new Intl.DateTimeFormat('en-US',{month:'numeric',timeZone:'Asia/Seoul'}).format(date));return m===12||m<=2?'winter':m<=5?'spring':m<=8?'summer':'autumn';}
   const seasonalPhotos={spring:6,summer:4,autumn:6,winter:2,all:2};
   const photoChoice={};
+  let welcomeConfig=window.travelWelcomePhotos.defaults(), welcomeChoice=null;
   function seasonalPhoto(kind){
+    if(kind==='welcome'){
+      if(!welcomeChoice)welcomeChoice=window.travelWelcomePhotos.choose(welcomeConfig,{wide:window.innerWidth>window.innerHeight,storage:localStorage});
+      return window.travelWelcomePhotos.src(welcomeChoice);
+    }
     const season=cinematicSeason(),key=season+':'+kind;
     if(!photoChoice[key]){
       const portrait={spring:[1,2,4,6],summer:[1,4],autumn:[1,2,3],winter:[1,2]};
@@ -224,14 +229,14 @@
     return 'photos/'+season+'-'+String(photoChoice[key]).padStart(2,'0')+'.jpg';
   }
   function cinematicLayer(kind='home'){
-    return '<div class="cinematic-media photo-media" aria-hidden="true"><img alt="" decoding="async" src="'+seasonalPhoto(kind)+'"></div>';
+    return '<div class="cinematic-media photo-media" aria-hidden="true"><img alt="" decoding="async" src="'+esc(seasonalPhoto(kind))+'"></div>';
   }
-  function cinematicControls(){return '<span class="photo-credit">Photography by 이청(以聽)</span>';}
+  function cinematicControls(kind){return kind==="welcome"&&!welcomeConfig.credit?"":'<span class="photo-credit">Photography by 이청(以聽)</span>';}
   function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
   function vWelcome() {
     return `<div class="welcome"><div class="photo-stage welcome-stage" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div>
       <header class="app-header"><div class="brand"><span class="brand-mark">${svg('plane',19)}</span><span>이청 Trip</span></div></header>
-      <section class="cinematic-welcome"><div class="cinematic-brand"><span class="cinematic-mark">${svg("plane",42)}</span><h1>이청 Trip</h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls()}</div></section></div></div>`;
+      <section class="cinematic-welcome"><div class="cinematic-brand"><span class="cinematic-mark">${svg("plane",42)}</span><h1>이청 Trip</h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}</div></section></div></div>`;
   }
 
   function stepHead(step, back) {
@@ -607,7 +612,7 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.25 · 개인 여행 데이터는 이 기기에 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.26 · 개인 여행 데이터는 이 기기에 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -1245,8 +1250,7 @@
   window.addEventListener('hashchange', () => {
     if (currentRoute() !== lastRoute) locationChanged();
   });
-  render();
-  checkAuth();
+  window.travelWelcomePhotos.load().then(config=>{welcomeConfig=config;welcomeChoice=null;render();checkAuth();});
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
