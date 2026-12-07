@@ -219,7 +219,6 @@
     return '<div class="cinematic-media photo-media" aria-hidden="true"><img alt="" decoding="async" src="'+seasonalPhoto(kind)+'"></div>';
   }
   function cinematicControls(){return '<span class="photo-credit">Photography by 이청(以聽)</span>';}
-  let motionCleanup=()=>{};
   function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
   function vWelcome() {
     return `<div class="welcome">
@@ -1158,7 +1157,6 @@
 
   let lastRoute = '';
   function render() {
-    motionCleanup();motionCleanup=()=>{};
     reconcileTrips();
     const route = currentRoute();
     if(!['/trip','/money','/kit','/apps','/diary'].includes(route))viewingArchive=null;

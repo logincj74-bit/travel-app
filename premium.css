@@ -51,16 +51,11 @@
 @media(max-width:360px){.premium-quick>a{padding:12px}.premium-app .dashboard-hero,.premium-trip-hero,.premium-group-hero{padding:18px}.premium-home-actions{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.premium-app *,.shared-screen *{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
-/* Cinematic welcome: native inline video, stable fallback, accessible controls */
+/* Welcome and home: static seasonal photograph over the landscape fallback */
 .cinematic-welcome,.cinematic-home{position:relative;isolation:isolate;overflow:hidden;color:#fffdf8;background:#193d2b url('premium-landscape.svg') center/cover no-repeat}
 .cinematic-welcome{display:flex;flex-direction:column;justify-content:space-between;min-height:calc(100svh - 120px);padding:clamp(20px,6vw,42px);border-radius:28px;gap:32px;box-shadow:0 15px 40px #183b2920;margin:0 0 20px}
 .cinematic-media,.cinematic-shade{position:absolute;inset:0;z-index:-1;pointer-events:none}
 .cinematic-media{background:url('premium-landscape.svg') center/cover no-repeat}
-
-
-
-
-
 
 .cinematic-shade{background:linear-gradient(180deg,#0b241e22 0%,#0e291e70 50%,#0e291ee8 100%)}
 .cinematic-home::before{display:none}
@@ -75,17 +70,9 @@
 .cinematic-primary{background:#fffdf8;color:#234b37}
 .cinematic-secondary{background:#ffffff19;color:#fffdf8;border:1px solid #ffffff80;backdrop-filter:blur(7px)}
 .cinematic-skip{color:#fffdf8;background:transparent}
-.cinematic-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;color:#fffdf8;font-size:10px;line-height:1.6}
-.cinematic-tools button{min-height:36px;border-radius:999px;padding:6px 12px;border:1px solid #ffffff69;background:#183e2d66;color:#fffdf8;font-size:11px}
-.cinematic-credit{color:#fffdf8;text-decoration:underline;text-underline-offset:2px}
-.cinematic-welcome .cinematic-tools{justify-content:center}
 #cinematic-explore{scroll-margin-top:80px}
 
 @media(max-width:360px){.cinematic-welcome{padding:18px;min-height:calc(100svh - 100px)}}
-
-
-
-
 
 .cinematic-welcome .cinematic-media{background-position:center}
 .cinematic-home .cinematic-media{background-position:center 55%}

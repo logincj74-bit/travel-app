@@ -12,4 +12,5 @@
 - icheong-trip-photos.zip(6,529,002 bytes)을 브랜치 루트에 압축 해제: photos/ 아래 JPEG 20장(봄 6, 여름 4, 가을 6, 겨울 2, 공통 2)과 manifest.json.
 - 파일명이 app.js seasonalPhoto 규칙(photos/{계절}-{번호}.jpg)과 일치. 사진은 서비스 워커가 처음 표시될 때 캐시(설치 시 선캐시 없음).
 - tests/release-0.6.13.mjs에 사진 20장 JPEG 여부와 앱이 고를 수 있는 모든 사진 경로 존재 확인 추가.
-- 남은 일: 실제 브라우저/아이폰 화면 확인, 영상 잔여 코드(sw.js .mp4 예외, premium.css 영상 주석, scripts/prepare-premium-media.py) 정리, 테스트 후 main 병합 및 Pages 배포. DB, 권한, 사용자 데이터 변경 없음.
+- 영상 잔여 코드 정리 완료: sw.js .mp4 예외, app.js 빈 motionCleanup, premium.css 영상 주석/미사용 .cinematic-tools·.cinematic-credit 규칙, scripts/prepare-premium-media.py 삭제. 테스트에 영상 잔여 재발 검사 추가.
+- 남은 일: 실제 브라우저/아이폰 화면 확인, 테스트 후 main 병합 및 Pages 배포. DB, 권한, 사용자 데이터 변경 없음.
