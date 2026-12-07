@@ -370,16 +370,13 @@
     const link = new URL('groups.html',location.href);
     link.hash = new URLSearchParams({invite:inviteToken}).toString();
     output.innerHTML = '<label>초대 링크<input readonly></label><div class="group-actions">' +
-      '<button type="button" class="btn line" id="copy-group-link">링크 복사</button>' +
+      '<button type="button" class="btn line invite-copy-button" id="copy-group-link">링크 복사</button>' +
       (typeof navigator.share === 'function' ? '<button type="button" class="btn line" id="send-group-link">초대 보내기</button>' : '') +
-      '<button type="button" class="btn line" id="hide-group-link">닫기</button></div>';
+      '<button type="button" class="btn line" id="hide-group-link">닫기</button></div><p class="invite-copy-status" role="status" aria-live="polite"></p>';
     const input = output.querySelector('input');
     input.value = link.href;
     output.hidden = false;
-    output.querySelector('#copy-group-link').onclick = async () => {
-      try { await navigator.clipboard.writeText(link.href); say('초대 링크를 복사했어요.'); }
-      catch { input.select(); say('선택된 초대 링크를 복사해 주세요.'); }
-    };
+    window.bindTravelInviteCopy(output.querySelector('#copy-group-link'),input,output.querySelector('.invite-copy-status'));
     output.querySelector('#hide-group-link').onclick = () => { output.hidden = true; say(''); };
     const share = output.querySelector('#send-group-link');
     if (share) share.onclick = async () => {

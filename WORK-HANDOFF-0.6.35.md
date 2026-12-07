@@ -1,0 +1,2 @@
+# v0.6.35 — visible invitation clipboard feedback
+- Shared trip and group invitation buttons show copying, confirmed success or retry; inline accessible status next to button, not remote global message. Clipboard API, legacy copy fallback, manual selection on failure. No invitation token logged, no server/permission changes. Actual iOS clipboard permissions and device behavior remain unverified. Tests simulate success/fallback/failure. Preserve existing invitation expiry and access controls.

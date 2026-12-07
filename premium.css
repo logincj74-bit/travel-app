@@ -217,3 +217,6 @@ html[data-theme="dark"] .premium-app .illustrated-empty{color:var(--text)}
 
 /* v0.6.33: explicit attachment removal, no changes to saved diary or device photo library. */
 .premium-app .journal-edition .diary-remove-photo{min-height:44px;color:#A34446;background:#FFF1EF;border:1px solid #E6BCBA;gap:8px;border-radius:13px;font-size:14px;font-weight:700}.premium-app .journal-edition .diary-remove-photo:disabled{opacity:.55}.premium-app .journal-edition .diary-remove-photo:focus-visible{outline:2px solid #A34446;outline-offset:2px}html[data-theme="dark"] .premium-app .journal-edition .diary-remove-photo{background:#492D32;color:#FFD4D2;border-color:#865158}
+
+/* v0.6.35: copy status adjacent to invitation control, independent of page scroll. */
+.invite-copy-status{font-size:14px;line-height:1.6;word-break:keep-all;margin:8px 0 0}.invite-copy-status:empty{display:none}.invite-copy-status[data-state="success"]{color:#17613D;background:#E4F5E8;padding:10px 12px;border-radius:12px}.invite-copy-status[data-state="failure"]{color:#8E422D;background:#FFF0DB;padding:10px 12px;border-radius:12px}.invite-copy-button:disabled{opacity:.65}html[data-theme="dark"] .invite-copy-status[data-state="success"]{color:#C2F5D0;background:#284B35}html[data-theme="dark"] .invite-copy-status[data-state="failure"]{color:#FFDAAE;background:#553B29}
