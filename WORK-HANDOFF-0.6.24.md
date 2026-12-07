@@ -8,3 +8,8 @@
 
 ## Photography Edition — 2026-12-07
 사용자 직접 촬영 사진 20장으로 교체. 영상, 애니메이션 사용 금지. app.js 및 premium.css에 계절별 정적 사진 배경, 앱 재실행 시 교체, 사진 저작자 표기 적용. 외부 영상 생성 워크플로 제거. 사진 패키지 icheong-trip-photos.zip (6,529,002 bytes)은 Chat에서 준비 완료, ZIP 내부 photos/ 경로에 20 JPEG 및 manifest.json 포함. GitHub 바이너리 등록은 아직 미완료: fal 업로드 크레딧 부족 및 Chat 파일 바이트를 GitHub blob 도구로 전달하는 직접 연결 부재. 기존 운영 0.6.23 유지. Work에서 ZIP을 확보한 뒤 해당 브랜치 루트에 압축 해제, 이미지 실제 표시/계절 선택/기존 기능 검증, 영상 잔여 코드 및 자산 정리, 테스트 성공 후 main 병합 및 Pages 배포 확인. 추가 fal 결제 불필요. 기존 DB, 권한, 기록 유지. 사용자에게 복사용 인계문 제공.
+## Photography assets 등록 — 2026-12-07
+- icheong-trip-photos.zip(6,529,002 bytes)을 브랜치 루트에 압축 해제: photos/ 아래 JPEG 20장(봄 6, 여름 4, 가을 6, 겨울 2, 공통 2)과 manifest.json.
+- 파일명이 app.js seasonalPhoto 규칙(photos/{계절}-{번호}.jpg)과 일치. 사진은 서비스 워커가 처음 표시될 때 캐시(설치 시 선캐시 없음).
+- tests/release-0.6.13.mjs에 사진 20장 JPEG 여부와 앱이 고를 수 있는 모든 사진 경로 존재 확인 추가.
+- 남은 일: 실제 브라우저/아이폰 화면 확인, 영상 잔여 코드(sw.js .mp4 예외, premium.css 영상 주석, scripts/prepare-premium-media.py) 정리, 테스트 후 main 병합 및 Pages 배포. DB, 권한, 사용자 데이터 변경 없음.
