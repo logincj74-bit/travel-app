@@ -17,22 +17,41 @@
         String(start).padStart(2, '0') + ':00–' + String(end).padStart(2, '0') + ':00'
     };
   }
-  let theme = seasonalTheme();
+  // Manual choice lasts until the next scheduled light/dark transition, within this tab.
+  function effectiveTheme(date = new Date()) {
+    const auto = seasonalTheme(date);
+    try {
+      const choice=JSON.parse(sessionStorage.getItem('travel-theme-override')||'null');
+      if(choice && (choice.mode==='light'||choice.mode==='dark') && choice.until>Date.now())return {...auto,mode:choice.mode,manual:true};
+    } catch {}
+    return {...auto,manual:false};
+  }
+  let theme = effectiveTheme();
   let themeTimer;
-  const themeStatus = () => '자동 · ' + (theme.mode === 'dark' ? '어두운 화면' : '밝은 화면');
+  const themeStatus = () => (theme.manual?'수동 · 다음 자동 전환까지':'자동') + ' · ' + (theme.mode === 'dark' ? '어두운 화면' : '밝은 화면');
   const themeIcon = () => svg(theme.mode === 'dark' ? 'moon' : 'sun', 19);
   // 시작 화면(비회원)은 사진이 맨 위까지 이어지도록 브라우저 상단 색을 어두운 포레스트 톤으로 맞춰요.
   function syncBarColor(){const guest=document.getElementById('app')?.classList.contains('guest-app');document.querySelector('meta[name="theme-color"]').content=guest?'#1C2E25':(theme.mode==='dark'?'#202724':'#F3F1E9');}
   function applyTheme() {
-    theme = seasonalTheme();
+    theme = effectiveTheme();
     document.documentElement.dataset.theme = theme.mode;
     syncBarColor();
     document.querySelectorAll('[data-theme-status]').forEach(node => { node.textContent = themeStatus(); });
     document.querySelectorAll('[data-theme-hours]').forEach(node => { node.textContent = theme.hours; });
-    document.querySelectorAll('[data-theme-icon]').forEach(node => { node.innerHTML = themeIcon(); });
+    document.querySelectorAll('[data-theme-icon]').forEach(node => { node.innerHTML = themeIcon(); if(node.matches('button'))node.setAttribute('aria-label',theme.mode==='dark'?'밝은 화면으로 전환':'어두운 화면으로 전환'); });
     clearTimeout(themeTimer);
     themeTimer = setTimeout(applyTheme, 60000 - Date.now() % 60000);
   }
+  document.addEventListener('click',event=>{
+    if(!event.target.closest('[data-theme-toggle]'))return;
+    event.preventDefault();
+    const now=new Date(),auto=seasonalTheme(now).mode;
+    const mode=theme.mode==='dark'?'light':'dark';
+    let boundary=new Date(now);boundary.setSeconds(0,0);
+    for(let i=0;i<1500;i++){boundary.setMinutes(boundary.getMinutes()+1);if(seasonalTheme(boundary).mode!==auto)break;}
+    try{if(mode===auto)sessionStorage.removeItem('travel-theme-override');else sessionStorage.setItem('travel-theme-override',JSON.stringify({mode,until:boundary.getTime()}));}catch{}
+    applyTheme();
+  });
   applyTheme();
   window.addEventListener('pageshow', applyTheme);
   window.addEventListener('focus', applyTheme);
@@ -189,7 +208,7 @@
   function brand(backToHome = true) {
     const mark = `<span class="brand-mark">${svg('plane', 19)}</span><span>${esc(D.appName)}</span>`;
     return `<header class="app-header">${backToHome ? `<a class="brand" href="#/home">${mark}</a>` : `<div class="brand">${mark}</div>`}
-      <a class="theme-button" href="#/my" aria-label="자동 화면 색상 설정" data-theme-icon>${themeIcon()}</a></header>`;
+      <button type="button" class="theme-button" data-theme-toggle aria-label="${theme.mode==='dark'?'밝은 화면으로 전환':'어두운 화면으로 전환'}" data-theme-icon>${themeIcon()}</button></header>`;
   }
 
   // ---------- 시작 화면 ----------
@@ -365,7 +384,7 @@
     }else if(active==='kit'){
       content=head('생존 키트','여행에 필요한 도구와 안전 정보를 모았어요.')+`<div class="feature-grid"><a class="card col" href="#/apps">${art("map",48)}<b>여행 필수 앱</b><span class="sub">지도 · 번역 · 교통</span></a><a class="card col" href="tel:1330">${art("phone",48)}<b>관광 안내 1330</b><span class="sub">국내 여행 도움</span></a><a class="card col" href="https://www.0404.go.kr/" target="_blank" rel="noopener">${art("globe",48)}<b>해외안전여행</b><span class="sub">외교부 안전 정보</span></a><a class="card col" href="${esc(mobileMaps ? naverAppURL() : "https://map.naver.com/")}" ${mobileMaps ? 'data-naver-launch' : 'target="_blank" rel="noopener noreferrer"'}>${art("map",48)}<b>길찾기</b><span class="sub">네이버 지도</span></a></div><section class="card col packing-banner"><h2>여행지 맞춤 준비물</h2><p class="sub">여행을 만들면 국가별 준비물과<br>필수 정보를 확인할 수 있어요.</p><button class="btn primary" data-act="start">여행 만들기</button></section>`;
     }else if(active==='money'){
-      content=head('경비','지출을 기록하고 함께 쓴 비용을 정산하세요.')+`<section class="feature-summary expense-overview">${art("money",72)}<span>진행 중인 여행</span><strong>없음</strong><p>여행을 선택해 총지출과 1인당 경비를 확인하세요.</p></section><a class="btn line claim-banner" href="shared.html?view=claims">${art("group",32)}<span>공동 여행 비용 청구 · 입금</span><span aria-hidden="true">›</span></a><section class="col"><h2>지난 여행 경비</h2>${archiveList('archiveMoney')}</section><button class="btn primary journey-create" data-act="start">${art("plus",32)}<span>새 여행 만들기</span></button>`;
+      content=head('경비','지출을 기록하고 함께 쓴 비용을 정산하세요.')+`<section class="feature-summary expense-overview">${art("money",72)}<span>진행 중인 여행</span><strong>없음</strong><p>여행을 선택해 총지출과 1인당 경비를 확인하세요.</p></section><a class="btn line claim-banner" href="shared.html?view=claims">${art("group",32)}<span>공동 여행 비용 청구 · 입금</span><span aria-hidden="true">›</span></a><section class="col"><h2>지난 여행 경비</h2>${archiveList('archiveMoney')}</section>`;
     }
     return `<div class="screen feature-screen feature-${active}">${content}</div>${tabs(active)}`;
   }

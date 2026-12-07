@@ -15,9 +15,18 @@
         String(start).padStart(2, '0') + ':00–' + String(end).padStart(2, '0') + ':00'
     };
   }
+  // Manual choice lasts until the next scheduled light/dark transition, within this tab.
+  function effectiveTheme(date = new Date()) {
+    const auto = seasonalTheme(date);
+    try {
+      const choice=JSON.parse(sessionStorage.getItem('travel-theme-override')||'null');
+      if(choice && (choice.mode==='light'||choice.mode==='dark') && choice.until>Date.now())return {...auto,mode:choice.mode,manual:true};
+    } catch {}
+    return {...auto,manual:false};
+  }
   let timer;
   function apply() {
-    const mode = seasonalTheme().mode;
+    const mode = effectiveTheme().mode;
     document.documentElement.dataset.theme = mode;
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = mode === 'dark' ? '#202724' : '#F3F1E9';
