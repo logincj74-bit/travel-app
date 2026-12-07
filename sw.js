@@ -29,6 +29,8 @@ self.addEventListener('fetch', (e) => {
   const sameOrigin = url.origin === location.origin;
   const isFont = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
   if (!sameOrigin && !isFont) return;
+  // Video range requests are handled by the browser, not the app shell cache.
+  if (sameOrigin && url.pathname.endsWith('.mp4')) return;
   if (sameOrigin && url.pathname.endsWith('/account.html') && url.searchParams.has('code')) return;
   // 앱 파일: 새 버전을 먼저 받아 보고, 인터넷이 없으면 저장해 둔 것을 써요
   e.respondWith(
