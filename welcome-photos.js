@@ -23,14 +23,14 @@ function normalize(raw){
 }
 function season(date=new Date()){const m=Number(new Intl.DateTimeFormat('en-US',{month:'numeric',timeZone:'Asia/Seoul'}).format(date));return m===12||m<=2?'winter':m<=5?'spring':m<=8?'summer':'autumn';}
 const day=date=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
-function choose(config,{date=new Date(),wide=false,storage,random=Math.random}={}){
+function choose(config,{date=new Date(),wide=false,storage,random=Math.random,scope='welcome'}={}){
   const s=season(date),active=config.photos.filter(p=>p.enabled);
   if(config.mode==='fixed'){const fixed=active.find(p=>p.id===config.fixed);if(fixed)return fixed;}
   let pool=config.mode==='all'?active:active.filter(p=>p.season===s);
   if(!pool.length)pool=active.filter(p=>p.season==='all');
   if(!pool.length)pool=active;
   if(!pool.length)return defaults.photos[0];
-  const key='travel-welcome-cycle-v2:'+config.mode+':'+(config.mode==='all'?'all':s);
+  const key='travel-welcome-cycle-v2:'+scope+':'+config.mode+':'+(config.mode==='all'?'all':s);
   const signature=JSON.stringify([config.noRepeat,pool.map(p=>p.id)]);
   let state={};try{state=JSON.parse(storage?.getItem(key)||'{}')||{};}catch{}
   if(state.signature!==signature)state={signature};

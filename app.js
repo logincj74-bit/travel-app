@@ -205,28 +205,18 @@
     $app.querySelectorAll('[data-member-title]').forEach(a=>a.textContent=memberSession?'함께 떠나는 여행':'다음 여행을 준비해 볼까요?');
     $app.querySelectorAll('[data-signup-link]').forEach(a=>a.hidden=memberSession);
   }
-  function cinematicSeason(date=new Date()){const m=Number(new Intl.DateTimeFormat('en-US',{month:'numeric',timeZone:'Asia/Seoul'}).format(date));return m===12||m<=2?'winter':m<=5?'spring':m<=8?'summer':'autumn';}
-  const seasonalPhotos={spring:6,summer:4,autumn:6,winter:2,all:2};
-  const photoChoice={};
-  let welcomeConfig=window.travelWelcomePhotos.defaults(), welcomeChoice=null;
+  let welcomeConfig=window.travelWelcomePhotos.defaults(), welcomeChoice=null, homeChoice=null;
   function seasonalPhoto(kind){
+    const options={wide:window.innerWidth>window.innerHeight,storage:localStorage};
     if(kind==='welcome'){
-      if(!welcomeChoice)welcomeChoice=window.travelWelcomePhotos.choose(welcomeConfig,{wide:window.innerWidth>window.innerHeight,storage:localStorage});
+      if(!welcomeChoice)welcomeChoice=window.travelWelcomePhotos.choose(welcomeConfig,options);
       return window.travelWelcomePhotos.src(welcomeChoice);
     }
-    const season=cinematicSeason(),key=season+':'+kind;
-    if(!photoChoice[key]){
-      const portrait={spring:[1,2,4,6],summer:[1,4],autumn:[1,2,3],winter:[1,2]};
-      const landscape={spring:[3,5],summer:[2,3],autumn:[4,5,6],winter:[1,2]};
-      const homeWinter=[3];
-      const wide=window.innerWidth>window.innerHeight;
-      const choices=kind!=='welcome'&&season==='winter'?homeWinter:(wide?landscape:portrait)[season];
-      let previous=0;try{previous=Number(localStorage.getItem('trip-photo:'+key)||0);}catch{}
-      const candidates=choices.filter(n=>n!==previous),pool=candidates.length?candidates:choices;
-      photoChoice[key]=pool[Math.floor(Math.random()*pool.length)];
-      try{localStorage.setItem('trip-photo:'+key,String(photoChoice[key]));}catch{}
+    if(!homeChoice){
+      const config={...welcomeConfig,mode:'seasonal',noRepeat:true,photos:welcomeConfig.photos.map(p=>p.id==='photos/winter-03.jpg'?{...p,enabled:true}:p)};
+      homeChoice=window.travelWelcomePhotos.choose(config,{...options,scope:'home'});
     }
-    return 'photos/'+season+'-'+String(photoChoice[key]).padStart(2,'0')+'.jpg';
+    return window.travelWelcomePhotos.src(homeChoice);
   }
   const preloadedPhotos=new Map();
   function preloadPhoto(src){
@@ -356,8 +346,24 @@
     </div>${tabs('home')}`;
   }
   function vNoTrip(active) {
+    if(active!=='home')return vFeatureEmpty(active);
     return `<div class="screen premium-empty-home"><div class="photo-stage" data-cinematic>${cinematicLayer()}<div class="cinematic-shade"></div>${brand()}<section class="premium-landscape premium-empty-hero cinematic-home"><span class="premium-eyebrow">NEXT JOURNEY</span><h1>다음에는 어디까지 가볼까요?</h1><p>여행은 끝나도 추억은 계속됩니다.</p>${cinematicControls()}</section></div><a class="btn line" href="#/archive">나의 여행 보관함 (${archivedTrips().length})</a>
       ${memberLinks()}<button class="btn primary" data-act="start">새 개인 여행 만들기</button></div>${tabs(active)}`;
+  }
+
+  function vFeatureEmpty(active){
+    const archived=archivedTrips().slice().sort((a,b)=>(b.end||b.completedAt||'').localeCompare(a.end||a.completedAt||''));
+    const head=(title,subtitle)=>`<header class="feature-heading"><span class="premium-icon">${svg(active,24)}</span><div><h1>${title}</h1><p class="sub">${subtitle}</p></div></header>`;
+    const archiveList=action=>archived.length?`<div class="list">${archived.slice(0,6).map(t=>`<button class="item" data-act="${action}" data-v="${esc(t.id)}"><span class="grow"><b class="title">${esc(t.dest)}</b><span class="sub">${esc(dateRange(t))} · 여행 완료</span></span>${svg('forward',18)}</button>`).join('')}</div>`:'<div class="card empty">아직 완료된 여행이 없어요.</div>';
+    let content='';
+    if(active==='trip'){
+      content=head('내 여행','여행을 계획하고 지난 여정을 다시 만나보세요.')+`<button class="btn primary" data-act="start">+ 새 개인 여행 만들기</button>${memberLinks()}<section class="col"><h2>진행 중 · 예정 여행</h2><div class="card empty">아직 진행 중인 여행이 없어요.</div></section><section class="col"><div class="between"><h2>지난 여행</h2><a class="link" href="#/archive">전체 보기 (${archived.length})</a></div>${archiveList('openArchive')}</section>`;
+    }else if(active==='kit'){
+      content=head('생존 키트','여행에 필요한 도구와 안전 정보를 모았어요.')+`<div class="feature-grid"><a class="card col" href="#/apps"><span class="premium-icon">${svg('apps',22)}</span><b>여행 필수 앱</b><span class="sub">지도 · 번역 · 교통</span></a><a class="card col" href="tel:1330"><span class="premium-icon">${svg('kit',22)}</span><b>관광 안내 1330</b><span class="sub">국내 여행 도움</span></a><a class="card col" href="https://www.0404.go.kr/" target="_blank" rel="noopener"><span class="premium-icon">${svg('kit',22)}</span><b>해외안전여행</b><span class="sub">외교부 안전 정보</span></a><a class="card col" href="https://map.naver.com/" target="_blank" rel="noopener"><span class="premium-icon">${svg('trip',22)}</span><b>길찾기</b><span class="sub">네이버 지도</span></a></div><section class="card col"><h2>여행지 맞춤 준비물</h2><p class="sub">여행을 만들면 국가별 준비물과 필수 정보를 확인할 수 있어요.</p><button class="btn primary" data-act="start">여행 만들기</button></section>`;
+    }else if(active==='money'){
+      content=head('경비','지출을 기록하고 함께 쓴 비용을 정산하세요.')+`<section class="feature-summary"><span>진행 중인 여행</span><strong>없음</strong><p>여행을 선택하면 총지출과 1인당 금액을 확인할 수 있어요.</p></section><a class="btn line" href="shared.html?view=claims">공동 여행 비용 청구 · 입금</a><section class="col"><h2>지난 여행 경비</h2>${archiveList('archiveMoney')}</section><button class="btn primary" data-act="start">+ 새 여행 만들기</button>`;
+    }
+    return `<div class="screen feature-screen feature-${active}">${content}</div>${tabs(active)}`;
   }
 
   // ---------- 내 여행 ----------
@@ -416,7 +422,7 @@
       ${brand()}
       <div class="between"><h1>내 여행</h1><div class="inline-tools"><button class="link" data-act="editTrip">편집</button><button class="btn primary sm" data-act="start">+ 새 여행</button></div></div>
       <a class="btn line" href="shared.html?local=${encodeURIComponent(t.id)}">이 여행 공유 · 가족 또는 친구</a><button class="btn line" data-act="localReport">개인 여행 PDF 저장 · 공유</button>
-      <section class="premium-landscape premium-trip-hero"><span class="premium-eyebrow">MY JOURNEY</span><h2>${esc(t.dest)}</h2><p>${esc(dateRange(t))}</p></section><div class="card grid3 premium-trip-facts" style="padding:14px 16px">
+      <section class="feature-trip-summary premium-trip-hero"><span class="premium-eyebrow">MY JOURNEY</span><h2>${esc(t.dest)}</h2><p>${esc(dateRange(t))}</p></section><div class="card grid3 premium-trip-facts" style="padding:14px 16px">
         <div class="col" style="gap:2px"><span class="sub" style="font-size:12px">여행지</span><b>${esc(t.dest)}</b></div>
         <div class="col" style="gap:2px"><span class="sub" style="font-size:12px">기간</span><b>${n != null ? `${n}박 ${n + 1}일` : '미정'}</b></div>
         <div class="col" style="gap:2px"><span class="sub" style="font-size:12px">일행</span><b>${t.people}명</b></div>
@@ -597,6 +603,7 @@
       <section class="col"><h2>계정</h2><div class="list">
         <a class="item" href="account.html"><span class="title" data-account-link>로그인 · 내 계정</span></a>
         <a class="item" data-signup-link href="account.html?view=signup"><span class="title">회원가입</span></a>
+        <a class="item" data-operator-link href="operator.html" ${operatorAccess?'':'hidden'}><span class="title">앱 운영 · 회원 권한</span></a>
       </div></section>
       <section class="col"><h2>내 여행 목록</h2><a class="btn line" href="shared.html">함께 또 같이 여행</a>
         <a class="btn line" href="groups.html">내 모임</a>
@@ -617,7 +624,7 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.26 · 개인 여행 데이터는 이 기기에 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.27 · 개인 여행 데이터는 이 기기에 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -739,6 +746,7 @@
       const status=await client.rpc('travel_operator',{action:'status'});
       if(epoch!==authEpoch || accountId!==user.id)return;
       operatorAccess=!status.error && status.data?.operator===true;
+      const operatorLink=$app.querySelector('[data-operator-link]');if(operatorLink)operatorLink.hidden=!operatorAccess;
       // Legacy records lack an owner. Only the verified operator may explicitly claim them.
       if(operatorAccess && !localStorage.getItem(accountKey()) && !localStorage.getItem(LEGACY_KEY+':migration-reviewed:'+accountId) && localStorage.getItem(LEGACY_KEY)){
         localStorage.setItem(LEGACY_KEY+':migration-reviewed:'+accountId,'yes');
@@ -1136,7 +1144,7 @@
   // ---------- 화면 전환 ----------
   const makeDiary = id => window.createDiary({ esc, notify: toast, icon: (size) => svg('camera', size), accountId:id });
   let diary=makeDiary(null);
-  const vDiary = () => `<div class="screen diary-screen">
+  const vDiary = () => `<div class="screen diary-screen journal-edition">
     ${brand()}
     <div class="col"><h1>세줄일기</h1><p class="sub">오늘을 사진 한 장과 세 줄에 담아요.</p></div>
     <div id="diary-view" class="col"></div>
@@ -1290,7 +1298,7 @@
   window.addEventListener('hashchange', () => {
     if (currentRoute() !== lastRoute) locationChanged();
   });
-  window.travelWelcomePhotos.load().then(config=>{welcomeConfig=config;welcomeChoice=null;preloadPhoto(seasonalPhoto('welcome'));preloadPhoto(seasonalPhoto('home'));render();checkAuth();});
+  window.travelWelcomePhotos.load().then(config=>{welcomeConfig=config;welcomeChoice=null;homeChoice=null;preloadPhoto(seasonalPhoto('welcome'));preloadPhoto(seasonalPhoto('home'));render();checkAuth();});
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
