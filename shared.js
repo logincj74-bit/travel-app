@@ -305,11 +305,8 @@
         link.hash = 'invite=' + encodeURIComponent(result.token);
         const area = document.querySelector('#invite-link');
         area.innerHTML = field('이 주소를 초대한 사람에게만 보내주세요',input('link',link.href,'url','readonly')) +
-          '<button class="btn line" type="button" id="copy-invite">링크 복사</button>';
-        area.querySelector('#copy-invite').addEventListener('click',async () => {
-          try { await navigator.clipboard.writeText(link.href); say('초대 링크를 복사했어요.'); }
-          catch { area.querySelector('input').select(); say('선택된 링크를 복사해 주세요.'); }
-        });
+          '<button class="btn line invite-copy-button" type="button" id="copy-invite">링크 복사</button><p class="invite-copy-status" role="status" aria-live="polite"></p>';
+        window.bindTravelInviteCopy(area.querySelector('#copy-invite'),area.querySelector('input'),area.querySelector('.invite-copy-status'));
         say('48시간 동안 유효한 초대 링크를 만들었어요.');
         return;
       }
