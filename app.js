@@ -199,15 +199,13 @@
     $app.querySelectorAll('[data-member-title]').forEach(a=>a.textContent=memberSession?'함께 떠나는 여행':'다음 여행을 준비해 볼까요?');
     $app.querySelectorAll('[data-signup-link]').forEach(a=>a.hidden=memberSession);
   }
-  const cinematicSource = 'https://upload.wikimedia.org/wikipedia/commons/transcoded/1/17/Heavy_Snowfall_in_a_Village_in_Bharmour_Region%2C_Chamba_District%2C_Himachal_Pradesh.webm/Heavy_Snowfall_in_a_Village_in_Bharmour_Region%2C_Chamba_District%2C_Himachal_Pradesh.webm.360p.webm';
-  const cinematicCredit = '<a class="cinematic-credit" href="https://commons.wikimedia.org/wiki/File:Heavy_Snowfall_in_a_Village_in_Bharmour_Region,_Chamba_District,_Himachal_Pradesh.webm" target="_blank" rel="noopener noreferrer">영상: Rajani Gairshail</a> · <a class="cinematic-credit" href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>';
   function cinematicSeason(date=new Date()){const m=Number(new Intl.DateTimeFormat('en-US',{month:'numeric',timeZone:'Asia/Seoul'}).format(date));return m===12||m<=2?'winter':m<=5?'spring':m<=8?'summer':'autumn';}
   function cinematicLayer(){
     const season=cinematicSeason();
-    return '<div class="cinematic-media" aria-hidden="true" data-season="'+season+'">'+(season==='winter'?'<video class="cinematic-video" muted loop playsinline webkit-playsinline preload="none" poster="premium-landscape.svg" data-source="premium-winter.mp4" data-fallback="'+cinematicSource+'"></video>':'')+'</div>';
+    return '<div class="cinematic-media" aria-hidden="true" data-season="'+season+'"><video class="cinematic-video" muted loop playsinline webkit-playsinline preload="none" poster="premium-'+season+'.svg" data-source="premium-'+season+'.mp4"></video></div>';
   }
   function cinematicControls(){
-    return cinematicSeason()==='winter'?'<div class="cinematic-tools"><button type="button" data-motion-toggle aria-label="배경 영상 재생 또는 정지" aria-pressed="false">영상 재생</button><span>'+cinematicCredit+'</span></div>':'';
+    return '<div class="cinematic-tools"><button type="button" data-motion-toggle aria-label="배경 영상 재생 또는 정지" aria-pressed="false">영상 재생</button><a class="cinematic-credit" href="premium-media-credits.html" target="_blank" rel="noopener noreferrer">영상 출처</a></div>';
   }
   let motionCleanup=()=>{};
   function mountCinematic(){
@@ -218,15 +216,15 @@
       if(!container)continue;
       const toggle=container.querySelector('[data-motion-toggle]');
       const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-      let visible=true,manual=false,blocked=false,fallback=false,disposed=false;
+      let visible=true,manual=false,blocked=false,disposed=false;
       let paused=false;try{paused=localStorage.getItem('travel-premium-motion')==='off';}catch{}
       const sync=()=>{if(toggle){toggle.textContent=video.paused?'영상 재생':'영상 정지';toggle.setAttribute('aria-pressed',String(!video.paused));}};
       const load=()=>{if(!video.getAttribute('src')){video.muted=true;video.defaultMuted=true;video.src=video.dataset.source;}};
       const run=()=>{if(disposed||!visible||document.hidden||paused||blocked||(!manual&&(reduced.matches||navigator.connection?.saveData))){video.pause();sync();return;}load();const play=video.play();if(play?.catch)play.catch(()=>sync());};
-      const failure=()=>{if(disposed)return;if(!fallback&&video.dataset.fallback){fallback=true;video.src=video.dataset.fallback;run();}else{blocked=true;video.pause();sync();}};
+      const failure=()=>{if(disposed)return;blocked=true;video.classList.remove('is-playing');video.pause();sync();};
       const playing=()=>{video.classList.add('is-playing');sync();};
       video.addEventListener('error',failure);video.addEventListener('playing',playing);video.addEventListener('pause',sync);
-      const click=()=>{paused=!video.paused;manual=!paused;blocked=false;try{localStorage.setItem('travel-premium-motion',paused?'off':'on');}catch{}run();};
+      const click=()=>{paused=!video.paused;manual=!paused;if(blocked&&!paused){video.removeAttribute('src');video.load();}blocked=false;try{localStorage.setItem('travel-premium-motion',paused?'off':'on');}catch{}run();};
       toggle?.addEventListener('click',click);
       document.addEventListener('visibilitychange',run);reduced.addEventListener?.('change',run);
       const observer='IntersectionObserver'in window?new IntersectionObserver(entries=>{visible=entries.some(e=>e.isIntersecting);run();},{threshold:.15}):null;
@@ -368,7 +366,7 @@
     </div>${tabs('home')}`;
   }
   function vNoTrip(active) {
-    return `<div class="screen premium-empty-home">${brand()}<section class="premium-landscape premium-empty-hero"><span class="premium-eyebrow">NEXT JOURNEY</span><h1>다음에는 어디까지 가볼까요?</h1><p>여행은 끝나도 추억은 계속됩니다.</p></section><a class="btn line" href="#/archive">나의 여행 보관함 (${archivedTrips().length})</a>
+    return `<div class="screen premium-empty-home">${brand()}<section class="premium-landscape premium-empty-hero cinematic-home" data-cinematic>${cinematicLayer()}<div class="cinematic-shade"></div><span class="premium-eyebrow">NEXT JOURNEY</span><h1>다음에는 어디까지 가볼까요?</h1><p>여행은 끝나도 추억은 계속됩니다.</p>${cinematicControls()}</section><a class="btn line" href="#/archive">나의 여행 보관함 (${archivedTrips().length})</a>
       ${memberLinks()}<button class="btn primary" data-act="start">새 개인 여행 만들기</button></div>${tabs(active)}`;
   }
 
