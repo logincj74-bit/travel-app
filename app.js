@@ -180,7 +180,7 @@
     plane: '<path d="M2 16l20-8-8 14-2-6z"/><path d="M12 16l10-8"/>'
   };
   const svg = (k, s) => `<svg width="${s || 24}" height="${s || 24}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[k]}</svg>`;
-  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.46#${k}"></use></svg>`;
+  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.49#${k}"></use></svg>`;
   const menus = [['home', '홈'], ['trip', '내 여행'], ['kit', '생존 키트'], ['money', '경비'], ['diary', '세줄일기'], ['my', '마이']];
   function tabs(active) {
     return `<nav class="tabs" aria-label="메뉴">${menus.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}" ${k === active ? 'aria-current="page"' : ''}><span class="tab-art">${art(k,29)}</span><span class="tab-label">${l}</span></a>`).join('')}</nav>`;
@@ -202,7 +202,9 @@
   let authReady = false;
   let authEpoch = 0;
   let operatorAccess = false;
-  const memberLinks = () => `<section class="premium-quick" aria-label="함께 또 같이 여행"><a href="groups.html" class="journey-tile group-tile">${art("group")}<b>길동무</b><small>함께라서 더 좋은 길</small></a><a href="shared.html" class="journey-tile shared-tile">${art("trip")}<b>함께 또 같이 여행</b><small>공동 일정과 기록</small></a></section>`;
+  // v0.6.49: 내 여행 하위 메뉴 (나의 여행 · 함께 여행 · 길동무). 길동무와 함께 여행은 내 여행 아래로 모았다.
+  const tripNav = () => `<nav class="trip-subnav" aria-label="내 여행 메뉴"><a href="#/trip" aria-current="page">나의 여행</a><a href="shared.html">함께 여행</a><a href="groups.html">길동무<span class="trip-subnav-dot" data-invite-dot hidden></span></a></nav>`;
+  const sharedNowSlot = '<div data-shared-now hidden></div>';
   function showMemberSession() {
     $app.querySelectorAll('[data-account-link]').forEach(a=>a.textContent=memberSession?'내 계정':'로그인 · 회원가입');
     $app.querySelectorAll('[data-member-title]').forEach(a=>a.textContent=memberSession?'함께 떠나는 여행':'다음 여행을 준비해 볼까요?');
@@ -233,7 +235,7 @@
   function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
   function vWelcome() {
     return `<div class="welcome"><div class="photo-stage welcome-stage" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div>
-      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.46" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}</div></section></div></div>`;
+      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.49" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}</div></section></div></div>`;
   }
 
   function stepHead(step, back) {
@@ -325,7 +327,7 @@
         <div class="stages">${names.map((nm, i) => `<div class="${i === si ? 'on' : i < si ? 'past' : ''}">${nm}</div>`).join('')}</div>${cinematicControls()}
       </section>
       <div class="premium-home-actions"><a class="btn primary" href="#/trip">여행 일정 보기 ${svg("forward",18)}</a><button class="btn line" data-act="finishTrip">여행 마무리</button></div></div>
-      ${memberLinks()}
+      ${sharedNowSlot}
       <a class="btn line archive-banner" href="#/archive">${art("archive")}<span>나의 여행 보관함 (${archivedTrips().length})<small>지금까지의 여행 기록과 사진</small></span><span aria-hidden="true">›</span></a>
       <section class="col dashboard-next">
         <div class="between"><h2>다음 일정</h2><button class="link" data-act="openPlan" data-v="${nextDay ?? Math.min(focusDay, dayCount(t) - 1)}">일정표 보기</button></div>
@@ -350,7 +352,7 @@
   function vNoTrip(active) {
     if(active!=='home')return vFeatureEmpty(active);
     return `<div class="screen premium-empty-home"><div class="photo-stage" data-cinematic>${cinematicLayer()}<div class="cinematic-shade"></div>${brand()}<section class="premium-landscape premium-empty-hero cinematic-home"><span class="premium-eyebrow">NEXT JOURNEY</span><h1>다음에는 어디까지 가볼까요?</h1><p>여행은 끝나도 추억은 계속됩니다.</p>${cinematicControls()}</section></div><a class="btn line archive-banner" href="#/archive">${art("archive")}<span>나의 여행 보관함 (${archivedTrips().length})<small>지금까지의 여행 기록과 사진</small></span><span aria-hidden="true">›</span></a>
-      ${memberLinks()}<button class="btn primary journey-create" data-act="start">${art("plus",32)}<span>새 개인 여행 만들기</span></button></div>${tabs(active)}`;
+      ${sharedNowSlot}<button class="btn primary journey-create" data-act="start">${art("plus",32)}<span>새 개인 여행 만들기</span></button></div>${tabs(active)}`;
   }
 
   function vFeatureEmpty(active){
@@ -359,7 +361,7 @@
     const archiveList=action=>archived.length?`<div class="list">${archived.slice(0,6).map(t=>`<button class="item" data-act="${action}" data-v="${esc(t.id)}"><span class="grow"><b class="title">${esc(t.dest)}</b><span class="sub">${esc(dateRange(t))} · 여행 완료</span></span>${svg('forward',18)}</button>`).join('')}</div>`:`<div class="card empty illustrated-empty">${art("archive",44)}<div>아직 완료된 여행이 없어요.<small>여행이 끝나면 기록을 다시 만나보세요.</small></div></div>`;
     let content='';
     if(active==='trip'){
-      content=head('내 여행','여행을 계획하고 지난 여정을 다시 만나보세요.')+`<button class="btn primary journey-create" data-act="start">${art("plus",32)}<span>새 개인 여행 만들기</span></button>${memberLinks()}<section class="col"><h2>진행 중 · 예정 여행</h2><div class="card empty illustrated-empty">${art("map",44)}<div>아직 진행 중인 여행이 없어요.<small>지금 새로운 여행을 계획해 보세요.</small></div></div></section><section class="col"><div class="between"><h2>지난 여행</h2><a class="link" href="#/archive">전체 보기 (${archived.length})</a></div>${archiveList('openArchive')}</section>`;
+      content=head('내 여행','여행을 계획하고 지난 여정을 다시 만나보세요.')+`${tripNav()}<button class="btn primary journey-create" data-act="start">${art("plus",32)}<span>새 개인 여행 만들기</span></button><section class="col"><h2>진행 중 · 예정 여행</h2><div class="card empty illustrated-empty">${art("map",44)}<div>아직 진행 중인 여행이 없어요.<small>지금 새로운 여행을 계획해 보세요.</small></div></div></section><section class="col"><div class="between"><h2>지난 여행</h2><a class="link" href="#/archive">전체 보기 (${archived.length})</a></div>${archiveList('openArchive')}</section>`;
     }else if(active==='kit'){
       content=head('생존 키트','여행에 필요한 도구와 안전 정보를 모았어요.')+`<div class="feature-grid"><a class="card col" href="#/apps">${art("map",48)}<b>여행 필수 앱</b><span class="sub">지도 · 번역 · 교통</span></a><a class="card col" href="tel:1330">${art("phone",48)}<b>관광 안내 1330</b><span class="sub">국내 여행 도움</span></a><a class="card col" href="https://www.0404.go.kr/" target="_blank" rel="noopener">${art("globe",48)}<b>해외안전여행</b><span class="sub">외교부 안전 정보</span></a><a class="card col" href="${esc(mobileMaps ? naverAppURL() : "https://map.naver.com/")}" ${mobileMaps ? 'data-naver-launch' : 'target="_blank" rel="noopener noreferrer"'}>${art("map",48)}<b>길찾기</b><span class="sub">네이버 지도</span></a></div><section class="card col packing-banner"><h2>여행지 맞춤 준비물</h2><p class="sub">여행을 만들면 국가별 준비물과<br>필수 정보를 확인할 수 있어요.</p><button class="btn primary" data-act="start">여행 만들기</button></section>`;
     }else if(active==='money'){
@@ -423,7 +425,8 @@
     return `<div class="screen feature-screen feature-trip">
       ${brand()}
       <div class="between feature-heading active-heading"><div class="row">${art("trip",44)}<h1>내 여행</h1></div><div class="inline-tools"><button class="link" data-act="editTrip">편집</button><button class="btn primary sm" data-act="start">+ 새 여행</button></div></div>
-      <a class="btn line" href="shared.html?local=${encodeURIComponent(t.id)}">이 여행 공유 · 가족 또는 친구</a><button class="btn line" data-act="localReport">개인 여행 PDF 저장 · 공유</button>
+      ${tripNav()}
+      <a class="btn line" href="shared.html?local=${encodeURIComponent(t.id)}">함께 여행으로 공유 · 가족 또는 친구</a><button class="btn line" data-act="localReport">개인 여행 PDF 저장 · 공유</button>
       <section class="feature-trip-summary premium-trip-hero"><span class="premium-eyebrow">MY JOURNEY</span><h2>${esc(t.dest)}</h2><p>${esc(dateRange(t))}</p></section><div class="card grid3 premium-trip-facts" style="padding:14px 16px">
         <div class="col" style="gap:2px"><span class="sub" style="font-size:12px">여행지</span><b>${esc(t.dest)}</b></div>
         <div class="col" style="gap:2px"><span class="sub" style="font-size:12px">기간</span><b>${n != null ? `${n}박 ${n + 1}일` : '미정'}</b></div>
@@ -607,8 +610,7 @@
         <a class="item" data-signup-link href="account.html?view=signup"><span class="title">회원가입</span></a>
         <a class="item" data-operator-link href="operator.html" ${operatorAccess?'':'hidden'}><span class="title">앱 운영 · 회원 권한</span></a>
       </div></section>
-      <section class="col"><h2>내 여행 목록</h2><a class="btn line my-link" href="shared.html">${art("trip",36)}<span>함께 또 같이 여행</span></a>
-        <a class="btn line my-link" href="groups.html">${art("group",36)}<span>길동무</span></a>
+      <section class="col"><h2>내 여행 목록</h2>
         <a class="btn line my-link" href="groups.html?alerts=1">${art("bell",36)}<span>모임 초대 알림 설정</span></a>
         ${activeTrips().length ? `<div class="list">${activeTrips().slice().reverse().map((t) => `<div class="item">
           <button class="grow" style="text-align:left" data-act="switch" data-v="${esc(t.id)}"><span class="title">${esc(t.dest)}${t.id === store.currentId ? ' <span class="current-trip small">· 지금 여행</span>' : ''}</span>
@@ -626,7 +628,7 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.46 · 개인 여행 데이터는 이 기기에 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.49 · 개인 여행 데이터는 이 기기에 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -707,8 +709,37 @@
 
   let inviteCount = 0;
   let inviteRequest = false;
+  // v0.6.49: 홈의 '함께 여행 중' 한 줄. 기존 조회 함수만 쓰고, 2분에 한 번만 새로 읽는다.
+  let sharedNow = null, sharedNowAt = 0, sharedNowOwner = null;
+  const audienceLabel = { family: '가족여행', friends: '친구여행' };
+  function showSharedNow() {
+    $app.querySelectorAll('[data-shared-now]').forEach(slot=>{
+      const trip = sharedNowOwner===accountId ? sharedNow?.first : null;
+      slot.hidden = !trip;
+      slot.innerHTML = trip ? `<a class="btn line archive-banner shared-now" href="shared.html?trip=${encodeURIComponent(trip.id)}">${art("group")}<span>함께 여행 중 · ${esc(trip.title)}<small>${esc([audienceLabel[trip.audience], sharedNow.count>1 ? `진행 중인 함께 여행 ${sharedNow.count}개` : ''].filter(Boolean).join(' · ') || '일정 · 경비 정산 · 기록')}</small></span><span aria-hidden="true">›</span></a>` : '';
+    });
+  }
+  async function refreshSharedNow(client, epoch, userId) {
+    if (Date.now() - sharedNowAt < 120000 && sharedNowOwner === userId) return;
+    sharedNowAt = Date.now();
+    try {
+      const [list, states] = await Promise.all([
+        client.rpc('travel_shared_action', { input: { action: 'list' } }),
+        client.rpc('travel_trip_completion', { input: { action: 'list' } })
+      ]);
+      if (epoch !== authEpoch || accountId !== userId) return;
+      if (list.error || !Array.isArray(list.data)) { sharedNow = null; sharedNowOwner = userId; showSharedNow(); return; }
+      const st = states.error ? {} : (states.data || {});
+      const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
+      const ongoing = list.data.filter(t => t && t.id && !(st[t.id]?.completed_at || (st[t.id]?.planned_end && st[t.id].planned_end < today)));
+      sharedNow = ongoing.length ? { count: ongoing.length, first: { id: String(ongoing[0].id), title: String(ongoing[0].title || '함께 여행'), audience: ongoing[0].audience } } : null;
+      sharedNowOwner = userId;
+      showSharedNow();
+    } catch { sharedNowAt = 0; }
+  }
 
   function showInviteCount() {
+    $app.querySelectorAll('[data-invite-dot]').forEach(dot=>{dot.hidden=!inviteCount;dot.textContent=inviteCount?String(inviteCount):'';});
     const area = $app.querySelector('[data-invite-banner]');
     if (!area) return;
     area.hidden = !inviteCount;
@@ -720,6 +751,7 @@
     const changed=memberSession || !authReady;
     diary.mount(null);
     memberSession=false; authReady=true; accountId=null; operatorAccess=false; inviteCount=0;
+    sharedNow=null; sharedNowAt=0; sharedNowOwner=null;
     store={trips:[],currentId:null}; viewingArchive=null; draft=null;
     document.querySelector('.sheet-bg')?.remove();
     if(changed) { history.replaceState(history.state,'','#/welcome'); render(); }
@@ -738,11 +770,13 @@
       const user=verified.data?.user;
       if(verified.error || !user || user.is_anonymous){clearMember();return;}
       const changed=!memberSession || accountId!==user.id;
+      const firstSession=!memberSession && accountId===null;
       if(changed){
         accountId=user.id; memberSession=true; authReady=true; operatorAccess=false;
         store=load(); viewingArchive=null; draft=null;
         diary=makeDiary(accountId);
-        history.replaceState(history.state,'','#/home');
+        const requested=location.hash.slice(1);
+        if(!(firstSession && requested!=='/welcome' && Object.hasOwn(routes, requested)))history.replaceState(history.state,'','#/home');
         render();
       }
       const status=await client.rpc('travel_operator',{action:'status'});
@@ -758,7 +792,7 @@
         }
       }
       const result=await client.rpc('travel_member_directory',{input:{action:'inbox'}});
-      if(epoch===authEpoch && accountId===user.id){inviteCount=!result.error&&Array.isArray(result.data)?result.data.length:0;showInviteCount();showMemberSession();}
+      if(epoch===authEpoch && accountId===user.id){inviteCount=!result.error&&Array.isArray(result.data)?result.data.length:0;showInviteCount();showMemberSession();void refreshSharedNow(client,epoch,user.id);}
     }catch{clearMember();}
     finally{inviteRequest=false;}
   }
@@ -1245,7 +1279,7 @@
     // A newly created top bar belongs before the screen.
     const top=$app.querySelector(':scope > .travel-controls');
     if(top&&top!==$app.firstElementChild)$app.prepend(top);
-    showInviteCount();showMemberSession();
+    showInviteCount();showMemberSession();showSharedNow();
     diary.mount($app.querySelector('#diary-view'));mountCinematic();
     if(changed){
       document.querySelector('.sheet-bg')?.remove();

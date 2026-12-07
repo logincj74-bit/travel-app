@@ -1,0 +1,21 @@
+// v0.6.48: 함께 여행(shared.html)과 길동무(groups.html)를 '내 여행' 아래 하위 메뉴로 묶는다.
+// 화면 위쪽에 [나의 여행 | 함께 여행 | 길동무], 아래쪽에 앱과 같은 6개 메뉴를 붙인다. 서버 호출은 없다.
+(()=>{'use strict';
+  const main=document.querySelector('main');
+  if(!main||main.querySelector('.trip-subnav'))return;
+  const V='0.6.49';
+  const here=/groups\.html$/.test(location.pathname)?'groups':'shared';
+  const art=(k,s)=>'<svg class="journey-art" width="'+s+'" height="'+s+'" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v='+V+'#'+k+'"></use></svg>';
+  const sub=document.createElement('nav');
+  sub.className='trip-subnav';sub.setAttribute('aria-label','내 여행 메뉴');
+  sub.innerHTML=[['./#/trip','나의 여행','mine'],['shared.html','함께 여행','shared'],['groups.html','길동무','groups']]
+    .map(([href,label,key])=>'<a href="'+href+'"'+(key===here?' aria-current="page"':'')+'>'+label+'</a>').join('');
+  const pageNav=main.querySelector('[data-page-nav]');
+  if(pageNav)pageNav.after(sub);else main.prepend(sub);
+  const menus=[['home','홈'],['trip','내 여행'],['kit','생존 키트'],['money','경비'],['diary','세줄일기'],['my','마이']];
+  const host=document.createElement('div');
+  host.className='premium-app trip-page-tabs';
+  host.innerHTML='<nav class="tabs" aria-label="메뉴">'+menus.map(([k,l])=>'<a href="./#/'+k+'"'+(k==='trip'?' class="on" aria-current="page"':'')+'><span class="tab-art">'+art(k,29)+'</span><span class="tab-label">'+l+'</span></a>').join('')+'</nav>';
+  document.body.append(host);
+  document.body.classList.add('with-trip-tabs');
+})();
