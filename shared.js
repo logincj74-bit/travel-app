@@ -119,7 +119,7 @@
         if(photo&&photo.length>1000000)throw Error('photo too large');
         cover=await coverRpc(action,photo);
         hero.querySelectorAll('.trip-cover-image,.trip-cover-controls,[data-cover-input]').forEach(n=>n.remove());
-        hero.insertAdjacentHTML('afterbegin',coverMarkup(cover));
+        hero.insertAdjacentHTML('beforeend',coverMarkup(cover));
         status.textContent=action==='delete'?'대표 사진을 삭제했어요.':'대표 사진을 저장했어요.';
       }catch{status.textContent='대표 사진을 변경하지 못했어요. 다시 시도해 주세요.';}
       finally{pending=false;hero.querySelectorAll('button').forEach(b=>b.disabled=false);}
@@ -139,7 +139,7 @@
       form('decline',input('member',r.id,'hidden')+button('신청 거절')) + '</article>').join('');
     content.innerHTML = '<p><a href="shared.html">함께 또 같이 여행</a>' +
       (view.room ? ' · <a href="groups.html?room=' + encodeURIComponent(view.room) + '">모임으로 돌아가기</a>' : '') + '</p>' +
-      '<section class="premium-landscape premium-trip-hero trip-cover-hero">'+coverMarkup(cover)+'<span class="premium-eyebrow">'+escape(audienceName[view.audience])+'</span><h2>'+escape(view.title)+'</h2><p>'+(completion?.planned_end?'종료일 '+escape(completion.planned_end):'함께 만드는 여행 기록')+'</p></section><p class="trip-cover-status" role="status" aria-live="polite"></p>' +
+      '<section class="premium-landscape premium-trip-hero trip-cover-hero"><span class="premium-eyebrow">'+escape(audienceName[view.audience])+'</span><h2>'+escape(view.title)+'</h2><p>'+(completion?.planned_end?'종료일 '+escape(completion.planned_end):'함께 만드는 여행 기록')+'</p>'+coverMarkup(cover)+'</section><p class="trip-cover-status" role="status" aria-live="polite"></p>' +
       completionMarkup() + '<section aria-label="공동 여행 바로가기"><div class="grid2">'+Object.entries(views).map(([key,label])=>'<button type="button" class="btn line" data-view="'+key+'">'+label+'</button>').join('')+'</div></section>' +
       (view.owner && !view.room ? section('이 여행에만 초대', form('invite',field('초대할 사람 이름',input('label','','text','required maxlength="40"')) + button('초대 링크 만들기')) +
         '<div id="invite-link"></div><details><summary>참여 신청과 공유 중인 사람</summary>' + requests + members + invites + '</details>') : '') +
