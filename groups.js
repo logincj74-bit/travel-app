@@ -406,7 +406,7 @@
     } finally { readingChat = false; }
   }
 
-  function showInvite(inviteToken) {
+  function showInvite(inviteToken,name='') {
     const output = document.querySelector('#group-share-result');
     const link = new URL('groups.html',location.href);
     link.hash = new URLSearchParams({invite:inviteToken}).toString();
@@ -419,6 +419,7 @@
     output.hidden = false;
     window.bindTravelInviteCopy(output.querySelector('#copy-group-link'),input,output.querySelector('.invite-copy-status'));
     output.querySelector('#hide-group-link').onclick = () => { output.hidden = true; say(''); };
+    window.bindTravelInviteShare(output,link.href,name,'길동무 모임');
     const share = output.querySelector('#send-group-link');
     if (share) share.onclick = async () => {
       try { await navigator.share({title:'이청 Trip 모임 초대',url:link.href}); }
@@ -711,7 +712,7 @@
       }
       await refreshRoom(true);
       if (action === 'invite') {
-        showInvite(result.token);
+        showInvite(result.token,fields.label);
         say('48시간 동안 한 번 쓸 수 있는 초대 링크를 만들었어요.');
       } else if (action === 'approve') say('모임 참여를 승인했어요.');
     } catch (error) { fail(error,action); }

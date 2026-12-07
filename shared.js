@@ -162,22 +162,31 @@
     const finish=end&&end>last?end:last;
     return first===finish?fmt(first):fmt(first)+' ~ '+fmt(finish);
   }
+  function participantMarkup(view){
+    const members = (view.members || []).map(m => form('remove',input('member',m.id,'hidden')+'<span>'+escape(m.label)+' · 참여 중</span>'+button('공유 중지'))).join('');
+    const invites = (view.invites || []).map(label => form('revoke',input('label',label,'hidden')+'<span>'+escape(label)+' · 초대 대기 중</span>'+button('초대 취소'))).join('');
+    const requests = (view.requests || []).map(r => '<article><b>' + escape(r.label) + '</b><small>승인 대기 중</small>' +
+      form('approve',input('member',r.id,'hidden')+button('이 여행 공유 승인')) +
+      form('decline',input('member',r.id,'hidden')+button('신청 거절')) + '</article>').join('');
+    return requests+members+invites;
+  }
+  let participantSignature='';
+  async function refreshParticipants(){
+    const panel=content.querySelector('#shared-participants');
+    if(!active||!panel||pending||document.hidden)return;
+    try{const view=await rpc('get',{day});if(!view.owner||view.room)return;const html=participantMarkup(view);if(html!==participantSignature&&!pending){panel.innerHTML=html;participantSignature=html;}}catch{}
+  }
   function renderTrip(view) {
     const ownLine = view.lines.find(line => line.mine);
     const safePhoto = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(view.photo || '') ? view.photo : '';
     const lines = view.lines.map(line => '<div class="journal-line">' + escape(line.line) + '<small>' + escape(line.name) + '</small></div>').join('');
     const byDay = '<form id="note-date">' + field('날짜',input('day',day,'date','required')) + button('날짜 보기') + '</form>';
-    const members = (view.members || []).map(m => form('remove',input('member',m.id,'hidden')+'<span>'+escape(m.label)+'</span>'+button('공유 중지'))).join('');
-    const invites = (view.invites || []).map(label => form('revoke',input('label',label,'hidden')+'<span>'+escape(label)+'</span>'+button('초대 취소'))).join('');
-    const requests = (view.requests || []).map(r => '<article><b>' + escape(r.label) + '</b><small>초대 링크로 참여 신청</small>' +
-      form('approve',input('member',r.id,'hidden')+button('이 여행 공유 승인')) +
-      form('decline',input('member',r.id,'hidden')+button('신청 거절')) + '</article>').join('');
     content.innerHTML = '<p><a href="shared.html">함께 또 같이 여행</a>' +
       (view.room ? ' · <a href="groups.html?room=' + encodeURIComponent(view.room) + '">모임으로 돌아가기</a>' : '') + '</p>' +
       '<section class="premium-landscape premium-trip-hero trip-cover-hero"><span class="premium-eyebrow">'+escape(audienceName[view.audience])+'</span><h2>'+escape(view.title)+'</h2><p class="trip-cover-date"><span aria-hidden="true">▦</span> '+escape(periodLabel(tripPeriod?.start,tripPeriod?.end)||sharedTripDateLabel(view.items,completion?.planned_end))+'</p><p>함께 만드는 여행 기록</p>'+coverMarkup(cover)+'</section><p class="trip-cover-status" role="status" aria-live="polite"></p>' +
       periodPanel(view) + completionMarkup() + '<section aria-label="공동 여행 바로가기"><div class="grid2">'+Object.entries(views).map(([key,label])=>'<button type="button" class="btn line" data-view="'+key+'">'+label+'</button>').join('')+'</div></section>' +
       (view.owner && !view.room ? section('이 여행에만 초대', form('invite',field('초대할 사람 이름',input('label','','text','required maxlength="40"')) + button('초대 링크 만들기')) +
-        '<div id="invite-link"></div><details><summary>참여 신청과 공유 중인 사람</summary>' + requests + members + invites + '</details>') : '') +
+        '<div id="invite-link"></div><details><summary>참여 신청과 공유 중인 길동무</summary><button type="button" class="btn line" id="refresh-participants">참여 상태 새로고침</button><div id="shared-participants">' + participantMarkup(view) + '</div></details>') : '') +
       '<section><button type="button" class="btn line" id="record-trash">공동 기록 휴지통</button></section>' +
       '<section id="view-report" tabindex="-1"><h2>여행 기록</h2><button type="button" class="btn line" id="trip-report">여행 보고서 · PDF 저장</button></section>' +
       section('공동 일정표',collection(view.items,'plan'),'view-plan') + section('공동 준비물',collection(view.items,'pack'),'view-pack') +
@@ -189,6 +198,8 @@
         form('photo',field('대표 사진',input('photo','','file','accept="image/*" required')) + button('사진 저장')) +
         (ownLine || view.lines.length < 3 ? form('line',field('내 한 줄',input('line',ownLine?.line,'text','maxlength="120" required')) + button('한 줄 저장')) : '<p>오늘의 세 줄이 모두 채워졌어요.</p>'),'view-diary');
     bindCover();
+    participantSignature=participantMarkup(view);
+    const refreshButton=content.querySelector('#refresh-participants');if(refreshButton)refreshButton.onclick=()=>void refreshParticipants();
     content.querySelectorAll('[data-completion]').forEach(b=>b.onclick=async()=>{const action=b.dataset.completion;if(action!=='end-date'&&!confirm(action==='finish'?'공동 여행을 마무리하고 보관할까요? 정산과 기록 편집은 계속 가능합니다.':'공동 여행을 다시 시작할까요? 기존 종료일 설정은 해제됩니다.'))return;b.disabled=true;try{await completionRpc(action,action==='end-date'?{end:content.querySelector('#completion-date').value}:{});await refresh(true);say('여행 상태를 저장했어요.');}catch{say('여행 상태를 저장하지 못했어요.');}finally{b.disabled=false;}});
     content.querySelector('#trip-report').onclick = () => window.travelReport({rpc,view,day,expenses:expenseData,say});
     content.querySelector('#record-trash').onclick=async()=>{
@@ -412,6 +423,8 @@
         area.innerHTML = field('이 주소를 초대한 사람에게만 보내주세요',input('link',link.href,'url','readonly')) +
           '<button class="btn line invite-copy-button" type="button" id="copy-invite">링크 복사</button><p class="invite-copy-status" role="status" aria-live="polite"></p>';
         window.bindTravelInviteCopy(area.querySelector('#copy-invite'),area.querySelector('input'),area.querySelector('.invite-copy-status'));
+        window.bindTravelInviteShare(area,link.href,fields.label,'공동 여행');
+        unsaved=false;
         say('48시간 동안 유효한 초대 링크를 만들었어요.');
         return;
       }
@@ -429,6 +442,7 @@
       buttons.forEach(button => { button.disabled = false; });
     }
   });
-  setInterval(() => { void refresh(); },15000);
+  setInterval(() => { void refresh(); void refreshParticipants(); },15000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshParticipants();});
   void start().catch(() => { content.textContent = '공유 여행을 불러오는 중 문제가 생겼어요.'; });
 })();
