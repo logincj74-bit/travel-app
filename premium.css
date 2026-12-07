@@ -159,3 +159,55 @@
 .guest-app .welcome-refined .welcome-copy .cinematic-kicker{color:#E3C893!important}
 .guest-app .welcome-refined .welcome-brand-icon{filter:drop-shadow(0 0 1.5px rgba(35,75,55,.95)) drop-shadow(0 6px 16px rgba(0,0,0,.5))}
 .guest-app .welcome-refined .photo-credit{opacity:1;text-shadow:0 1px 3px #000,0 0 10px #000b}
+
+/* v0.6.31: coordinated six-tab journey edition; original vectors and functional controls. */
+.premium-app .tabs{gap:2px;padding:6px 4px calc(7px + var(--safe-b));background:var(--card)}
+.premium-app .tabs a{position:relative;min-width:0;min-height:54px;gap:4px;padding:5px 0 8px;font-size:clamp(10px,2.75vw,12px);font-weight:600;color:var(--text);border-radius:15px;--tab:#327B54;--tint:#E2F3E6}
+.premium-app .tabs a:nth-child(2){--tab:#276FA9;--tint:#E3F0FA}.premium-app .tabs a:nth-child(3){--tab:#B65328;--tint:#FCE9DA}.premium-app .tabs a:nth-child(4){--tab:#A6741D;--tint:#FFF0CF}.premium-app .tabs a:nth-child(5){--tab:#7851AA;--tint:#EEE5FA}.premium-app .tabs a:nth-child(6){--tab:#237F79;--tint:#DFF2EE}
+.premium-app .tabs a.on{background:var(--tint);color:var(--tab);font-weight:800}
+.premium-app .tabs a.on::after{content:"";position:absolute;bottom:2px;width:26px;height:3px;border-radius:5px;background:var(--tab)}
+.premium-app .tabs .tab-art{display:grid;place-items:center;height:31px}.premium-app .tabs .tab-label{white-space:nowrap;line-height:1.2}
+.premium-app .tabs a svg,.premium-app .tabs a.on svg{width:29px;height:29px;background:none;box-shadow:none;border-radius:0;filter:drop-shadow(0 2px 2px #17382b26)}
+.journey-art{flex:none;display:block;filter:drop-shadow(0 2px 3px #183b2920)}
+.premium-app .journey-tile{position:relative;isolation:isolate;overflow:hidden;min-height:126px;border:0;color:#fff;gap:8px}
+.premium-app .group-tile{background:linear-gradient(145deg,#367EBC,#174E84)}
+.premium-app .shared-tile{background:linear-gradient(145deg,#B95D45,#87496F)}
+.journey-tile::before,.journey-create::before,.archive-banner::before,.packing-banner::before{content:"";position:absolute;inset:0;z-index:-1;background:url('journey-scene.svg') center bottom/cover no-repeat;opacity:.19;pointer-events:none}
+.premium-app .journey-tile b{font-size:clamp(14px,3.8vw,18px);color:#fff;line-height:1.35}
+.premium-app .journey-tile small{color:#fff;opacity:.95;font-size:12px}
+.premium-app .journey-tile::after,.premium-app .my-link::after{content:"›";margin-left:auto;font-size:23px;line-height:1}
+.premium-app .journey-tile::after{position:absolute;right:12px;top:16px;color:#fff}
+.premium-app .archive-banner,.premium-app .journey-create,.premium-app .claim-banner,.premium-app .my-link{position:relative;isolation:isolate;overflow:hidden;min-height:56px;display:flex;align-items:center;gap:12px;text-align:left;justify-content:flex-start;padding:12px 14px;border-radius:17px;font-weight:700}
+.premium-app .archive-banner{background:linear-gradient(115deg,#EFFAF7,#DCEEF1);color:#164B42;border:1px solid #BFD9D2}
+.archive-banner>span:nth-child(2){flex:1;min-width:0}.archive-banner small,.illustrated-empty small{display:block;font-size:12px;font-weight:400;line-height:1.55;margin-top:4px}.archive-banner>span:last-child{font-size:25px}
+.premium-app .journey-create{background:linear-gradient(120deg,#267D57,#174D41);color:#fff;border:0;justify-content:center;min-height:56px}
+.premium-app .journey-create::before{opacity:.21;background-position:right center}
+.premium-app .feature-heading,.premium-app .journey-profile{position:relative;isolation:isolate;overflow:hidden;border-radius:20px;min-height:102px;padding:17px 14px;color:white;background:linear-gradient(105deg,#163D65f2,#214868c7 68%,#3F60706b),url('journey-scene.svg') center/cover}
+.premium-app .feature-heading h1,.premium-app .feature-heading .sub,.premium-app .journey-profile h1,.premium-app .journey-profile .sub,.premium-app .journey-profile .link,.premium-app .feature-heading .link{color:#fff!important;text-shadow:0 1px 3px #0005}
+.premium-app .feature-heading .premium-icon{background:none;box-shadow:none}.feature-heading>div,.journey-profile .account-name{min-width:0}.feature-heading h1{margin:0 0 5px}.feature-heading .sub{font-size:13px;line-height:1.55}
+.premium-app .feature-screen>section.col>h2,.premium-app .feature-screen>section.col>.between>h2{font-size:18px;line-height:1.35}
+.premium-app .feature-trip>section.col:has(.illustrated-empty)>h2,.premium-app .feature-trip>section.col:has(.illustrated-empty)>.between{padding:10px 12px;border-radius:14px;background:var(--soft)}
+.premium-app .illustrated-empty{display:flex;align-items:center;justify-content:flex-start;gap:13px;text-align:left;padding:16px;min-height:84px;font-weight:650;color:var(--text);line-height:1.45}
+.illustrated-empty small{color:var(--muted)}
+.premium-app .feature-kit .feature-grid .card{position:relative;min-height:132px;border:0;border-radius:18px;gap:8px;background:#E6F6E8;color:#175B3D}
+.premium-app .feature-kit .feature-grid .card:nth-child(2){background:#E1F0FC;color:#174D81}.premium-app .feature-kit .feature-grid .card:nth-child(3){background:#EEE6FA;color:#56368A}.premium-app .feature-kit .feature-grid .card:nth-child(4){background:#FFF0D2;color:#7D4A19}
+.premium-app .feature-kit .feature-grid .card .sub{color:inherit;opacity:.9;font-size:12px}.premium-app .feature-kit .feature-grid .card b{font-size:16px;line-height:1.35}
+.premium-app .feature-kit .feature-grid .card::after{content:"›";position:absolute;top:17px;right:14px;font-size:25px}
+.premium-app .packing-banner{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(125deg,#165E49,#175B75);color:#fff;border:0}
+.premium-app .packing-banner .sub{color:#fff}.premium-app .packing-banner .btn{background:#FFFDF5;color:#155341}
+.premium-app .expense-overview{position:relative;display:block;min-height:150px;background:linear-gradient(120deg,#E6F7F5,#BCEBE4);color:#154B43;border:1px solid #B5DFD7}
+.premium-app .expense-overview>.journey-art{float:right;margin:12px 0 10px 12px}.premium-app .expense-overview>span{display:inline-block;background:#D0EEDF;color:#20583E;padding:4px 10px;border-radius:20px;font-weight:700}
+.premium-app .expense-overview strong{display:block;margin:8px 0;color:#134A3E}.premium-app .expense-overview p{color:#264F50;line-height:1.65}
+.premium-app .claim-banner{background:linear-gradient(120deg,#F8F0FC,#EAE4F9);border:1px solid #DDD2EF;color:#493177}.claim-banner>span:nth-child(2){flex:1}
+.premium-app .journal-edition .diary-photo-box:has(.diary-photo-prompt){background:linear-gradient(0deg,#1739549e,#17395425),url('journey-scene.svg') center/cover;color:#fff;border:3px solid var(--card);box-shadow:var(--premium-shadow);min-height:152px}
+.diary-photo-prompt{display:flex;flex-direction:column;align-items:center;gap:8px;color:white;font-weight:650;text-shadow:0 1px 5px #0008}
+.premium-app .journal-edition [data-diary="camera"]{background:#F7E5F4;color:#823F86;border-color:#E8C8E7}
+.premium-app .journal-edition [data-diary="library"]{background:#DFF4F1;color:#175E5C;border-color:#C3E4DF}
+.premium-app .journal-edition .diary-form .diary-paper{border-color:#BFA4E8;border-top:5px solid #B997E7;border-radius:16px;box-shadow:0 4px 15px #65499a16}
+.premium-app .journal-edition .diary-form button[type="submit"]{background:linear-gradient(125deg,#8958B9,#62419A);color:white;border-color:transparent}
+.premium-app .journey-profile{flex-wrap:wrap;background:linear-gradient(100deg,#194B72eb,#234F77b8 80%,#3F60706b),url('journey-scene.svg') center/cover}
+.premium-app .journey-profile>.link{margin-left:auto;border:1px solid #fffc;border-radius:20px;padding:7px 10px}
+.premium-app .my-link{background:var(--card);border:1px solid var(--line);color:var(--text);box-shadow:var(--premium-shadow)}.premium-app .my-link>span{flex:1}
+html[data-theme="dark"] .premium-app .tabs a.on{background:#34473e;color:#fff}
+html[data-theme="dark"] .premium-app .illustrated-empty{color:var(--text)}
+@media(max-width:360px){.premium-app .tabs a{font-size:10px;gap:3px}.premium-app .tabs a svg,.premium-app .tabs a.on svg{width:25px;height:25px}.premium-app .feature-heading{padding:13px 10px;gap:9px}.premium-app .journey-tile{padding:12px}.premium-app .journey-tile b{font-size:13px}}
