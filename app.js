@@ -193,17 +193,38 @@
   const inviteBanner = '<div data-invite-banner hidden><a class="btn primary" href="groups.html?inbox=1"></a></div>';
 
   let memberSession = false;
-  const memberLinks = () => `<section class="col" aria-label="함께 또 같이 여행" style="gap:8px"><a class="btn primary" href="groups.html">내 모임 바로가기</a><a class="btn line" href="shared.html">함께 또 같이 여행</a></section>`;
+  const memberLinks = () => `<section class="premium-quick" aria-label="함께 또 같이 여행"><a href="groups.html"><span class="premium-icon">${svg("my",24)}</span><b>내 모임 바로가기</b><small>함께 떠나는 여정</small></a><a href="shared.html"><span class="premium-icon">${svg("trip",24)}</span><b>함께 또 같이 여행</b><small>공동 일정과 기록</small></a></section>`;
   function showMemberSession() {
     $app.querySelectorAll('[data-account-link]').forEach(a=>a.textContent=memberSession?'내 계정':'로그인 · 회원가입');
     $app.querySelectorAll('[data-member-title]').forEach(a=>a.textContent=memberSession?'함께 떠나는 여행':'다음 여행을 준비해 볼까요?');
     $app.querySelectorAll('[data-signup-link]').forEach(a=>a.hidden=memberSession);
   }
+  function cinematicSeason(date=new Date()){const m=Number(new Intl.DateTimeFormat('en-US',{month:'numeric',timeZone:'Asia/Seoul'}).format(date));return m===12||m<=2?'winter':m<=5?'spring':m<=8?'summer':'autumn';}
+  const seasonalPhotos={spring:6,summer:4,autumn:6,winter:2,all:2};
+  const photoChoice={};
+  function seasonalPhoto(kind){
+    const season=cinematicSeason(),key=season+':'+kind;
+    if(!photoChoice[key]){
+      const portrait={spring:[1,2,4,6],summer:[1,4],autumn:[1,2,3],winter:[1,2]};
+      const landscape={spring:[3,5],summer:[2,3],autumn:[4,5,6],winter:[1,2]};
+      const choices=(kind==='welcome'?portrait:landscape)[season];
+      let previous=0;try{previous=Number(localStorage.getItem('trip-photo:'+key)||0);}catch{}
+      const candidates=choices.filter(n=>n!==previous),pool=candidates.length?candidates:choices;
+      photoChoice[key]=pool[Math.floor(Math.random()*pool.length)];
+      try{localStorage.setItem('trip-photo:'+key,String(photoChoice[key]));}catch{}
+    }
+    return 'photos/'+season+'-'+String(photoChoice[key]).padStart(2,'0')+'.jpg';
+  }
+  function cinematicLayer(kind='home'){
+    return '<div class="cinematic-media photo-media" aria-hidden="true"><img alt="" decoding="async" src="'+seasonalPhoto(kind)+'"></div>';
+  }
+  function cinematicControls(){return '<span class="photo-credit">Photography by 이청(以聽)</span>';}
+  function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
   function vWelcome() {
     return `<div class="welcome">
       ${brand(false)}
       ${inviteBanner}
-      <div class="welcome-intro">
+      <section class="cinematic-welcome" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div><div class="cinematic-brand"><span class="cinematic-mark">${svg("plane",42)}</span><h1>이청 Trip</h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div><div class="cinematic-actions"><button class="cinematic-primary" data-act="start">여행 시작하기</button><a class="cinematic-secondary" data-account-link href="account.html">로그인 · 회원가입</a><button type="button" class="cinematic-skip" data-act="exploreCinematic">둘러보기 ${svg("forward",16)}</button>${cinematicControls()}</div></section><div class="welcome-intro" id="cinematic-explore">
         <h1 data-member-title>다음 여행을 준비해 볼까요?</h1>
         <p>일정표, 준비물, 경비를<br>여행별로 한곳에 모아 보세요.</p>
         ${memberLinks()}
@@ -296,8 +317,8 @@
     return `<div class="screen dashboard">
       ${brand()}
       ${inviteBanner}
-      <div class="between dashboard-title"><h1>여행 홈</h1><div class="inline-tools"><button class="link" data-act="editTrip">여행 편집</button><a class="link" href="#/my">여행 바꾸기</a></div></div>
-      <section class="hero dashboard-hero">
+      <div class="between dashboard-title"><div><span class="premium-eyebrow">YOUR JOURNEY</span><h1>여행 홈</h1></div><div class="inline-tools"><button class="link" data-act="editTrip">여행 편집</button><a class="link" href="#/my">여행 바꾸기</a></div></div>
+      <section class="hero dashboard-hero premium-landscape cinematic-home" data-cinematic>${cinematicLayer()}<div class="cinematic-shade"></div>
         <div class="between" style="align-items:flex-start">
           <div class="col" style="gap:4px">
             <span class="pill">${t.kind === 'home' ? '국내' : '해외'} · ${t.people}명</span>
@@ -306,9 +327,9 @@
           </div>
           <div style="text-align:right"><div style="font-size:30px;font-weight:900;letter-spacing:-0.02em;line-height:1">${dday(t) || '-'}</div></div>
         </div>
-        <div class="stages">${names.map((nm, i) => `<div class="${i === si ? 'on' : i < si ? 'past' : ''}">${nm}</div>`).join('')}</div>
+        <div class="stages">${names.map((nm, i) => `<div class="${i === si ? 'on' : i < si ? 'past' : ''}">${nm}</div>`).join('')}</div>${cinematicControls()}
       </section>
-      <button class="btn line" data-act="finishTrip">여행 마무리</button>
+      <div class="premium-home-actions"><a class="btn primary" href="#/trip">여행 일정 보기 ${svg("forward",18)}</a><button class="btn line" data-act="finishTrip">여행 마무리</button></div>
       ${memberLinks()}
       <a class="btn line" href="#/archive">나의 여행 보관함 (${archivedTrips().length})</a>
       <section class="col dashboard-next">
@@ -332,7 +353,7 @@
     </div>${tabs('home')}`;
   }
   function vNoTrip(active) {
-    return `<div class="screen"><h1>다음에는 어디까지 가볼까요?</h1><p class="muted">여행은 끝나도 추억은 계속됩니다.</p><a class="btn line" href="#/archive">나의 여행 보관함 (${archivedTrips().length})</a>
+    return `<div class="screen premium-empty-home">${brand()}<section class="premium-landscape premium-empty-hero cinematic-home" data-cinematic>${cinematicLayer()}<div class="cinematic-shade"></div><span class="premium-eyebrow">NEXT JOURNEY</span><h1>다음에는 어디까지 가볼까요?</h1><p>여행은 끝나도 추억은 계속됩니다.</p>${cinematicControls()}</section><a class="btn line" href="#/archive">나의 여행 보관함 (${archivedTrips().length})</a>
       ${memberLinks()}<button class="btn primary" data-act="start">새 개인 여행 만들기</button></div>${tabs(active)}`;
   }
 
@@ -392,7 +413,7 @@
       ${brand()}
       <div class="between"><h1>내 여행</h1><div class="inline-tools"><button class="link" data-act="editTrip">편집</button><button class="btn primary sm" data-act="start">+ 새 여행</button></div></div>
       <a class="btn line" href="shared.html?local=${encodeURIComponent(t.id)}">이 여행 공유 · 가족 또는 친구</a><button class="btn line" data-act="localReport">개인 여행 PDF 저장 · 공유</button>
-      <div class="card grid3" style="padding:14px 16px">
+      <section class="premium-landscape premium-trip-hero"><span class="premium-eyebrow">MY JOURNEY</span><h2>${esc(t.dest)}</h2><p>${esc(dateRange(t))}</p></section><div class="card grid3 premium-trip-facts" style="padding:14px 16px">
         <div class="col" style="gap:2px"><span class="sub" style="font-size:12px">여행지</span><b>${esc(t.dest)}</b></div>
         <div class="col" style="gap:2px"><span class="sub" style="font-size:12px">기간</span><b>${n != null ? `${n}박 ${n + 1}일` : '미정'}</b></div>
         <div class="col" style="gap:2px"><span class="sub" style="font-size:12px">일행</span><b>${t.people}명</b></div>
@@ -406,7 +427,7 @@
       ${tripTab === 'plan' ? `
         ${days > 1 ? `<div class="row day-picker" aria-label="일정 날짜">${Array.from({ length: days }, (_, i) => `<button class="chip ${i === tripDay ? 'on' : ''}" aria-pressed="${i === tripDay}" data-act="day" data-v="${i}">${esc(dayLabel(t, i))}</button>`).join('')}</div>` : ''}
         <div class="between"><h2>${esc(dayLabel(t, tripDay))} 일정</h2><button class="btn primary sm" data-act="editPlan">+ 일정 추가</button></div>
-        ${plan.length ? `<div class="list">${plan.map((p) => `<article class="item schedule-item ${p.done ? 'done' : ''}">
+        ${plan.length ? `<div class="list premium-timeline">${plan.map((p) => `<article class="item schedule-item ${p.done ? 'done' : ''}">
             <button class="schedule-check" data-act="togglePlan" data-v="${esc(p.id)}" aria-pressed="${!!p.done}" aria-label="${esc(p.place)} 완료 표시"><span class="check"></span></button>
             <div class="grow">
               <span class="schedule-time">${esc(planTime(p))}</span>
@@ -593,7 +614,7 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.23 · 개인 여행 데이터는 이 기기에 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.24 · 개인 여행 데이터는 이 기기에 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -1142,7 +1163,7 @@
     if (route.startsWith('/start') && !draft) newDraft();
     const html = routes[route]();
     const home = homeRoute();
-    $app.className = html.includes('class="tabs"') ? 'with-nav' : '';
+    $app.className = (html.includes('class="tabs"') ? 'with-nav ' : '') + 'premium-app';
     $app.innerHTML = `<nav class="travel-controls" aria-label="화면 이동">
       <button type="button" data-history="-1" ${position === 0 ? 'disabled' : ''}>${svg('back', 17)}<span>뒤로</span></button>
       <button type="button" data-history="1" ${position >= trail.end ? 'disabled' : ''}>${svg('forward', 17)}<span>앞으로</span></button>
@@ -1152,6 +1173,7 @@
     showMemberSession();
     void refreshInviteCount();
     diary.mount($app.querySelector('#diary-view'));
+    mountCinematic();
     if (route !== lastRoute) {
       document.querySelector('.sheet-bg')?.remove();
       window.scrollTo(0, 0);
@@ -1171,6 +1193,7 @@
     render();
   }
 
+  $app.addEventListener('click',event=>{if(event.target.closest('[data-act="exploreCinematic"]')){event.preventDefault();event.stopImmediatePropagation();document.querySelector('#cinematic-explore')?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}},true);
   let gesture = null;
   let suppressClickUntil = 0;
   $app.addEventListener('click', (event) => {

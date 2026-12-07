@@ -1,0 +1,132 @@
+{
+  "spring": [
+    {
+      "file": "photos/spring-01.jpg",
+      "width": 1024,
+      "height": 1536,
+      "orientation": "portrait"
+    },
+    {
+      "file": "photos/spring-02.jpg",
+      "width": 923,
+      "height": 1536,
+      "orientation": "portrait"
+    },
+    {
+      "file": "photos/spring-03.jpg",
+      "width": 1440,
+      "height": 810,
+      "orientation": "landscape"
+    },
+    {
+      "file": "photos/spring-04.jpg",
+      "width": 1284,
+      "height": 1273,
+      "orientation": "landscape"
+    },
+    {
+      "file": "photos/spring-05.jpg",
+      "width": 1440,
+      "height": 960,
+      "orientation": "landscape"
+    },
+    {
+      "file": "photos/spring-06.jpg",
+      "width": 1038,
+      "height": 1536,
+      "orientation": "portrait"
+    }
+  ],
+  "summer": [
+    {
+      "file": "photos/summer-01.jpg",
+      "width": 1024,
+      "height": 1536,
+      "orientation": "portrait"
+    },
+    {
+      "file": "photos/summer-02.jpg",
+      "width": 1440,
+      "height": 960,
+      "orientation": "landscape"
+    },
+    {
+      "file": "photos/summer-03.jpg",
+      "width": 1440,
+      "height": 1077,
+      "orientation": "landscape"
+    },
+    {
+      "file": "photos/summer-04.jpg",
+      "width": 1024,
+      "height": 1536,
+      "orientation": "portrait"
+    }
+  ],
+  "autumn": [
+    {
+      "file": "photos/autumn-01.jpg",
+      "width": 710,
+      "height": 1536,
+      "orientation": "portrait"
+    },
+    {
+      "file": "photos/autumn-02.jpg",
+      "width": 1024,
+      "height": 1536,
+      "orientation": "portrait"
+    },
+    {
+      "file": "photos/autumn-03.jpg",
+      "width": 710,
+      "height": 1536,
+      "orientation": "portrait"
+    },
+    {
+      "file": "photos/autumn-04.jpg",
+      "width": 1440,
+      "height": 810,
+      "orientation": "landscape"
+    },
+    {
+      "file": "photos/autumn-05.jpg",
+      "width": 1440,
+      "height": 960,
+      "orientation": "landscape"
+    },
+    {
+      "file": "photos/autumn-06.jpg",
+      "width": 1440,
+      "height": 960,
+      "orientation": "landscape"
+    }
+  ],
+  "winter": [
+    {
+      "file": "photos/winter-01.jpg",
+      "width": 1152,
+      "height": 1536,
+      "orientation": "portrait"
+    },
+    {
+      "file": "photos/winter-02.jpg",
+      "width": 1237,
+      "height": 1536,
+      "orientation": "portrait"
+    }
+  ],
+  "all": [
+    {
+      "file": "photos/all-01.jpg",
+      "width": 709,
+      "height": 1536,
+      "orientation": "portrait"
+    },
+    {
+      "file": "photos/all-02.jpg",
+      "width": 1110,
+      "height": 1700,
+      "orientation": "portrait"
+    }
+  ]
+}
