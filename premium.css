@@ -111,3 +111,18 @@
 
 /* Do not flash a different illustration while the photograph decodes. */
 .photo-stage>.photo-media{background:#2b2f2c}
+
+/* Function-first pages: photography is reserved for welcome and home. */
+.feature-heading{display:flex;align-items:center;gap:14px;padding:8px 0 2px}
+.feature-heading h1{font-size:clamp(25px,6vw,34px);margin:0 0 4px}
+.feature-heading .premium-icon{flex:none;width:52px;height:52px}
+.feature-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.feature-grid .card{padding:16px;min-height:126px;gap:8px;text-decoration:none}
+.feature-summary,.feature-trip-summary{background:var(--soft);color:var(--text);border:1px solid var(--line);border-radius:20px;padding:22px;display:grid;gap:8px}
+.feature-summary strong{font-size:32px;letter-spacing:-.04em;color:var(--accent)}
+.feature-summary p,.feature-summary span{font-size:13px;color:var(--muted)}
+.feature-trip-summary h2{font-size:28px;letter-spacing:-.04em;overflow-wrap:anywhere}
+.feature-trip-summary p{color:var(--muted)}
+.journal-edition .diary-paper{border:1px solid var(--line);border-radius:10px;box-shadow:var(--premium-shadow)}
+.journal-edition .diary-page{background:var(--card);padding:16px;border-radius:18px;border:1px solid var(--line)}
+@media(min-width:650px){.feature-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
