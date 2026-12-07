@@ -207,7 +207,9 @@
     if(!photoChoice[key]){
       const portrait={spring:[1,2,4,6],summer:[1,4],autumn:[1,2,3],winter:[1,2]};
       const landscape={spring:[3,5],summer:[2,3],autumn:[4,5,6],winter:[1,2]};
-      const choices=(kind==='welcome'?portrait:landscape)[season];
+      const homeWinter=[3];
+      const wide=window.innerWidth>window.innerHeight;
+      const choices=kind!=='welcome'&&season==='winter'?homeWinter:(wide?landscape:portrait)[season];
       let previous=0;try{previous=Number(localStorage.getItem('trip-photo:'+key)||0);}catch{}
       const candidates=choices.filter(n=>n!==previous),pool=candidates.length?candidates:choices;
       photoChoice[key]=pool[Math.floor(Math.random()*pool.length)];
@@ -222,9 +224,10 @@
   function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
   function vWelcome() {
     return `<div class="welcome">
+      <div class="photo-stage welcome-stage" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div>
       ${brand(false)}
       ${inviteBanner}
-      <section class="cinematic-welcome" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div><div class="cinematic-brand"><span class="cinematic-mark">${svg("plane",42)}</span><h1>이청 Trip</h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div><div class="cinematic-actions"><button class="cinematic-primary" data-act="start">여행 시작하기</button><a class="cinematic-secondary" data-account-link href="account.html">로그인 · 회원가입</a><button type="button" class="cinematic-skip" data-act="exploreCinematic">둘러보기 ${svg("forward",16)}</button>${cinematicControls()}</div></section><div class="welcome-intro" id="cinematic-explore">
+      <section class="cinematic-welcome"><div class="cinematic-brand"><span class="cinematic-mark">${svg("plane",42)}</span><h1>이청 Trip</h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div><div class="cinematic-actions"><button class="cinematic-primary" data-act="start">여행 시작하기</button><a class="cinematic-secondary" data-account-link href="account.html">로그인 · 회원가입</a><button type="button" class="cinematic-skip" data-act="exploreCinematic">둘러보기 ${svg("forward",16)}</button>${cinematicControls()}</div></section></div><div class="welcome-intro" id="cinematic-explore">
         <h1 data-member-title>다음 여행을 준비해 볼까요?</h1>
         <p>일정표, 준비물, 경비를<br>여행별로 한곳에 모아 보세요.</p>
         ${memberLinks()}
@@ -314,11 +317,11 @@
     const nextDay = Object.keys(t.plan).map(Number).filter((day) => day >= focusDay && day < dayCount(t))
       .sort((a, b) => a - b).find((day) => orderedPlan(t, day).some((p) => !p.done));
     const next = nextDay == null ? null : orderedPlan(t, nextDay).find((p) => !p.done);
-    return `<div class="screen dashboard">
+    return `<div class="screen dashboard"><div class="photo-stage" data-cinematic>${cinematicLayer()}<div class="cinematic-shade"></div>
       ${brand()}
       ${inviteBanner}
       <div class="between dashboard-title"><div><span class="premium-eyebrow">YOUR JOURNEY</span><h1>여행 홈</h1></div><div class="inline-tools"><button class="link" data-act="editTrip">여행 편집</button><a class="link" href="#/my">여행 바꾸기</a></div></div>
-      <section class="hero dashboard-hero premium-landscape cinematic-home" data-cinematic>${cinematicLayer()}<div class="cinematic-shade"></div>
+      <section class="hero dashboard-hero premium-landscape cinematic-home">
         <div class="between" style="align-items:flex-start">
           <div class="col" style="gap:4px">
             <span class="pill">${t.kind === 'home' ? '국내' : '해외'} · ${t.people}명</span>
@@ -329,7 +332,7 @@
         </div>
         <div class="stages">${names.map((nm, i) => `<div class="${i === si ? 'on' : i < si ? 'past' : ''}">${nm}</div>`).join('')}</div>${cinematicControls()}
       </section>
-      <div class="premium-home-actions"><a class="btn primary" href="#/trip">여행 일정 보기 ${svg("forward",18)}</a><button class="btn line" data-act="finishTrip">여행 마무리</button></div>
+      <div class="premium-home-actions"><a class="btn primary" href="#/trip">여행 일정 보기 ${svg("forward",18)}</a><button class="btn line" data-act="finishTrip">여행 마무리</button></div></div>
       ${memberLinks()}
       <a class="btn line" href="#/archive">나의 여행 보관함 (${archivedTrips().length})</a>
       <section class="col dashboard-next">
@@ -353,7 +356,7 @@
     </div>${tabs('home')}`;
   }
   function vNoTrip(active) {
-    return `<div class="screen premium-empty-home">${brand()}<section class="premium-landscape premium-empty-hero cinematic-home" data-cinematic>${cinematicLayer()}<div class="cinematic-shade"></div><span class="premium-eyebrow">NEXT JOURNEY</span><h1>다음에는 어디까지 가볼까요?</h1><p>여행은 끝나도 추억은 계속됩니다.</p>${cinematicControls()}</section><a class="btn line" href="#/archive">나의 여행 보관함 (${archivedTrips().length})</a>
+    return `<div class="screen premium-empty-home"><div class="photo-stage" data-cinematic>${cinematicLayer()}<div class="cinematic-shade"></div>${brand()}<section class="premium-landscape premium-empty-hero cinematic-home"><span class="premium-eyebrow">NEXT JOURNEY</span><h1>다음에는 어디까지 가볼까요?</h1><p>여행은 끝나도 추억은 계속됩니다.</p>${cinematicControls()}</section></div><a class="btn line" href="#/archive">나의 여행 보관함 (${archivedTrips().length})</a>
       ${memberLinks()}<button class="btn primary" data-act="start">새 개인 여행 만들기</button></div>${tabs(active)}`;
   }
 
