@@ -1,7 +1,9 @@
 (function () {
   'use strict';
   const D = window.DATA;
-  const KEY = 'travel-app-v1';
+  const LEGACY_KEY = 'travel-app-v1';
+  let accountId = null;
+  const accountKey = () => accountId ? LEGACY_KEY + ':' + accountId : null;
   function seasonalTheme(date = new Date()) {
     const month = date.getMonth() + 1;
     const summer = month >= 6 && month <= 8;
@@ -38,13 +40,14 @@
   const $app = document.getElementById('app');
 
   // ---------- 저장 ----------
-  let store = load();
+  let store = { trips: [], currentId: null };
   function load() {
-    try { return JSON.parse(localStorage.getItem(KEY)) || { trips: [], currentId: null }; }
+    try { return JSON.parse(accountKey() && localStorage.getItem(accountKey())) || { trips: [], currentId: null }; }
     catch (e) { return { trips: [], currentId: null }; }
   }
   function save(next = store) {
-    try { localStorage.setItem(KEY, JSON.stringify(next)); }
+    if (!accountKey() || !memberSession) return false;
+    try { localStorage.setItem(accountKey(), JSON.stringify(next)); }
     catch (e) { toast('저장 공간이 부족해요'); return false; }
     store = next;
     return true;
@@ -193,6 +196,9 @@
   const inviteBanner = '<div data-invite-banner hidden><a class="btn primary" href="groups.html?inbox=1"></a></div>';
 
   let memberSession = false;
+  let authReady = false;
+  let authEpoch = 0;
+  let operatorAccess = false;
   const memberLinks = () => `<section class="premium-quick" aria-label="함께 또 같이 여행"><a href="groups.html"><span class="premium-icon">${svg("my",24)}</span><b>내 모임 바로가기</b><small>함께 떠나는 여정</small></a><a href="shared.html"><span class="premium-icon">${svg("trip",24)}</span><b>함께 또 같이 여행</b><small>공동 일정과 기록</small></a></section>`;
   function showMemberSession() {
     $app.querySelectorAll('[data-account-link]').forEach(a=>a.textContent=memberSession?'내 계정':'로그인 · 회원가입');
@@ -223,25 +229,9 @@
   function cinematicControls(){return '<span class="photo-credit">Photography by 이청(以聽)</span>';}
   function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
   function vWelcome() {
-    return `<div class="welcome">
-      <div class="photo-stage welcome-stage" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div>
-      ${brand(false)}
-      ${inviteBanner}
-      <section class="cinematic-welcome"><div class="cinematic-brand"><span class="cinematic-mark">${svg("plane",42)}</span><h1>이청 Trip</h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div><div class="cinematic-actions"><button class="cinematic-primary" data-act="start">여행 시작하기</button><a class="cinematic-secondary" data-account-link href="account.html">로그인 · 회원가입</a><button type="button" class="cinematic-skip" data-act="exploreCinematic">둘러보기 ${svg("forward",16)}</button>${cinematicControls()}</div></section></div><div class="welcome-intro" id="cinematic-explore">
-        <h1 data-member-title>다음 여행을 준비해 볼까요?</h1>
-        <p>일정표, 준비물, 경비를<br>여행별로 한곳에 모아 보세요.</p>
-        ${memberLinks()}
-        <button class="btn line" data-act="start">새 개인 여행 만들기</button>
-        <a class="btn line" href="#/diary">세줄일기</a>
-        <a class="btn ghost" data-account-link href="account.html">로그인 · 회원가입</a>
-        <a class="btn ghost" href="groups.html?alerts=1">모임 초대 알림 설정</a>
-        ${store.trips.length ? '<a class="btn ghost" href="#/home">내 여행으로 가기</a>' : ''}
-      </div>
-      <div class="welcome-tools">
-        ${[['trip', '일정과 길찾기', '날짜별로 동선을 정리해요.'], ['kit', '준비물과 현지 정보', '필요한 정보를 출발 전에 챙겨요.'], ['money', '경비와 정산', '여행 중 쓴 돈을 기록해요.']]
-          .map(([icon, title, detail]) => `<a class="card row" href="#/${icon}"><span class="brand-mark">${svg(icon, 19)}</span><div class="col"><b>${title}</b><span class="sub">${detail}</span></div></a>`).join('')}
-      </div>
-    </div>`;
+    return `<div class="welcome"><div class="photo-stage welcome-stage" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div>
+      <header class="app-header"><div class="brand"><span class="brand-mark">${svg('plane',19)}</span><span>이청 Trip</span></div></header>
+      <section class="cinematic-welcome"><div class="cinematic-brand"><span class="cinematic-mark">${svg("plane",42)}</span><h1>이청 Trip</h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls()}</div></section></div></div>`;
   }
 
   function stepHead(step, back) {
@@ -617,7 +607,7 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.24 · 개인 여행 데이터는 이 기기에 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.25 · 개인 여행 데이터는 이 기기에 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -706,47 +696,60 @@
     if (inviteCount) area.querySelector('a').textContent = '받은 모임 초대 ' + inviteCount + '건';
   }
 
-  async function refreshInviteCount() {
-    if (inviteRequest || document.hidden || !navigator.onLine) return;
-    inviteRequest = true;
-    try {
-      const storedSession = localStorage.getItem('travel-account-v3');
-      if (!storedSession) {
-        inviteCount = 0;
-        memberSession = false;
-        return;
-      }
-      const client = await loadAccountClient();
-      const session = (await client.auth.getSession()).data.session;
-      memberSession = !!session && !session.user.is_anonymous;
-      if (!memberSession) {
-        inviteCount = 0;
-        return;
-      }
-      const { data, error } = await client.rpc('travel_member_directory', { input: { action:'inbox' } });
-      if (!error && Array.isArray(data) && localStorage.getItem('travel-account-v3') === storedSession) {
-        inviteCount = data.length;
-      }
-    } catch {
-      // A temporary connection error should leave the last known count visible.
-    } finally {
-      inviteRequest = false;
-      showInviteCount();
-      showMemberSession();
-    }
+  function clearMember() {
+    authEpoch++;
+    const changed=memberSession || !authReady;
+    memberSession=false; authReady=true; accountId=null; operatorAccess=false; inviteCount=0;
+    store={trips:[],currentId:null}; viewingArchive=null; draft=null;
+    document.querySelector('.sheet-bg')?.remove();
+    if(changed) { history.replaceState(history.state,'','#/welcome'); render(); }
   }
-
-  window.addEventListener('pageshow', refreshInviteCount);
-  window.addEventListener('online', refreshInviteCount);
-  window.addEventListener('storage', (event) => {
-    if (event.key === 'travel-account-v3' || event.key === null) {
-      inviteCount = 0;
-      showInviteCount();
-      void refreshInviteCount();
-    }
-  });
-  document.addEventListener('visibilitychange', refreshInviteCount);
-  setInterval(refreshInviteCount, 15000);
+  async function refreshInviteCount() {
+    if (inviteRequest || document.hidden) return;
+    let storedSession;
+    try { storedSession=localStorage.getItem('travel-account-v3'); } catch {}
+    if(!storedSession){clearMember();return;}
+    inviteRequest=true;
+    const epoch=authEpoch;
+    try {
+      const client=await loadAccountClient();
+      const verified=await client.auth.getUser();
+      if(epoch!==authEpoch || localStorage.getItem('travel-account-v3')===null)return;
+      const user=verified.data?.user;
+      if(verified.error || !user || user.is_anonymous){clearMember();return;}
+      const changed=!memberSession || accountId!==user.id;
+      if(changed){
+        accountId=user.id; memberSession=true; authReady=true; operatorAccess=false;
+        store=load(); viewingArchive=null; draft=null;
+        diary=makeDiary(accountId);
+        history.replaceState(history.state,'','#/home');
+        render();
+      }
+      const status=await client.rpc('travel_operator',{action:'status'});
+      if(epoch!==authEpoch || accountId!==user.id)return;
+      operatorAccess=!status.error && status.data?.operator===true;
+      // Legacy records lack an owner. Only the verified operator may explicitly claim them.
+      if(operatorAccess && !localStorage.getItem(accountKey()) && localStorage.getItem(LEGACY_KEY)){
+        if(confirm('이 기기에 이전 버전의 개인 여행 기록이 있습니다. 현재 운영자 계정에 복사하시겠어요? 원본은 삭제하지 않습니다.')){
+          const old=JSON.parse(localStorage.getItem(LEGACY_KEY));
+          if(Array.isArray(old?.trips)){save(old);render();}
+        }
+      }
+      const result=await client.rpc('travel_member_directory',{input:{action:'inbox'}});
+      if(epoch===authEpoch && accountId===user.id){inviteCount=!result.error&&Array.isArray(result.data)?result.data.length:0;showInviteCount();showMemberSession();}
+    }catch{if(!memberSession)clearMember();}
+    finally{inviteRequest=false;}
+  }
+  function checkAuth(){
+    if(!localStorage.getItem('travel-account-v3'))clearMember();
+    else void refreshInviteCount();
+  }
+  window.addEventListener('pageshow',checkAuth);
+  window.addEventListener('online',checkAuth);
+  window.addEventListener('focus',checkAuth);
+  window.addEventListener('storage',event=>{if(event.key==='travel-account-v3'||event.key===null){clearMember();checkAuth();}});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkAuth();});
+  setInterval(checkAuth,15000);
 
   // ---------- 동작 ----------
   const actions = {
@@ -1074,6 +1077,7 @@
     const el = e.target.closest('[data-act]');
     if (el) {
       e.preventDefault();
+      if(!memberSession)return;
       actions[el.dataset.act]?.(el.dataset.v);
       return;
     }
@@ -1118,7 +1122,8 @@
   });
 
   // ---------- 화면 전환 ----------
-  const diary = window.createDiary({ esc, notify: toast, icon: (size) => svg('camera', size) });
+  const makeDiary = id => window.createDiary({ esc, notify: toast, icon: (size) => svg('camera', size), accountId:id });
+  let diary=makeDiary(null);
   const vDiary = () => `<div class="screen diary-screen">
     ${brand()}
     <div class="col"><h1>세줄일기</h1><p class="sub">오늘을 사진 한 장과 세 줄에 담아요.</p></div>
@@ -1129,10 +1134,11 @@
     '/trip': vTrip, '/kit': vKit, '/apps': vApps, '/money': vMoney, '/diary': vDiary, '/my': vMy, '/trash': vTrash, '/archive': vArchive
   };
   const historyKey = 'travel-navigation';
-  const homeRoute = () => store.trips.length ? '/home' : '/welcome';
+  const homeRoute = () => memberSession ? '/home' : '/welcome';
   const currentRoute = () => {
+    if(!memberSession)return '/welcome';
     const route = location.hash.slice(1);
-    return Object.hasOwn(routes, route) ? route : homeRoute();
+    return route==='/welcome'?'/home':Object.hasOwn(routes, route) ? route : homeRoute();
   };
 
   let journal;
@@ -1160,13 +1166,14 @@
 
   let lastRoute = '';
   function render() {
-    reconcileTrips();
+    if(memberSession)reconcileTrips();
     const route = currentRoute();
     if(!['/trip','/money','/kit','/apps','/diary'].includes(route))viewingArchive=null;
     if (route.startsWith('/start') && !draft) newDraft();
     const html = routes[route]();
     const home = homeRoute();
-    $app.className = (html.includes('class="tabs"') ? 'with-nav ' : '') + 'premium-app';
+    $app.className = (html.includes('class="tabs"') ? 'with-nav ' : '') + 'premium-app' + (!memberSession?' guest-app':'');
+    if(!memberSession){$app.innerHTML=html;diary.mount(null);mountCinematic();lastRoute=route;window.scrollTo(0,0);return;}
     $app.innerHTML = `<nav class="travel-controls" aria-label="화면 이동">
       <button type="button" data-history="-1" ${position === 0 ? 'disabled' : ''}>${svg('back', 17)}<span>뒤로</span></button>
       <button type="button" data-history="1" ${position >= trail.end ? 'disabled' : ''}>${svg('forward', 17)}<span>앞으로</span></button>
@@ -1174,7 +1181,6 @@
     </nav>${viewingArchive?'<div class="screen" style="padding-bottom:0"><a class="btn line" href="#/archive">‹ 여행 보관함</a></div>':''}${html}`;
     showInviteCount();
     showMemberSession();
-    void refreshInviteCount();
     diary.mount($app.querySelector('#diary-view'));
     mountCinematic();
     if (route !== lastRoute) {
@@ -1196,7 +1202,7 @@
     render();
   }
 
-  $app.addEventListener('click',event=>{if(event.target.closest('[data-act="exploreCinematic"]')){event.preventDefault();event.stopImmediatePropagation();document.querySelector('#cinematic-explore')?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}},true);
+
   let gesture = null;
   let suppressClickUntil = 0;
   $app.addEventListener('click', (event) => {
@@ -1207,6 +1213,7 @@
   }, true);
   $app.addEventListener('touchstart', (event) => {
     gesture = null;
+    if(!memberSession)return;
     if (event.touches.length !== 1 || document.querySelector('.sheet-bg')
       || event.target.closest('input, textarea, select, [contenteditable], .day-picker')) return;
     const route = currentRoute();
@@ -1237,6 +1244,7 @@
     if (currentRoute() !== lastRoute) locationChanged();
   });
   render();
+  checkAuth();
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

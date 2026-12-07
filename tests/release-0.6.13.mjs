@@ -25,24 +25,24 @@ const pdf=Buffer.from(await blob.arrayBuffer()),latin=pdf.toString('latin1');
 assert.ok(latin.startsWith('%PDF-1.4'));assert.ok(latin.includes('/Count 2'));
 const offset=Number(latin.match(/startxref\n(\d+)/)[1]);assert.equal(latin.slice(offset,offset+4),'xref');
 const refs=latin.slice(offset).split('\n');for(let i=1;i<=8;i++){const off=Number(refs[i+2].slice(0,10));assert.ok(latin.startsWith(i+' 0 obj',off));}
-const shared=read('shared.html'),sw=read('sw.js');for(const name of ['shared-expenses.js','travel-pdf.js','shared-report.js','shared.js']){assert.ok(shared.includes(name+'?v=0.6.24'));assert.ok(sw.includes(name+'?v=0.6.24'));}
-assert.ok(read('groups.html').includes('groups.js?v=0.6.24'));assert.ok(sw.includes("const VERSION = 'v0.6.24'"));
+const shared=read('shared.html'),sw=read('sw.js');for(const name of ['shared-expenses.js','travel-pdf.js','shared-report.js','shared.js']){assert.ok(shared.includes(name+'?v=0.6.25'));assert.ok(sw.includes(name+'?v=0.6.25'));}
+assert.ok(read('groups.html').includes('groups.js?v=0.6.25'));assert.ok(sw.includes("const VERSION = 'v0.6.25'"));
 console.log('PASS: syntax, 1000 settlement cases, currency rounding, markup escaping, PDF xref structure, cache wiring. Browser, JPEG rendering and live RPC are not tested.');
 
 const app=read('app.js'),sharedJs=read('shared.js'),groups=read('groups.js');
 const welcome=app.slice(app.indexOf('function vWelcome()'),app.indexOf('function stepHead'));
-assert.ok(welcome.includes('${memberLinks()}'));assert.ok(welcome.includes('href="#/${icon}"'));
+assert.ok(welcome.includes('account.html?view=signup'));assert.ok(!welcome.includes('memberLinks()'));assert.ok(!welcome.includes('둘러보기'));assert.ok(!welcome.includes('welcome-intro'));
 const noTrip=app.slice(app.indexOf('function vNoTrip'),app.indexOf('let tripTab'));
 assert.ok(noTrip.includes('${memberLinks()}'));
 for(const view of ['plan','pack','expenses','claims','report']){assert.ok(app.includes('href="shared.html"'));assert.ok(groups.includes("['"+view+"'"));assert.ok(sharedJs.includes(view+':'));}
 assert.ok(sharedJs.includes('view='+ "'+selectedView"));assert.ok(app.includes('data-act="localReport"'));assert.ok(read('diary.js').includes('readReportEntry'));
-for(const name of ['app.js','diary.js','shared-expenses.js','travel-pdf.js','shared-report.js']){assert.ok(read('index.html').includes(name+'?v=0.6.24'));assert.ok(sw.includes(name+'?v=0.6.24'));}
+for(const name of ['app.js','diary.js','shared-expenses.js','travel-pdf.js','shared-report.js']){assert.ok(read('index.html').includes(name+'?v=0.6.25'));assert.ok(sw.includes(name+'?v=0.6.25'));}
 console.log('PASS: home shortcuts available without local trip, shared view routing and personal PDF wiring (static checks).');
 
 assert.ok(groups.indexOf('진행 중인 모임')<groups.indexOf('새 모임 만들기'));
 assert.ok(groups.indexOf('<div id="group-room-details"></div>')<groups.indexOf('<section class="group-chat"'));
-for(const name of ['groups.html','shared.html']){assert.ok(read(name).includes('data-page-nav'));assert.ok(read(name).includes('page-nav.js?v=0.6.24'));}
-assert.ok(sharedJs.includes('travel_record_trash'));assert.ok(sharedJs.includes('travel_settlement_sms_allowed'));assert.ok(read('shared-expenses.js').includes("form('expense-trash'"));assert.ok(shared.includes('settlement-sms.js?v=0.6.24'));console.log('PASS: group navigation, trash and SMS wiring (static only)');
+for(const name of ['groups.html','shared.html']){assert.ok(read(name).includes('data-page-nav'));assert.ok(read(name).includes('page-nav.js?v=0.6.25'));}
+assert.ok(sharedJs.includes('travel_record_trash'));assert.ok(sharedJs.includes('travel_settlement_sms_allowed'));assert.ok(read('shared-expenses.js').includes("form('expense-trash'"));assert.ok(shared.includes('settlement-sms.js?v=0.6.25'));console.log('PASS: group navigation, trash and SMS wiring (static only)');
 
 assert.ok(groups.includes('travel_group_workspace'));assert.ok(groups.includes('room-quick'));assert.ok(groups.includes('room-settings'));assert.ok(!groups.includes('이 모임에 여행 추가'));assert.ok(sharedJs.includes('el.hidden=name!==key'));console.log('PASS: compact group workspace and single-feature routing');
 
@@ -87,8 +87,10 @@ assert.ok(sharedJs.includes('data-list-completion'));assert.ok(sharedJs.includes
 
 assert.ok(sharedJs.includes('record-trash-dialog'));assert.ok(sharedJs.includes('rows.length?'));assert.ok(sharedJs.includes('working||!n'));assert.ok(read('shared.css').includes('.record-trash-dialog .trash-empty'));console.log('PASS: record trash empty state and selection controls (static)');
 
-for(const name of ['index.html','groups.html','shared.html'])assert.ok(read(name).includes('premium.css?v=0.6.24'));assert.ok(sw.includes('premium-landscape.svg'));assert.ok(app.includes('premium-trip-hero'));assert.ok(app.includes('premium-quick'));assert.ok(groups.includes('premium-group-hero'));assert.ok(sharedJs.includes('premium-trip-hero'));assert.ok(read('premium.css').includes('[data-theme="dark"]'));console.log('PASS: premium UI asset and screen wiring (static)');
+for(const name of ['index.html','groups.html','shared.html'])assert.ok(read(name).includes('premium.css?v=0.6.25'));assert.ok(sw.includes('premium-landscape.svg'));assert.ok(app.includes('premium-trip-hero'));assert.ok(app.includes('premium-quick'));assert.ok(groups.includes('premium-group-hero'));assert.ok(sharedJs.includes('premium-trip-hero'));assert.ok(read('premium.css').includes('[data-theme="dark"]'));console.log('PASS: premium UI asset and screen wiring (static)');
 {const manifest=JSON.parse(read('photos/manifest.json'));const files=Object.values(manifest).flat().map(p=>p.file);assert.equal(files.length,21);for(const f of files){const b=fs.readFileSync(new URL(f,root));assert.ok(b[0]===0xFF&&b[1]===0xD8&&b[2]===0xFF,f+' is JPEG');}
 const pick=app.match(/const portrait=(\{[^;]+\});\s*const landscape=(\{[^;]+\});\s*const homeWinter=(\[[^;]+\]);/);assert.ok(pick,'seasonal photo choices');const portrait=vm.runInNewContext('('+pick[1]+')'),landscape=vm.runInNewContext('('+pick[2]+')'),homeWinter={winter:vm.runInNewContext(pick[3])};
 for(const set of [portrait,landscape,homeWinter])for(const [season,nums] of Object.entries(set))for(const n of nums){const f='photos/'+season+'-'+String(n).padStart(2,'0')+'.jpg';assert.ok(files.includes(f),f+' listed');assert.ok(fs.existsSync(new URL(f,root)),f+' exists');}
 assert.ok(app.includes("return 'photos/'+season+'-'"));for(const name of ['app.js','sw.js','premium.css','index.html','groups.html','shared.html'])assert.ok(!/\.mp4|<video|video/i.test(read(name)),name+' has no video residue');assert.ok(!app.includes('motionCleanup'));assert.ok(!fs.existsSync(new URL('scripts/prepare-premium-media.py',root)));assert.ok(app.includes("kind!=='welcome'&&season==='winter'?homeWinter"));const css=read('premium.css');assert.ok(css.includes('.photo-stage{'));assert.ok(!/0e291e|183e2d|10271e/.test(css.replace(/\.premium-landscape::before\{[^}]*\}/,'')),'no green tint over photographs');for(const v of ['vWelcome','vHome','vNoTrip'])assert.ok(new RegExp('function '+v+'\\(').test(app));assert.equal((app.match(/class="photo-stage/g)||[]).length,3);console.log('PASS: 21 seasonal photographs present, every selectable photo resolves, full-screen photo stage without colour tint (static)');}
+
+assert.ok(app.includes("if(!memberSession)return '/welcome'"));assert.ok(app.includes("LEGACY_KEY + ':' + accountId"));assert.ok(app.includes('client.auth.getUser()'));assert.ok(read('account-native.js').includes("access.data?.operator===true"));assert.ok(read('diary.js').includes("'travel-diary:' + accountId"));console.log('PASS: member gate, account-scoped storage and server operator menu wiring (static only)');
