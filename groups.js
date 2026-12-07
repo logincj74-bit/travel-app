@@ -136,13 +136,14 @@
   function groupCoverMarkup(photo){
     const safe=/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo||'')?photo:'';
     return (safe?'<img class="trip-cover-image" src="'+safe+'" alt="내 모임 대표 사진">':'')+
-      '<div class="trip-cover-controls"><button type="button" data-group-cover="camera">사진 촬영</button><button type="button" data-group-cover="library">'+(safe?'사진 변경':'사진 첨부')+'</button>'+(safe?'<button type="button" data-group-cover="delete">사진 삭제</button>':'')+'</div><input hidden type="file" accept="image/*" capture="environment" data-group-cover-input="camera"><input hidden type="file" accept="image/*" data-group-cover-input="library">';
+      '<div class="trip-cover-controls"><button type="button" data-group-cover="camera">사진 촬영</button><button type="button" data-group-cover="library">'+(safe?'사진 변경':'사진 첨부')+'</button>'+(safe?'<button type="button" data-group-cover="delete">사진 삭제</button>':'')+'<button type="button" data-group-cover="files">파일에서 첨부</button></div><input hidden type="file" accept="image/*" capture="environment" data-group-cover-input="camera"><input hidden type="file" accept="image/*" data-group-cover-input="library"><input hidden type="file" data-group-cover-input="files">';
   }
   function readGroupCover(){
     try{return groupCoverKey?localStorage.getItem(groupCoverKey)||'':'';}catch{return '';}
   }
   function encodeGroupCover(file){
     return new Promise((resolve,reject)=>{
+      if(!file || !file.size){reject(Error('empty photo'));return;}
       const url=URL.createObjectURL(file),img=new Image();
       img.onerror=()=>{URL.revokeObjectURL(url);reject(Error('unsupported photo'));};
       img.onload=()=>{try{
@@ -166,11 +167,11 @@
         hero.querySelectorAll('.trip-cover-image,.trip-cover-controls,[data-group-cover-input]').forEach(n=>n.remove());
         hero.insertAdjacentHTML('beforeend',groupCoverMarkup(readGroupCover()));
         notice.textContent=remove?'대표 사진을 삭제했어요.':'대표 사진을 저장했어요.';
-      }catch{notice.textContent='사진을 저장하거나 삭제하지 못했어요. 저장 공간과 사진 형식을 확인해 주세요.';}
+      }catch{notice.textContent='사진을 처리하지 못했어요. 사진 앱에서 원본을 먼저 열거나 파일에서 첨부를 이용해 주세요. 기존 사진은 유지됩니다.';}
       finally{working=false;hero.querySelectorAll('button').forEach(b=>b.disabled=false);}
     };
     hero.onclick=e=>{const b=e.target.closest('[data-group-cover]');if(!b||working)return;const action=b.dataset.groupCover;if(action==='delete'){if(confirm('내 모임 대표 사진을 삭제할까요?'))void update(null,true);}else hero.querySelector('[data-group-cover-input="'+action+'"]')?.click();};
-    hero.onchange=e=>{if(e.target.matches('[data-group-cover-input]')&&e.target.files?.[0]){const file=e.target.files[0];e.target.value='';void update(file);}};
+    hero.onchange=e=>{if(e.target.matches('[data-group-cover-input]')&&e.target.files?.[0]){const file=e.target.files[0];void update(file).finally(()=>{e.target.value='';});}};
   }
   function showList() {
     content.innerHTML = '<section id="direct-inbox" class="group-section" tabindex="-1" hidden></section>' +
