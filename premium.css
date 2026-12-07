@@ -142,3 +142,13 @@
 .guest-app .welcome-refined .cinematic-secondary{border:1px solid #fff9;color:#fffdf8;background:#34444b38}
 .guest-app .welcome-refined .photo-credit{font-size:11px;margin-top:4px}
 @media(max-height:480px) and (orientation:landscape){.guest-app .welcome-refined{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:20px}.guest-app .welcome-refined .cinematic-brand{padding:0;gap:5px}.guest-app .welcome-refined .welcome-brand-icon{width:64px}.guest-app .welcome-refined .welcome-wordmark{font-size:30px}.guest-app .welcome-refined .cinematic-actions{margin:0}.guest-app .welcome-refined .welcome-mountain{height:15px}}
+
+/* v0.6.29: localized neutral contrast for white typography on every seasonal photo. */
+.guest-app .welcome-refined .welcome-copy{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,1.8svh,16px);width:min(100%,440px);padding:12px 8px 16px;box-sizing:border-box}
+.guest-app .welcome-refined .welcome-copy::before{content:"";position:absolute;z-index:-1;pointer-events:none;inset:-20px -18px -24px;border-radius:30px;background:radial-gradient(ellipse at center,rgba(12,19,22,.79) 0%,rgba(12,19,22,.72) 43%,rgba(12,19,22,.52) 65%,rgba(12,19,22,0) 100%);filter:blur(9px)}
+.guest-app .welcome-refined .welcome-copy .welcome-wordmark,.guest-app .welcome-refined .welcome-copy .cinematic-kicker,.guest-app .welcome-refined .welcome-copy p{color:#fff!important;text-shadow:0 1px 3px #000,0 2px 7px #000d,0 0 14px #0008}
+.guest-app .welcome-refined .welcome-copy .cinematic-kicker{font-weight:700}
+.guest-app .welcome-refined .welcome-copy p{font-weight:600}
+.guest-app .welcome-refined .welcome-copy .welcome-mountain{color:#fff;filter:drop-shadow(0 1px 3px #000)}
+.guest-app .welcome-refined .welcome-brand-icon{width:clamp(76px,20vw,104px);filter:drop-shadow(0 3px 8px #0005)}
+@media(max-height:480px) and (orientation:landscape){.guest-app .welcome-refined .welcome-copy{gap:5px;padding:4px}.guest-app .welcome-refined .welcome-brand-icon{width:64px}.guest-app .welcome-refined .welcome-copy::before{inset:-8px -12px;filter:blur(6px)}}
