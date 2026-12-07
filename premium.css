@@ -82,3 +82,10 @@
 #cinematic-explore{scroll-margin-top:80px}
 @media(prefers-reduced-motion:reduce){.cinematic-video{transition:none}}
 @media(max-width:360px){.cinematic-welcome{padding:18px;min-height:calc(100svh - 100px)}}
+
+.cinematic-media[data-season=spring]{background-image:url('premium-spring.svg'),url('premium-landscape.svg');background-blend-mode:normal}
+.cinematic-media[data-season=summer]{background-image:url('premium-summer.svg'),url('premium-landscape.svg');background-blend-mode:normal}
+.cinematic-media[data-season=autumn]{background-image:url('premium-autumn.svg'),url('premium-landscape.svg');background-blend-mode:normal}
+.cinematic-media[data-season=winter]{background-image:url('premium-winter.svg'),url('premium-landscape.svg');background-blend-mode:normal}
+.cinematic-welcome .cinematic-media{background-position:center}
+.cinematic-home .cinematic-media{background-position:center 55%}
