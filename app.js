@@ -228,8 +228,13 @@
     }
     return 'photos/'+season+'-'+String(photoChoice[key]).padStart(2,'0')+'.jpg';
   }
+  const preloadedPhotos=new Map();
+  function preloadPhoto(src){
+    if(!preloadedPhotos.has(src)){const img=new Image();img.src=src;preloadedPhotos.set(src,img);if(img.decode)img.decode().catch(()=>{});}
+    return preloadedPhotos.get(src);
+  }
   function cinematicLayer(kind='home'){
-    return '<div class="cinematic-media photo-media" aria-hidden="true"><img alt="" decoding="async" src="'+esc(seasonalPhoto(kind))+'"></div>';
+    return '<div class="cinematic-media photo-media" aria-hidden="true"><img alt="" decoding="sync" fetchpriority="high" src="'+esc(seasonalPhoto(kind))+'"></div>';
   }
   function cinematicControls(kind){return kind==="welcome"&&!welcomeConfig.credit?"":'<span class="photo-credit">Photography by 이청(以聽)</span>';}
   function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
@@ -1160,40 +1165,74 @@
   }
   markHistory();
 
+  let swipeDirection=0;
   function go(hash) {
     const route = hash.slice(1);
-    if (route !== currentRoute()) {
-      position++;
-      trail.end = position;
-      history.pushState({ travel: { id: trail.id, index: position } }, '', hash);
-      try { sessionStorage.setItem(historyKey, JSON.stringify(trail)); } catch (e) {}
-    }
+    if (route === currentRoute()) {swipeDirection=0;return;}
+    position++;
+    trail.end = position;
+    history.pushState({ travel: { id: trail.id, index: position } }, '', hash);
+    try { sessionStorage.setItem(historyKey, JSON.stringify(trail)); } catch (e) {}
     render();
   }
 
   let lastRoute = '';
   function render() {
     if(memberSession)reconcileTrips();
-    const route = currentRoute();
+    const route = currentRoute(), changed=route!==lastRoute;
+    const direction=swipeDirection;swipeDirection=0;
     if(!['/trip','/money','/kit','/apps','/diary'].includes(route))viewingArchive=null;
     if (route.startsWith('/start') && !draft) newDraft();
     const html = routes[route]();
     const home = homeRoute();
     $app.className = (html.includes('class="tabs"') ? 'with-nav ' : '') + 'premium-app' + (!memberSession?' guest-app':'');
     if(!memberSession){$app.innerHTML=html;diary.mount(null);mountCinematic();lastRoute=route;window.scrollTo(0,0);return;}
-    $app.innerHTML = `<nav class="travel-controls" aria-label="화면 이동">
+    const markup = `<nav class="travel-controls" aria-label="화면 이동">
       <button type="button" data-history="-1" ${position === 0 ? 'disabled' : ''}>${svg('back', 17)}<span>뒤로</span></button>
       <button type="button" data-history="1" ${position >= trail.end ? 'disabled' : ''}>${svg('forward', 17)}<span>앞으로</span></button>
       <a href="#${home}" aria-label="홈 화면 가기">${svg('home', 17)}<span>홈 화면</span></a>
     </nav>${viewingArchive?'<div class="screen" style="padding-bottom:0"><a class="btn line" href="#/archive">‹ 여행 보관함</a></div>':''}${html}`;
-    showInviteCount();
-    showMemberSession();
-    diary.mount($app.querySelector('#diary-view'));
-    mountCinematic();
-    if (route !== lastRoute) {
+    const template=document.createElement('template');template.innerHTML=markup;
+    const previousTop=$app.querySelector(':scope > .travel-controls');
+    const previousTabs=$app.querySelector(':scope > .tabs');
+    const nextTop=template.content.querySelector('.travel-controls');
+    const nextTabs=template.content.querySelector('.tabs');
+    if(previousTop&&nextTop){
+      for(const button of nextTop.querySelectorAll('button[data-history]')){
+        const old=previousTop.querySelector('[data-history="'+button.dataset.history+'"]');
+        if(old)old.disabled=button.disabled;
+      }
+      nextTop.remove();
+    }
+    if(previousTabs&&nextTabs){
+      for(const link of nextTabs.querySelectorAll('a')){
+        const old=Array.from(previousTabs.querySelectorAll('a')).find(a=>a.getAttribute('href')===link.getAttribute('href'));
+        if(old){old.className=link.className;if(link.hasAttribute('aria-current'))old.setAttribute('aria-current','page');else old.removeAttribute('aria-current');}
+      }
+      nextTabs.remove();
+    }
+    // Keep the actual navigation nodes attached; replace only the page body.
+    for(const node of Array.from($app.children)){
+      if(node===previousTop&&nextTop||node===previousTabs&&nextTabs)continue;
+      node.remove();
+    }
+    if(previousTabs&&nextTabs)$app.insertBefore(template.content,previousTabs);
+    else $app.append(template.content);
+    // A newly created top bar belongs before the screen.
+    const top=$app.querySelector(':scope > .travel-controls');
+    if(top&&top!==$app.firstElementChild)$app.prepend(top);
+    showInviteCount();showMemberSession();
+    diary.mount($app.querySelector('#diary-view'));mountCinematic();
+    if(changed){
       document.querySelector('.sheet-bg')?.remove();
-      window.scrollTo(0, 0);
-      lastRoute = route;
+      window.scrollTo({top:0,left:0,behavior:'instant'});
+      const body=$app.querySelector(':scope > .screen:last-of-type');
+      if(body&&lastRoute&&body.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+        // Only menu content moves; the photograph and fixed navigation stay static.
+        const targets=Array.from(body.children).filter(node=>!node.matches('.photo-stage'));
+        for(const node of targets)node.animate(direction?[{opacity:.72,transform:'translateX('+(direction*12)+'px)'},{opacity:1,transform:'translateX(0)'}]:[{opacity:.8},{opacity:1}],{duration:190,easing:'ease-out'});
+      }
+      lastRoute=route;
     }
     document.title = D.appName;
   }
@@ -1242,15 +1281,16 @@
     const next = menus[start.index + (x < 0 ? 1 : -1)];
     if (!next) return;
     suppressClickUntil = Date.now() + 350;
+    swipeDirection=x<0?1:-1;
     go(next[0] === 'home' ? '#' + homeRoute() : '#/' + next[0]);
   }, { passive: true });
 
-  window.addEventListener('focus',()=>{if(!document.querySelector('.sheet-bg,dialog[open]')&&currentRoute()==='/home')render();});
+  // Authentication focus check remains; avoid unnecessary homepage reconstruction.
   window.addEventListener('popstate', locationChanged);
   window.addEventListener('hashchange', () => {
     if (currentRoute() !== lastRoute) locationChanged();
   });
-  window.travelWelcomePhotos.load().then(config=>{welcomeConfig=config;welcomeChoice=null;render();checkAuth();});
+  window.travelWelcomePhotos.load().then(config=>{welcomeConfig=config;welcomeChoice=null;preloadPhoto(seasonalPhoto('welcome'));preloadPhoto(seasonalPhoto('home'));render();checkAuth();});
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

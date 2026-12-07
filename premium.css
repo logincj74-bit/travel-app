@@ -108,3 +108,6 @@
 .guest-app .cinematic-primary{text-shadow:none}
 .guest-app .cinematic-brand p{text-shadow:0 1px 4px #000,0 0 12px #000b}
 @media(min-width:761px){#app.premium-app:not(.guest-app) .photo-stage{width:100vw;margin-left:calc((100% - 100vw)/2);margin-right:0;box-sizing:border-box}}
+
+/* Do not flash a different illustration while the photograph decodes. */
+.photo-stage>.photo-media{background:#2b2f2c}
