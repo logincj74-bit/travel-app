@@ -163,7 +163,7 @@ console.log('PASS: eight new login photos are registered, metadata-free, rotate 
  assert.deepEqual([...fn.matchAll(/rpc\('([a-z_]+)'/g)].map(m=>m[1]),['travel_shared_action','travel_trip_completion'],'home reads only existing list functions');
  assert.ok(fn.includes("action: 'list'")&&!/action: '(?!list)/.test(fn),'read-only list actions');assert.ok(fn.includes('120000'),'throttled to once per two minutes');
  assert.ok(a.includes('sharedNow=null; sharedNowAt=0; sharedNowOwner=null;'),'cleared on sign-out');assert.ok(a.includes('sharedNowOwner===accountId'),'never shows another account\'s trip');
- assert.ok(a.includes("firstSession && requested!=='/welcome' && Object.hasOwn(routes, requested)"),'deep link to #/trip survives first sign-in');
+ assert.ok(a.includes("firstSession && requested!=='/welcome' && Object.hasOwn(routes, requested.split('?')[0])"),'deep link to #/trip survives first sign-in');
  assert.ok(a.includes("dot.hidden=!inviteCount"),'invite count badge on 길동무');
  for(const f of ['shared.html','groups.html'])assert.ok(read(f).includes('<script defer src="trip-subnav.js?v=0.6.66"></script>'));assert.ok(sw.includes("'trip-subnav.js?v=0.6.66'"));
  assert.ok(!/\.rpc\(|fetch\(|innerHTML\s*=\s*[^'"]*location/.test(sub),'sub menu script makes no server calls and injects no URL text');
