@@ -199,7 +199,7 @@
     plane: '<path d="M2 16l20-8-8 14-2-6z"/><path d="M12 16l10-8"/>'
   };
   const svg = (k, s) => `<svg width="${s || 24}" height="${s || 24}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[k]}</svg>`;
-  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.65#${k}"></use></svg>`;
+  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.66#${k}"></use></svg>`;
   const menus = [['home', '홈'], ['trip', '내 여행'], ['kit', '생존 키트'], ['money', '경비'], ['diary', '세줄일기'], ['my', '마이']];
   function tabs(active) {
     return `<nav class="tabs" aria-label="메뉴">${menus.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}" ${k === active ? 'aria-current="page"' : ''}><span class="tab-art">${art(k,29)}</span><span class="tab-label">${l}</span></a>`).join('')}</nav>`;
@@ -255,7 +255,7 @@
   function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
   function vWelcome() {
     return `<div class="welcome"><div class="photo-stage welcome-stage" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div>
-      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.65" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}</div></section></div></div>`;
+      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.66" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}</div></section></div></div>`;
   }
 
   function stepHead(step, back) {
@@ -653,7 +653,7 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.65 · 개인 여행 데이터는 이 기기에 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.66 · 개인 여행 데이터는 이 기기에 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -733,7 +733,7 @@
   }
 
   let inviteCount = 0;
-  let tripInviteCount = 0; // v0.6.65: 받은 함께 여행 앱 초대(travel_trip_direct_invite inbox)
+  let tripInviteCount = 0; // v0.6.66: 받은 함께 여행 앱 초대(travel_trip_direct_invite inbox)
   let inviteRequest = false;
   // v0.6.54: 홈의 '함께 여행 중' 한 줄. 기존 조회 함수만 쓰고, 2분에 한 번만 새로 읽는다.
   let sharedNow = null, sharedNowAt = 0, sharedNowOwner = null;
@@ -808,7 +808,7 @@
         store=load(); viewingArchive=null; draft=null;
         diary=makeDiary(accountId);
         const requested=location.hash.slice(1);
-        if(!(firstSession && requested!=='/welcome' && Object.hasOwn(routes, requested)))history.replaceState(history.state,'','#/home');
+        if(!(firstSession && requested!=='/welcome' && Object.hasOwn(routes, requested.split('?')[0])))history.replaceState(history.state,'','#/home');
         render();
       }
       authReady=true; // also confirms a session that was shown optimistically at start-up
@@ -890,8 +890,8 @@
   // ---------- 동작 ----------
   const actions = {
     finishTrip(){const t=trip();if(!t||t.completedAt||!confirm('여행을 마무리하고 보관함에 저장할까요? 경비와 일기는 계속 이용할 수 있어요.'))return;if(save({...store,trips:store.trips.map(x=>x.id===t.id?{...x,completedAt:new Date().toISOString()}:x),currentId:null})){viewingArchive=null;reconcileTrips();go('#/archive');}},
-    openArchive(id){if(!archivedTrips().some(t=>t.id===id))return;viewingArchive=id;tripDay=0;go('#/trip',true);},
-    archiveMoney(id){if(!archivedTrips().some(t=>t.id===id))return;viewingArchive=id;go('#/money',true);},
+    openArchive(id){if(!archivedTrips().some(t=>t.id===id))return;tripDay=0;go('#/trip?archive='+encodeURIComponent(id),true);},
+    archiveMoney(id){if(!archivedTrips().some(t=>t.id===id))return;go('#/money?archive='+encodeURIComponent(id),true);},
     archivePDF(id){if(!archivedTrips().some(t=>t.id===id))return;viewingArchive=id;try{actions.localReport();}finally{viewingArchive=null;}},
     reopenArchive(id){const t=archivedTrips().find(x=>x.id===id);if(!t)return;if(!confirm('진행 중인 여행으로 되돌릴까요? 종료일이 지난 여행은 종료일을 수정할 때까지 자동 보관하지 않아요.'))return;if(save({...store,trips:store.trips.map(x=>x.id===id?{...x,completedAt:null,manualReopen:true}:x),currentId:id})){viewingArchive=null;go('#/home');}},
 
@@ -1232,7 +1232,7 @@
     const control = e.target.closest('[data-history]');
     if (control) {
       const direction = Number(control.dataset.history);
-      if (!control.disabled) history.go(direction);
+      if (!control.disabled) {if(direction===-1&&position===0&&archiveFromHash())go('#'+currentRoute());else history.go(direction);}
       return;
     }
     const el = e.target.closest('[data-act]');
@@ -1301,7 +1301,7 @@
   const homeRoute = () => memberSession ? '/home' : '/welcome';
   const currentRoute = () => {
     if(!memberSession)return '/welcome';
-    const route = location.hash.slice(1);
+    const route = location.hash.slice(1).split('?')[0];
     return route==='/welcome'?'/home':Object.hasOwn(routes, route) ? route : homeRoute();
   };
 
@@ -1319,8 +1319,7 @@
 
   let swipeDirection=0;
   function go(hash, refreshSame = false) {
-    const route = hash.slice(1);
-    if (route === currentRoute()) {swipeDirection=0;if(refreshSame){render();window.scrollTo({top:0,left:0,behavior:'instant'});}return;}
+    if (hash === location.hash) {swipeDirection=0;if(refreshSame){render();window.scrollTo({top:0,left:0,behavior:'instant'});}return;}
     position++;
     trail.end = position;
     history.pushState({ travel: { id: trail.id, index: position } }, '', hash);
@@ -1328,24 +1327,26 @@
     render();
   }
 
-  let lastRoute = '';
+  const archiveFromHash=()=>new URLSearchParams(location.hash.split('?')[1]||'').get('archive');
+  let lastRoute = '', lastScreen = '';
   let enterFromSwipe=window.travelMenuSwipe.takeRemembered(); // arrived from 함께 여행·길동무 by swipe
   let renderDeferred=0;
   function render() {
     // A background render (auth check, photo config) must not replace the body under a finger mid-swipe.
     if(window.travelMenuSwipe.dragging()&&!window.travelMenuSwipe.handingOff()){clearTimeout(renderDeferred);renderDeferred=setTimeout(render,120);return;}
     if(memberSession)reconcileTrips();
-    const route = currentRoute(), changed=route!==lastRoute;
+    const route = currentRoute(), screen=location.hash, changed=screen!==lastScreen||route!==lastRoute;
     const direction=swipeDirection;swipeDirection=0;
-    if(!['/trip','/money','/kit','/apps','/diary'].includes(route))viewingArchive=null;
+    const archiveId=archiveFromHash();
+    if(route!=='/kit')viewingArchive=['/trip','/money'].includes(route)&&archivedTrips().some(t=>t.id===archiveId)?archiveId:null;
     if (route.startsWith('/start') && !draft) newDraft();
     const html = routes[route]();
     const home = homeRoute();
     $app.className = (html.includes('class="tabs"') ? 'with-nav ' : '') + 'premium-app' + (!memberSession?' guest-app':'');
     syncBarColor();
-    if(!memberSession){$app.innerHTML=html;diary.mount(null);mountCinematic();lastRoute=route;window.scrollTo(0,0);return;}
+    if(!memberSession){$app.innerHTML=html;diary.mount(null);mountCinematic();lastRoute=route;lastScreen=screen;window.scrollTo(0,0);return;}
     const markup = `<nav class="travel-controls" aria-label="화면 이동">
-      <button type="button" data-history="-1" ${position === 0 ? 'disabled' : ''}>${svg('back', 17)}<span>뒤로</span></button>
+      <button type="button" data-history="-1" ${position === 0 && !archiveFromHash() ? 'disabled' : ''}>${svg('back', 17)}<span>뒤로</span></button>
       <button type="button" data-history="1" ${position >= trail.end ? 'disabled' : ''}>${svg('forward', 17)}<span>앞으로</span></button>
       <a href="#${home}" aria-label="홈 화면 가기">${svg('home', 17)}<span>홈 화면</span></a>
     </nav>${viewingArchive?'<div class="screen" style="padding-bottom:0"><a class="btn line" href="#/archive">‹ 여행 보관함</a></div>':''}${html}`;
@@ -1396,7 +1397,7 @@
         // Avoid dozens of simultaneous animations on long travel lists.
         for(const node of targets.slice(0,1))node.animate([{opacity:.94},{opacity:1}],{duration:120,easing:'cubic-bezier(.2,.7,.3,1)'});
       }
-      lastRoute=route;
+      lastRoute=route;lastScreen=screen;
     }
     document.title = D.appName;
   }
@@ -1418,14 +1419,15 @@
     enabled:()=>!!memberSession,
     index:()=>{const route=currentRoute();return route==='/welcome'?0:route==='/apps'?2:['/archive','/trash'].includes(route)?5:menus.findIndex(([key])=>'/'+key===route);},
     surface:()=>Array.from($app.querySelectorAll(':scope > .screen')),handoff:true,
-    label:next=>menus[next]?.[1]||'',
+    label:next=>archiveFromHash()&&next<menus.findIndex(([key])=>'/'+key===currentRoute())?'이전 화면':menus[next]?.[1]||'',
+    historyBack:direction=>{if(direction!==-1||!archiveFromHash()||!['/trip','/money'].includes(currentRoute()))return false;if(position>0){swipeDirection=-1;history.go(-1);}else go('#'+currentRoute());return true;},
     navigate:(next,direction)=>{swipeDirection=direction;const key=menus[next][0];go(key==='home'?'#'+homeRoute():'#/'+key);}
   });
 
   // Authentication focus check remains; avoid unnecessary homepage reconstruction.
   window.addEventListener('popstate', locationChanged);
   window.addEventListener('hashchange', () => {
-    if (currentRoute() !== lastRoute) locationChanged();
+    if (currentRoute() !== lastRoute || location.hash !== lastScreen) locationChanged();
   });
   // v0.6.57: a device that already holds a signed-in session shows the member screen at once from its own
   // local data, instead of flashing the guest welcome page until the server check returns. The server check
