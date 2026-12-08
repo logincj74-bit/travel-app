@@ -252,7 +252,8 @@
       content.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('primary',b.dataset.view===key);b.classList.toggle('line',b.dataset.view!==key);b.setAttribute('aria-pressed',String(b.dataset.view===key));});
       const el=document.getElementById('view-'+key)||document.getElementById('view-expenses');if(el&&scroll){el.scrollIntoView({block:'start'});}
     };
-    content.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>focus(b.dataset.view));
+    content.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{const url=new URL(location.href);url.searchParams.set('view',b.dataset.view);window.travelHistory.push(url.href);focus(b.dataset.view);});
+    window.onpopstate=()=>{const key=new URLSearchParams(location.search).get('view');focus(Object.hasOwn(views,key)?key:'plan',false);};
     focus(currentView,false);if(selectedView&&!focusedView){focusedView=true;if(selectedView==='report')content.querySelector('#trip-report').click();}
   }
 
@@ -302,7 +303,7 @@
       box.querySelectorAll('button').forEach(b => b.disabled = true);
       try {
         await tripDirect(accept ? 'accept' : 'decline', { trip });
-        if (accept) { location.assign('shared.html?trip=' + encodeURIComponent(trip)); return; }
+        if (accept) { window.travelHistory.navigate('shared.html?trip=' + encodeURIComponent(trip)); return; }
         say('초대를 거절했어요.');
         await showTripInbox(); await showList();
       } catch {
@@ -418,7 +419,7 @@
         field('누구와 공유하나요?','<input type="hidden" name="audience" value="family"><span>가족·친척 여행 · 초대한 회원만 참여</span><p><a class="link" href="groups.html">친구·지인 여행은 길동무에서 만들기</a></p>') +
         periodFields(localTrip?.start||'',localTrip?.end||'',false)+button('가족·친척 여행 만들기')),'shared-create-panel') +
       section('진행 중 · 예정', '<div id="shared-trip-list"></div>','shared-current-panel') +
-      // v0.6.69: 완료한 함께 여행은 지난 여행 › 함께 여행에서 연다(보관함 패널 대신 바로가기).
+      // v0.6.70: 완료한 함께 여행은 지난 여행 › 함께 여행에서 연다(보관함 패널 대신 바로가기).
       '<section id="shared-storage-panel"><a class="btn line past-link" id="shared-past-link" href="./#/past?tab=shared"><span>지난 함께 여행 <b data-past-count></b></span><small>완료한 가족·친척 여행 · 지난 여행에서 열기</small></a>'+manager.trashLink+'</section>';
     await Promise.all([showList(), showTripInbox()]);
   }
@@ -506,7 +507,7 @@
           catch{try{sessionStorage.setItem('travel-period-create-error','yes');}catch{}}
         }
         if (action === 'join') sessionStorage.removeItem('travel-share-invite');
-        location.assign(action === 'join' && !result.joined ? 'shared.html?pending=1' :
+        window.travelHistory.navigate(action === 'join' && !result.joined ? 'shared.html?pending=1' :
           'shared.html?trip=' + encodeURIComponent(result.id));
         return;
       }

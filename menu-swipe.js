@@ -33,7 +33,7 @@ function unsaved(scope){
 }
 
 let handing=false,busy=0; // busy: a finger is dragging a page sideways (background refreshes wait)
-function mount(root,{index,navigate,count=6,enabled=()=>true,surface,label=()=>'',canLeave,handoff=false,historyBack}={}){
+function mount(root,{index,navigate,count=6,enabled=()=>true,surface,label=()=>'',canLeave,handoff=false,historyBack,canNavigate}={}){
  root.classList.add('menu-swipe-root');
  const parts=()=>{const s=surface?surface():null;return (Array.isArray(s)?s:s?[s]:[root]).filter(Boolean);};
  const leaveOk=()=>canLeave?canLeave():!unsaved(root);
@@ -117,7 +117,7 @@ function mount(root,{index,navigate,count=6,enabled=()=>true,surface,label=()=>'
   }
   if(e.cancelable)e.preventDefault();
   const raw=t.clientX-g.x,next=g.i+(raw<0?1:-1);
-  g.allowed=next>=0&&next<count&&!g.dirty;
+  g.allowed=(canNavigate?canNavigate(raw<0?1:-1):next>=0&&next<count)&&!g.dirty;
   g.blockedReason=g.dirty&&next>=0&&next<count?'입력 중인 내용이 있어요':'';
   // rubber band at the first/last menu or with unsaved input
   g.shown=g.allowed?raw:Math.sign(raw)*Math.min(70,Math.abs(raw)*.28);
@@ -142,6 +142,7 @@ function mount(root,{index,navigate,count=6,enabled=()=>true,surface,label=()=>'
   if(e.cancelable)e.preventDefault();
   if(peek){peek.style.opacity='0';peek.classList.remove('ready');}
   if(historyBack?.(dir)){clear(s.els);return;}
+  if(canNavigate){settleBack(s);return;}
   if(reduce()){clear(s.els);navigate(next,dir);return;}
   const target=-dir*s.width,remaining=Math.abs(target-s.shown);
   if(handoff){

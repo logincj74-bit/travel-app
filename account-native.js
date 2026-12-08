@@ -141,7 +141,7 @@
   const handlers = {
     async 'invite-choice'(data) {
       await saveInviteChoice(readInviteChoice(data));
-      location.replace(returnURL());
+      window.travelHistory.navigate(returnURL(),true);
     },
     async signup(data) {
       const choice=readInviteChoice(data);
@@ -157,7 +157,7 @@
       await loadMember();
       if (!loggedIn) throw new Error('가입 후 로그인하지 못했어요. 로그인 화면에서 다시 시도해 주세요.');
       await saveInviteChoice(choice);
-      location.replace(returnURL());
+      window.travelHistory.navigate(returnURL(),true);
     },
     async login(data) {
       const password = data.get('password');
@@ -187,7 +187,7 @@
       await loadMember();
       if (!loggedIn) throw new Error('로그인 상태를 확인하지 못했어요. 다시 시도해 주세요.');
       if(smsConsent!==null&&!consentAnswered)return;
-      location.replace(returnURL());
+      window.travelHistory.navigate(returnURL(),true);
     },
     async profile(data) {
       const { data: next, error } = await client.rpc('travel_member_directory', { input: {
@@ -239,7 +239,7 @@
       mode = 'login';
       render();
       operatorAccess=false;
-      location.replace('./#/welcome');
+      window.travelHistory.navigate('./#/welcome',true);
     }
   };
 
