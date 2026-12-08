@@ -1,6 +1,6 @@
 # v0.6.69 지난 여행 통합 · 내 여행 하위 메뉴 4개 · 생존 키트 오류 수정
 
-기준: main 16b8e0c (v0.6.68). 브랜치 premium-v0.6.69. 서버 SQL 없음.
+기준: main 16b8e0c (v0.6.68). 브랜치 premium-v0.6.69. PR #50 https://github.com/logincj74-bit/travel-app/pull/50. 서버 SQL 없음.
 
 ## 1. 변경 내용
 - A. 하위 메뉴 4개(나의 여행 · 함께 여행 · 길동무 · 지난 여행). app.js `tripNav(active)`, trip-subnav.js(함께 여행·길동무 화면). 현재 메뉴만 강조, 초대 배지 유지. 하단 메뉴 6개 그대로.
