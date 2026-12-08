@@ -199,7 +199,7 @@
     plane: '<path d="M2 16l20-8-8 14-2-6z"/><path d="M12 16l10-8"/>'
   };
   const svg = (k, s) => `<svg width="${s || 24}" height="${s || 24}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[k]}</svg>`;
-  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.55#${k}"></use></svg>`;
+  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.56#${k}"></use></svg>`;
   const menus = [['home', '홈'], ['trip', '내 여행'], ['kit', '생존 키트'], ['money', '경비'], ['diary', '세줄일기'], ['my', '마이']];
   function tabs(active) {
     return `<nav class="tabs" aria-label="메뉴">${menus.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}" ${k === active ? 'aria-current="page"' : ''}><span class="tab-art">${art(k,29)}</span><span class="tab-label">${l}</span></a>`).join('')}</nav>`;
@@ -254,7 +254,7 @@
   function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
   function vWelcome() {
     return `<div class="welcome"><div class="photo-stage welcome-stage" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div>
-      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.55" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}</div></section></div></div>`;
+      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.56" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}</div></section></div></div>`;
   }
 
   function stepHead(step, back) {
@@ -652,7 +652,7 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.55 · 개인 여행 데이터는 이 기기에 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.56 · 개인 여행 데이터는 이 기기에 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -1317,7 +1317,7 @@
         // Only menu content moves; the photograph and fixed navigation stay static.
         const targets=Array.from(body.children).filter(node=>!node.matches('.photo-stage'));
         // Avoid dozens of simultaneous animations on long travel lists.
-        for(const node of targets.slice(0,1))node.animate(direction?[{opacity:.92,transform:'translateX('+(direction*6)+'px)'},{opacity:1,transform:'translateX(0)'}]:[{opacity:.94},{opacity:1}],{duration:120,easing:'ease-out'});
+        for(const node of (direction&&!body.querySelector('.photo-stage')?[body]:targets.slice(0,1)))node.animate(direction?[{opacity:.96,transform:'translateX('+(direction*12)+'px)'},{opacity:1,transform:'translateX(0)'}]:[{opacity:.94},{opacity:1}],{duration:direction?160:120,easing:'cubic-bezier(.2,.7,.3,1)'});
       }
       lastRoute=route;
     }
@@ -1336,41 +1336,11 @@
   }
 
 
-  let gesture = null;
-  let suppressClickUntil = 0;
-  $app.addEventListener('click', (event) => {
-    if (event.detail && Date.now() < suppressClickUntil) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
-  }, true);
-  $app.addEventListener('touchstart', (event) => {
-    gesture = null;
-    if(!memberSession)return;
-    if (event.touches.length !== 1 || document.querySelector('.sheet-bg')
-      || event.target.closest('input, textarea, select, [contenteditable], .day-picker')) return;
-    const route = currentRoute();
-    const index = route === '/welcome' ? 0 : menus.findIndex(([key]) => '/' + key === route);
-    if (index < 0) return;
-    const touch = event.touches[0];
-    gesture = { x: touch.clientX, y: touch.clientY, id: touch.identifier, index, route, started: Date.now() };
-  }, { passive: true });
-  $app.addEventListener('touchcancel', () => { gesture = null; }, { passive: true });
-  $app.addEventListener('touchend', (event) => {
-    const start = gesture;
-    gesture = null;
-    if (!start || start.route !== currentRoute() || event.touches.length || Date.now() - start.started > 700
-      || window.getSelection()?.toString()) return;
-    const touch = Array.from(event.changedTouches).find(({ identifier }) => identifier === start.id);
-    if (!touch) return;
-    const x = touch.clientX - start.x, y = touch.clientY - start.y;
-    if (Math.abs(x) < 58 || Math.abs(x) < Math.abs(y) * 1.65) return;
-    const next = menus[start.index + (x < 0 ? 1 : -1)];
-    if (!next) return;
-    suppressClickUntil = Date.now() + 350;
-    swipeDirection=x<0?1:-1;
-    go(next[0] === 'home' ? '#' + homeRoute() : '#/' + next[0]);
-  }, { passive: true });
+  window.travelMenuSwipe.mount($app,{
+    enabled:()=>!!memberSession,
+    index:()=>{const route=currentRoute();return route==='/welcome'?0:route==='/apps'?2:['/archive','/trash'].includes(route)?5:menus.findIndex(([key])=>'/'+key===route);},
+    navigate:(next,direction)=>{swipeDirection=direction;const key=menus[next][0];go(key==='home'?'#'+homeRoute():'#/'+key);}
+  });
 
   // Authentication focus check remains; avoid unnecessary homepage reconstruction.
   window.addEventListener('popstate', locationChanged);
