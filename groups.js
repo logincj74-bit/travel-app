@@ -243,6 +243,8 @@
       api, accountId: memberId, scope: 'group', id: room, title: view.title,
       createLink: async label => { const result = await rpc('invite', { label }); const link = new URL('groups.html', location.href); link.hash = 'invite=' + encodeURIComponent(result.token); return link.href; },
       directInvite: target => directory('invite', { target }),
+      sentTargets: async () => (await directory('sent'))?.targets || [],
+      cancelInvite: target => directory('cancel', { target }),
     });
     notifications.attach();
     if(!workspaceChecked){workspaceChecked=true;void notifications.prepare().catch(()=>{});}else{void notifications.refreshSettings().catch(()=>{});}

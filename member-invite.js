@@ -58,12 +58,13 @@ function sentFor(accountId, scope, id) {
   const read = () => { try { const v = JSON.parse(key ? localStorage.getItem(key) || '{}' : '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } };
   return {
     has(target) { const at = read()[ref + ':' + target]; return typeof at === 'number' && Date.now() - at < 30 * 86400000; },
+    del(target) { if (!key) return; try { const all=read(); delete all[ref + ':' + target]; localStorage.setItem(key,JSON.stringify(all)); } catch {} },
     add(target) { if (!key) return; try { const all = read(); all[ref + ':' + target] = Date.now(); const keys = Object.keys(all); for (const k of keys.slice(0, Math.max(0, keys.length - 500))) delete all[k]; localStorage.setItem(key, JSON.stringify(all)); } catch {} },
   };
 }
 
 /* options: { api, accountId, scope:'trip'|'group', id, title, createLink(label)→url,
-              directInvite?(personId)→{status?}, sentTargets?()→[personId] }
+              directInvite?(personId)→{status?}, sentTargets?()→[personId], cancelInvite?(personId)→{ok} }
    v0.6.60 기본 절차: 이름 검색 → (1명이면 자동 선택) → 초대 버튼 한 번.
    - 문자 번호 제공에 동의한 회원, 또는 이 계정에서 번호를 연결해 둔 회원: '초대 문자 보내기'(진짜 sms: 링크, 받는 사람·문구·링크 자동 입력)
    - 그 밖의 회원도 '초대 문자 보내기': 번호는 비워 두고 문구·링크만 넣어 문자 앱에서 받는 사람을 선택한다.
@@ -98,7 +99,7 @@ function mount(host, options) {
   }
   const canText = person => !!person && (!!state.phones[person.id] || (!person.guest && !!person.sms));
   const canApp = person => !!person && !person.guest && typeof options.directInvite === 'function' && !state.directOff;
-  const isSent = person => !!person && !person.guest && (!!state.sent[person.id] || (state.serverSent ? state.serverSent.has(person.id) : sentLocal.has(person.id)));
+  const isSent = person => !!person && !person.guest && (state.serverSent ? state.serverSent.has(person.id) : !!state.sent[person.id] || sentLocal.has(person.id));
   const toText = person => state.src[person.id] === 'server' || (!state.src[person.id] && person.phone_masked) ? (person.phone_masked || '') : pretty(state.phones[person.id]);
   const readyHref = person => {
     const link = state.links[person.id], phone = state.phones[person.id];
@@ -151,7 +152,7 @@ function mount(host, options) {
       }
       if (app) {
         buttons += sent
-          ? '<p class="mi-sent" role="status"><b>✓ 앱 초대 보냄</b><span>' + esc(personLabel(person)) + '님 앱의 받은 초대에 표시돼요. 수락하면 바로 참여해요.</span></p>'
+          ? '<p class="mi-sent" role="status"><b>✓ 앱 초대 보냄</b><span>' + esc(personLabel(person)) + '님 앱의 받은 초대에 표시돼요. 수락하면 바로 참여해요.</span></p>' + (typeof options.cancelInvite === 'function' ? '<button type="button" class="btn line" data-mi-cancel' + (state.sending[person.id] ? ' disabled aria-busy="true"' : '') + '>앱 초대 취소하기</button>' : '')
           : '<button type="button" class="btn ' + ((textable || !person.guest) ? 'line ' : '') + 'mi-app" data-mi-app' + (state.sending[person.id] ? ' disabled aria-busy="true"' : '') + '>' +
             (state.sending[person.id] ? '앱 초대 보내는 중…' : '앱으로 초대하기') + '<small class="mi-send-to">문자 없이 상대 앱에 초대 알림</small></button>';
       }
@@ -241,6 +242,8 @@ function mount(host, options) {
     if (wait) wait.onclick = () => { state.waiting = person.id; render(); };
     const app = host.querySelector('[data-mi-app]');
     if (app) app.onclick = () => void sendApp(person);
+    const cancel = host.querySelector('[data-mi-cancel]');
+    if (cancel) cancel.onclick = () => void cancelApp(person);
     host.querySelectorAll('[data-mi-link]').forEach(makeLink => makeLink.onclick = async () => {
       makeLink.disabled = true; status('초대 링크를 만드는 중…');
       try { state.links[person.id] = await options.createLink(personLabel(person).slice(0, 40)); state.more = true; status('초대 링크를 만들었어요.', 'success'); render(); }
@@ -267,7 +270,7 @@ function mount(host, options) {
   async function sendApp(person) {
     const id = person.id;
     if (state.sending[id] || isSent(person)) return;
-    state.sending[id] = true; state.rerender();
+    state.sentRequest=(state.sentRequest||0)+1;state.sending[id] = true; state.rerender();
     try {
       const result = await options.directInvite(id);
       if (result?.status === 'limited') { status('앱 초대를 너무 많이 보냈어요. 잠시 뒤 다시 시도해 주세요.', 'error'); return; }
@@ -279,9 +282,22 @@ function mount(host, options) {
     } finally { delete state.sending[id]; state.rerender(); }
   }
 
+  async function cancelApp(person) {
+    const id=person.id;
+    if(state.sending[id]||!isSent(person)||!confirm(personLabel(person)+'님에게 보낸 앱 초대를 취소할까요?'))return;
+    state.sentRequest=(state.sentRequest||0)+1;state.sending[id]=true; state.rerender();
+    try {
+      const result=await options.cancelInvite(id);
+      if(result?.ok!==true)throw Error('cancel failed');
+      delete state.sent[id]; sentLocal.del(id); state.serverSent?.delete(id);
+      status(personLabel(person)+'님에게 보낸 앱 초대를 취소했어요.','success');
+    } catch {status('앱 초대를 취소하지 못했어요. 다시 시도해 주세요.','error');}
+    finally {delete state.sending[id];state.rerender();}
+  }
   async function loadSent() {
-    if (typeof options.sentTargets !== 'function' || state.serverSent) return;
-    try { const ids = await options.sentTargets(); if (Array.isArray(ids)) { state.serverSent = new Set(ids.map(String)); state.rerender(); } }
+    if (typeof options.sentTargets !== 'function' || Object.keys(state.sending).length) return;
+    const request=(state.sentRequest||0)+1;state.sentRequest=request;
+    try { const ids = await options.sentTargets(); if (state.sentRequest===request && !Object.keys(state.sending).length && Array.isArray(ids)) { state.serverSent = new Set(ids.map(String)); state.rerender(); } }
     catch (error) { if (missing(error)) state.directOff = true; state.rerender(); }
   }
 
@@ -327,6 +343,7 @@ function mount(host, options) {
       state.guestFromContact = state.guestFromContact && !state.people.length;
       if (state.guestFromContact && state.guest.trim()) { state.phones.guest = query; delete state.links.guest; select('guest'); state.guestFromContact = false; return; }
       if (state.people.length === 1) select(state.people[0].id); else render();
+      void loadSent();
     } catch (error) {
       if (error?.quiet) return;
       host.querySelectorAll('form.mi-search button').forEach(b => b.disabled = false);
