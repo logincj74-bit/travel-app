@@ -44,3 +44,9 @@ small { line-height: 1.55; }
 :root[data-theme="dark"] #message { color: #E2E6DD; background: #34483A; }
 :root[data-theme="dark"] #message[data-error] { color: #FFD4D2; background: #492D32; }
 :root[data-theme="dark"] input:focus-visible, :root[data-theme="dark"] button:focus-visible, :root[data-theme="dark"] select:focus-visible { outline: 2px solid #B5CBB8; outline-offset: 2px; }
+/* v0.6.58 회원 검색·문자 초대 동의 */
+.account-consent { display: grid; gap: .35rem; margin: .25rem 0; padding: .75rem .9rem; border: 1px solid var(--line, #ddd6c8); border-radius: 14px; min-width: 0; }
+.account-consent legend { padding: 0 .35rem; font-weight: 700; font-size: .95rem; }
+.account-consent .account-check { align-items: flex-start; line-height: 1.5; word-break: keep-all; }
+.account-consent .account-check input[type=checkbox] { margin-top: .2rem; }
+:root[data-theme="dark"] .account-consent { border-color: #3d4a43; }

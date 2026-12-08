@@ -119,5 +119,5 @@
 
 | v0.6.57 | 서버 변경 없음. 스와이프가 손가락을 따라 움직임, 시작 화면 깜빡임 제거, 운영자 상태 조회 5분 캐시(기존 함수 `travel_operator` 호출 횟수만 줄임) | 없음 |
 
-| v0.6.58 | **작성만 함, 운영 미적용 (ChatGPT 적용 대상).** 함수 2개 본문 교체: `travel_invite_member_search`의 `sms` 값과 `travel_invite_member_prepare_sms`의 대상 조건에서 `sms_invitable`을 빼고 `searchable`(검색 허용)만 본다. 검색으로 찾아 고른 회원의 번호를 문자 앱 받는 사람에 바로 넣기 위함(사용자 결정 2026-12-08). 테이블·컬럼·데이터·권한 변경 없음. 여행장·모임장 확인, 대상 확인, 1시간 20회·하루 5회 한도, 기록은 그대로. `sms_invitable` 컬럼과 `travel_invite_contact_consent`는 남겨 두되 앱은 더 이상 쓰지 않음. 되돌리기: `invite-member-sms.sql`의 두 함수 정의 재실행 | `invite-member-sms-v0658.sql` |
+| v0.6.58 | **작성만 함, 운영 미적용 (ChatGPT 적용 대상).** `directory.invite_consent_at timestamptz` 컬럼 추가(기본 null, 동의 질문에 답한 시각). `travel_invite_contact_consent` 본문 교체: get은 `searchable`, `answered`, `answered_at`를 더 돌려주고, set은 `searchable`(선택)을 함께 저장하며 시각을 기록. 검색과 번호 반환 규칙(검색 허용과 문자 초대 동의가 모두 필요)은 v0.6.55 그대로이며, `travel_invite_member_search`와 `travel_invite_member_prepare_sms`는 바꾸지 않음. 권한과 데이터 변경 없음. 되돌리기: `invite-member-sms.sql`의 consent 함수를 다시 실행(컬럼 삭제는 선택) | `invite-member-sms-v0658.sql` |
 

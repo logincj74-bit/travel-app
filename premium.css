@@ -313,6 +313,15 @@ html.menu-swipe-moving,html.menu-swipe-moving body{overflow-x:clip}
 @media (prefers-reduced-motion: reduce){.menu-swipe-peek{transition:none}}
 .menu-swipe-ghost{position:fixed!important;inset:0;z-index:1;overflow:hidden;pointer-events:none;max-width:none!important;margin:0!important;min-height:0!important;display:block!important;contain:layout paint;background:transparent}
 .menu-swipe-ghost.premium-app:not(.guest-app) .photo-stage{width:100vw;margin-left:calc((100% - 100vw)/2);margin-right:0;box-sizing:border-box}
-/* v0.6.58: the invite button names the recipient whose number is filled in */
-.member-invite a.mi-send{flex-direction:column;padding:8px 14px}
-.member-invite .mi-send .mi-send-to{display:block;font-size:.78em;font-weight:500;opacity:.82;margin-top:2px}
+/* v0.6.58 invite: one tap sends; consent is asked once in advance */
+.member-invite a.mi-send,.member-invite button.mi-send{flex-direction:column;padding:8px 14px;width:100%;min-height:54px;box-sizing:border-box}
+.member-invite .mi-send .mi-send-to{display:block;font-size:.78em;font-weight:500;opacity:.85;margin-top:2px}
+.member-invite button.mi-send{display:flex;align-items:center;justify-content:center;background:var(--accent)!important;color:var(--on-accent)!important;border:1px solid var(--accent)!important;border-radius:14px;font-weight:800;opacity:.72;cursor:progress}
+.member-invite [data-mi-link]{min-height:46px;width:100%;background:var(--card)!important;color:var(--accent)!important;border:1px solid var(--line)!important;border-radius:14px;font-weight:700}
+.member-invite .mi-note{margin:0;padding:10px 12px;border-radius:12px;background:#FBF3E2;color:#6E5220;font-size:14px;line-height:1.6;word-break:keep-all}
+html[data-theme="dark"] .member-invite .mi-note{background:#3A3122;color:#EBD9AE}
+.member-invite [data-mi-direct]{min-height:46px;width:100%}
+.consent-sheet p{margin:0 0 10px;line-height:1.6;word-break:keep-all}
+.consent-list{margin:0 0 16px;padding-left:1.15em;display:grid;gap:8px;line-height:1.6;word-break:keep-all;font-size:14.5px}
+.consent-row{align-items:flex-start!important;line-height:1.5;word-break:keep-all;gap:10px}
+.consent-row input{margin-top:3px;flex:none}

@@ -1,4 +1,4 @@
-/* v0.6.55 회원 검색 → 선택 → 초대 링크 → 기본 문자 앱. 문자는 사용자가 문자 앱에서 직접 보낸다. */
+/* v0.6.55 회원 검색 → 선택 → 초대 링크 → 기본 문자 앱. 문자는 사용자가 문자 앱에서 직접 보낸다. (v0.6.58 한 번에 보내기) */
 (() => {
 'use strict';
 const states = new Map();
@@ -27,15 +27,20 @@ async function copyText(text) {
   } catch { return false; }
 }
 
-/* options: { api, scope:'trip'|'group', id, title, createLink(label)→url, directInvite?(personId) } */
+/* options: { api, scope:'trip'|'group', id, title, createLink(label)→url, directInvite?(personId) }
+   v0.6.58: 검색 → 회원 선택 → (선택하는 순간 번호와 초대 링크를 미리 준비) → '초대 문자 보내기' 한 번.
+   버튼은 진짜 <a href="sms:번호&body=…"> 링크라서 iPhone 홈 화면 앱에서도 누르는 즉시 문자 앱이 열린다.
+   번호는 회원이 회원가입·계정 설정에서 미리 동의(검색 허용 + 문자 초대 번호 사용)했을 때만 서버가 준다. */
 function mount(host, options) {
   if (!host) return;
   if (unavailable) { host.hidden = true; host.innerHTML = ''; return; }
   const key = options.scope + ':' + options.id + ':' + (host.id || '');
-  const state = states.get(key) || { by: 'name', query: '', people: null, note: '', selected: null, links: {}, phones: {}, guest: '' };
+  const state = states.get(key) || { by: 'name', query: '', people: null, note: '', selected: null, links: {}, phones: {}, guest: '', busy: {}, failed: {}, waiting: null };
   states.set(key, state);
   host.hidden = false;
   host.classList.add('member-invite');
+  // 여행·모임 화면이 새로 그려져 패널이 다시 붙어도, 준비가 끝나면 지금 보이는 패널을 다시 그린다.
+  state.rerender = () => { if (host.isConnected) render(); };
 
   async function call(name, input) {
     const { data, error } = await options.api.rpc(name, { input: { scope: options.scope, id: options.id, ...input } });
@@ -46,13 +51,17 @@ function mount(host, options) {
   const status = (text, tone = '') => { const line = host.querySelector('[data-mi-status]'); if (line) { line.textContent = text; line.dataset.tone = tone; } state.note = text; state.tone = tone; };
   const active = () => { if (state.people || state.selected) host.dataset.active = ''; else delete host.dataset.active; };
 
-  // v0.6.58: a member found by search and picked here gets their registered number in the SMS app's recipient field.
-  const hasPhone = person => !!(person && (person.sms || person.phone_masked));
   function personLabel(person) { return person.name || person.nickname || '회원'; }
   function selectedPerson() {
     if (state.selected === 'guest') return { id: 'guest', name: state.guest.trim(), guest: true, sms: true };
     return (state.people || []).find(p => p.id === state.selected) || null;
   }
+  // 문자 앱 받는 사람에 번호를 넣을 수 있는 대상: 미리 동의한 회원, 전화번호로 찾은 회원, 전화번호를 입력한 비회원.
+  const canText = person => !!person && (person.guest ? !!state.phones.guest : !!person.sms);
+  const readyHref = person => {
+    const link = state.links[person.id], phone = state.phones[person.id];
+    return link && phone ? smsHref(phone, inviteMessage(personLabel(person), options.title, options.scope, link)) : '';
+  };
 
   function render() {
     const placeholder = state.by === 'phone' ? '010-1234-5678' : '회원가입 때 입력한 실명 또는 닉네임';
@@ -68,7 +77,7 @@ function mount(host, options) {
           '<span class="mi-person-text"><strong>' + esc(personLabel(p)) + '</strong>' +
           (p.nickname && p.nickname !== p.name ? '<small>닉네임: ' + esc(p.nickname) + '</small>' : '') +
           (p.phone_masked ? '<small>' + esc(p.phone_masked) + '</small>' : '') +
-          (hasPhone(p) ? '' : '<small class="mi-badge">등록된 휴대폰 번호가 없어요 · 받는 사람은 문자 앱에서 직접 선택</small>') +
+          (p.sms ? '' : '<small class="mi-badge">' + (p.phone_masked ? '문자 초대 동의 전 · 링크나 앱 안 초대로 초대할 수 있어요' : '등록된 휴대폰 번호가 없어요') + '</small>') +
           '</span></label></li>').join('') + '</ul>'
         : '<p class="mi-empty">' + (state.by === 'phone'
           ? '이 번호로 초대를 허용한 회원이 없어요. 아직 회원이 아니라면 아래에서 이 번호로 초대 문자를 보낼 수 있어요.'
@@ -80,18 +89,27 @@ function mount(host, options) {
     let compose = '';
     if (person && (!person.guest || person.name)) {
       const link = state.links[person.id];
-      const preview = inviteMessage(personLabel(person), options.title, options.scope, link || '(초대 링크는 다음 단계에서 만들어져요)');
-      const phone = state.phones[person.id] || '';
+      const preview = inviteMessage(personLabel(person), options.title, options.scope, link || '(초대 링크가 이 자리에 들어가요)');
+      const shareRow = link ? '<div class="mi-row"><button type="button" class="btn line" data-mi-copy>문구 복사</button><button type="button" class="btn line" data-mi-copy-link>링크 복사</button>' +
+        (typeof navigator.share === 'function' ? '<button type="button" class="btn line" data-mi-share>공유하기</button>' : '') + '</div>' : '';
+      const to = '<small class="mi-send-to">받는 사람 ' + esc(personLabel(person)) + (person.phone_masked ? ' · ' + esc(person.phone_masked) : person.guest ? ' · ' + esc(state.phones.guest.replace(/^(\d{3})(\d{4})(\d{4})$/, '$1-$2-$3')) : '') + '</small>';
+      let action = '';
+      if (canText(person)) {
+        const href = readyHref(person);
+        if (href) action = '<a class="btn mi-send" data-mi-send href="' + esc(href) + '">초대 문자 보내기' + to + '</a>' + shareRow +
+          '<p class="mi-hint">문자 앱에 받는 사람과 초대 문구가 들어가 있어요. 전송 버튼만 누르면 돼요. 링크는 48시간 동안 쓸 수 있어요.</p>';
+        else if (state.failed[person.id]) action = '<button type="button" class="btn" data-mi-prepare>다시 준비하기</button>';
+        else action = '<button type="button" class="btn mi-send" data-mi-wait aria-busy="true">' + (state.waiting === person.id ? '준비되면 문자 앱을 열어요…' : '초대 문자 준비 중…') + to + '</button>';
+      } else {
+        action = '<p class="mi-note">' + (person.phone_masked
+          ? '이 회원은 아직 문자 초대 번호 사용에 동의하지 않아서 문자 앱에 번호를 넣을 수 없어요. 회원이 마이 또는 계정 화면에서 동의하면 바로 보낼 수 있어요.'
+          : '이 회원은 등록된 휴대폰 번호가 없어 문자 초대를 보낼 수 없어요.') + '</p>' +
+          (!person.guest && options.directInvite ? '<button type="button" class="btn" data-mi-direct>앱 안에서 초대 보내기</button>' : '') +
+          (link ? shareRow + '<p class="mi-hint">복사한 링크를 카카오톡 등으로 보내 주세요. 링크는 48시간 동안 쓸 수 있어요.</p>' : '<button type="button" class="btn line" data-mi-link>초대 링크 만들기</button>');
+      }
       compose = '<div class="mi-compose"><h3>' + esc(personLabel(person)) + '님에게 보낼 초대 문자</h3>' +
-        '<pre class="mi-preview" data-mi-preview>' + esc(preview) + '</pre>' +
-        (link
-          ? '<a class="btn mi-send" data-mi-send href="' + esc(smsHref(phone, inviteMessage(personLabel(person), options.title, options.scope, link))) + '">' +
-            (phone ? esc(personLabel(person)) + '님에게 문자 보내기' + (person.phone_masked ? '<small class="mi-send-to">받는 사람 ' + esc(person.phone_masked) + '</small>' : '') : '문자 앱 열기 · 받는 사람 직접 선택') + '</a>' +
-            '<div class="mi-row"><button type="button" class="btn line" data-mi-copy>문구 복사</button><button type="button" class="btn line" data-mi-copy-link>링크 복사</button>' +
-            (typeof navigator.share === 'function' ? '<button type="button" class="btn line" data-mi-share>공유하기</button>' : '') + '</div>' +
-            '<p class="mi-hint">' + (phone ? '문자 앱에 받는 사람과 내용이 들어가 있어요. 확인한 뒤 전송 버튼만 눌러 주세요.' : '문자 앱이 열리면 받는 사람과 내용을 확인한 뒤 직접 전송 버튼을 눌러 주세요.') + ' 링크는 48시간 동안 쓸 수 있어요.</p>'
-          : '<button type="button" class="btn" data-mi-prepare>' + (hasPhone(person) ? esc(personLabel(person)) + '님에게 보낼 문자 준비' : '초대 링크 만들고 문자 준비') + '</button>') +
-        (!person.guest && options.directInvite && !link ? '<button type="button" class="btn line" data-mi-direct>문자 없이 앱 안에서 초대 보내기</button>' : '') +
+        '<pre class="mi-preview" data-mi-preview>' + esc(preview) + '</pre>' + action +
+        (canText(person) && !person.guest && options.directInvite ? '<button type="button" class="btn line" data-mi-direct>문자 없이 앱 안에서 초대 보내기</button>' : '') +
         '</div>';
     }
     host.innerHTML = '<div class="mi-head"><strong>회원 찾아 문자로 초대</strong><small>회원가입 때 입력한 실명·닉네임 또는 휴대폰 번호로 찾아요.</small></div>' +
@@ -105,46 +123,65 @@ function mount(host, options) {
     bind();
   }
 
+  function select(id) {
+    state.selected = id; state.waiting = null;
+    status('');
+    render();
+    host.querySelector('.mi-compose')?.scrollIntoView?.({ block: 'nearest' });
+    const person = selectedPerson();
+    if (canText(person)) void prepare(person);
+  }
+
   function bind() {
     host.querySelectorAll('[data-mi-by]').forEach(button => button.onclick = () => {
       if (state.by === button.dataset.miBy) return;
-      Object.assign(state, { by: button.dataset.miBy, query: '', people: null, selected: null, note: '', tone: '', guest: '' });
+      Object.assign(state, { by: button.dataset.miBy, query: '', people: null, selected: null, note: '', tone: '', guest: '', waiting: null });
       render(); host.querySelector('[name="mi-query"]')?.focus();
     });
     const clear = host.querySelector('[data-mi-clear]');
-    if (clear) clear.onclick = () => { Object.assign(state, { query: '', people: null, selected: null, note: '', tone: '', guest: '' }); render(); };
+    if (clear) clear.onclick = () => { Object.assign(state, { query: '', people: null, selected: null, note: '', tone: '', guest: '', waiting: null }); render(); };
     const form = host.querySelector('[data-mi-search]');
     form.querySelector('input').oninput = event => { state.query = event.target.value; };
     form.onsubmit = event => { event.preventDefault(); void search(); };
-    host.querySelectorAll('[name="mi-person"]').forEach(radio => radio.onchange = () => { state.selected = radio.value; status(''); render(); host.querySelector('.mi-compose')?.scrollIntoView?.({ block: 'nearest' }); });
+    host.querySelectorAll('[name="mi-person"]').forEach(radio => radio.onchange = () => select(radio.value));
     const guest = host.querySelector('[name="mi-guest"]');
     if (guest) guest.oninput = () => { state.guest = guest.value; };
     const guestButton = host.querySelector('[data-mi-guest]');
     if (guestButton) guestButton.onclick = () => {
       const name = state.guest.trim();
       if (name.length < 1) { status('받는 분 이름을 입력해 주세요.', 'error'); guest?.focus(); return; }
-      state.selected = 'guest'; state.phones.guest = localPhone(state.query); delete state.links.guest; render();
+      state.phones.guest = localPhone(state.query); delete state.links.guest; delete state.failed.guest;
+      select('guest');
     };
-    const prepare = host.querySelector('[data-mi-prepare]');
-    if (prepare) prepare.onclick = () => void prepareSms(prepare);
-    const direct = host.querySelector('[data-mi-direct]');
-    if (direct) direct.onclick = async () => {
-      const person = selectedPerson(); if (!person) return;
+    const person = selectedPerson();
+    const retry = host.querySelector('[data-mi-prepare]');
+    if (retry) retry.onclick = () => { delete state.failed[person.id]; render(); void prepare(person); };
+    const wait = host.querySelector('[data-mi-wait]');
+    if (wait) wait.onclick = () => { state.waiting = person.id; render(); };
+    const makeLink = host.querySelector('[data-mi-link]');
+    if (makeLink) makeLink.onclick = async () => {
+      makeLink.disabled = true; status('초대 링크를 만드는 중…');
+      try { state.links[person.id] = await options.createLink(personLabel(person).slice(0, 40)); status('초대 링크를 만들었어요.', 'success'); render(); }
+      catch { makeLink.disabled = false; status('초대 링크를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.', 'error'); }
+    };
+    host.querySelectorAll('[data-mi-direct]').forEach(direct => direct.onclick = async () => {
       direct.disabled = true;
       try { await options.directInvite(person.id); status(personLabel(person) + '님에게 앱 안에서 초대를 보냈어요.', 'success'); direct.textContent = '초대 보냄'; }
       catch { direct.disabled = false; status('앱 안 초대를 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.', 'error'); }
-    };
-    const person = selectedPerson();
+    });
     const link = person && state.links[person.id];
     if (!link) return;
     const message = inviteMessage(personLabel(person), options.title, options.scope, link);
     const send = host.querySelector('[data-mi-send]');
-    send.onclick = () => {
-      if (isIos()) { void copyText(message); status('문자 앱을 열었어요. 내용이 비어 있으면 붙여넣기 해 주세요(문구를 복사해 두었어요).', 'success'); }
-      else status('문자 앱을 열었어요. 받는 사람과 내용을 확인하고 전송해 주세요.', 'success');
+    // 기본 동작(문자 앱 열기)은 막지 않는다. iPhone에서 본문이 비는 드문 경우를 위해 문구만 복사해 둔다.
+    if (send) send.onclick = () => {
+      if (isIos()) void copyText(message);
+      status('문자 앱을 열었어요. 받는 사람과 내용을 확인하고 전송 버튼을 눌러 주세요.', 'success');
     };
-    host.querySelector('[data-mi-copy]').onclick = async () => status(await copyText(message) ? '초대 문구를 복사했어요. 문자나 카카오톡에 붙여넣어 보내세요.' : '자동 복사가 되지 않았어요. 미리보기 글을 길게 눌러 복사해 주세요.', 'success');
-    host.querySelector('[data-mi-copy-link]').onclick = async () => status(await copyText(link) ? '초대 링크를 복사했어요.' : '자동 복사가 되지 않았어요.', 'success');
+    const copy = host.querySelector('[data-mi-copy]');
+    if (copy) copy.onclick = async () => status(await copyText(message) ? '초대 문구를 복사했어요. 문자나 카카오톡에 붙여넣어 보내세요.' : '자동 복사가 되지 않았어요. 미리보기 글을 길게 눌러 복사해 주세요.', 'success');
+    const copyLink = host.querySelector('[data-mi-copy-link]');
+    if (copyLink) copyLink.onclick = async () => status(await copyText(link) ? '초대 링크를 복사했어요.' : '자동 복사가 되지 않았어요.', 'success');
     const share = host.querySelector('[data-mi-share]');
     if (share) share.onclick = async () => { try { await navigator.share({ title: '이청 Trip 초대', text: message }); status('공유 창을 열었어요.', 'success'); } catch (error) { if (error?.name !== 'AbortError') status('공유하지 못했어요. 문구 복사를 이용해 주세요.', 'error'); } };
   }
@@ -162,11 +199,11 @@ function mount(host, options) {
       const data = await call('travel_invite_member_search', { by: state.by, query });
       if (data?.limited) { state.people = null; status('검색 횟수가 많아요. 1분 뒤 다시 시도해 주세요.', 'error'); render(); return; }
       state.people = Array.isArray(data?.people) ? data.people : [];
-      state.selected = state.people.length === 1 ? state.people[0].id : null;
-      state.note = state.people.length ? state.people.length + '명을 찾았어요. 초대할 회원을 선택하세요.' : '';
+      state.selected = null; state.waiting = null;
+      state.note = state.people.length > 1 ? state.people.length + '명을 찾았어요. 초대할 회원을 선택하세요.' : '';
       state.tone = '';
-      if (state.by === 'phone') for (const p of state.people) if (hasPhone(p)) state.phones[p.id] = query;
-      render();
+      if (state.by === 'phone') for (const p of state.people) if (p.sms) state.phones[p.id] = query;
+      if (state.people.length === 1) select(state.people[0].id); else render();
     } catch (error) {
       if (error?.quiet) return;
       button.disabled = false;
@@ -174,31 +211,39 @@ function mount(host, options) {
     }
   }
 
-  async function prepareSms(button) {
-    const person = selectedPerson();
-    if (!person) return;
-    button.disabled = true; status('초대 링크를 만드는 중…');
+  // 선택하는 순간 번호(서버)와 초대 링크를 준비한다. 같은 사람은 한 번만 준비한다.
+  async function prepare(person) {
+    const id = person.id;
+    if (state.busy[id] || readyHref(person)) return;
+    state.busy[id] = true; delete state.failed[id];
     try {
-      if (!person.guest && hasPhone(person) && !state.phones[person.id]) {
-        let data = null;
-        try { data = await call('travel_invite_member_prepare_sms', { target: person.id }); }
+      if (!person.guest && !state.phones[id]) {
+        let data;
+        try { data = await call('travel_invite_member_prepare_sms', { target: id }); }
         catch (error) {
-          // A server still on the v0.6.55 consent rule refuses here: keep going with a link and a blank recipient.
-          if (error?.quiet || !/consent|searchable/.test(error?.message || '')) throw error;
-          person.sms = false; person.phone_masked = '';
+          if (!error?.quiet && /consent/.test(error?.message || '')) { person.sms = false; return; }
+          throw error;
         }
-        if (data?.limited) { button.disabled = false; status('문자 초대가 너무 많아요. 잠시 뒤 다시 시도해 주세요.', 'error'); return; }
+        if (data?.limited) { state.failed[id] = true; if (state.selected === id) status('문자 초대가 너무 많아요. 잠시 뒤 다시 시도해 주세요.', 'error'); return; }
         const phone = localPhone(data?.phone);
-        if (phone) state.phones[person.id] = phone;
+        if (!phone) { person.sms = false; return; }
+        state.phones[id] = phone;
       }
-      state.links[person.id] = await options.createLink(personLabel(person).slice(0, 40));
-      status(state.phones[person.id] ? '초대 링크를 만들었어요. 아래 버튼을 누르면 문자 앱이 열려요.' : '초대 링크를 만들었어요. 문자 앱에서 받는 사람을 직접 선택해 주세요.', 'success');
-      render();
-      host.querySelector('[data-mi-send]')?.focus();
+      if (!state.links[id]) state.links[id] = await options.createLink(personLabel(person).slice(0, 40));
+      if (state.selected === id && state.waiting === id) {
+        state.waiting = null;
+        const href = readyHref(person);
+        state.rerender();
+        if (href) location.href = href;
+        return;
+      }
     } catch (error) {
       if (error?.quiet) return;
-      button.disabled = false;
-      status('초대 링크를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.', 'error');
+      state.failed[id] = true;
+      if (state.selected === id) status('초대 문자를 준비하지 못했어요. 연결 상태를 확인하고 다시 준비해 주세요.', 'error');
+    } finally {
+      delete state.busy[id];
+      if (state.selected === id) state.rerender();
     }
   }
 

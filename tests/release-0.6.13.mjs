@@ -231,14 +231,18 @@ console.log('PASS: eight new login photos are registered, metadata-free, rotate 
  assert.ok(gj.includes('#group-member-search[open],.member-invite[data-active]'));
  assert.ok(mi.includes("'travel_invite_member_search'")&&mi.includes("'travel_invite_member_prepare_sms'")&&mi.includes("error.code === 'PGRST202'"));
  assert.ok(!mi.includes('travel_settlement_sms_phone'),'settlement phone RPC is not reused for invites');
- assert.ok(!acc.includes('name="sms_invitable"')&&acc.includes('searchNotice')&&acc.includes('문자 앱 받는 사람에 내 휴대폰 번호가 자동으로 들어가요'),'v0.6.58: search consent notice replaces separate SMS consent');
- assert.ok(read('app.js').includes('문자 앱 받는 사람에 내 휴대폰 번호가 자동으로 들어가요'),'v0.6.58: in-app My page notice');
- assert.ok(mi.includes('const hasPhone')&&!mi.includes('문자 수신 미동의'),'v0.6.58: found member with a phone goes straight to the SMS recipient');
- {const v58=read('db-drafts/invite-member-sms-v0658.sql'),body=v58.replace(/^--.*$/gm,'');
-  assert.ok(!body.includes('sms_invitable'),'v0.6.58 SQL no longer requires sms_invitable');
-  assert.ok(body.includes('perform travel_shared.invite_owner_check(scope, ref);')&&body.includes('travel_shared.invite_target_open(scope, ref, target_id)')&&body.includes("interval '1 hour') >= 20")&&body.includes("interval '1 day') >= 5")&&body.includes('where d.account = target_id and d.searchable;'),'owner check, target check, limits, searchable kept');
-  for(const fn of ['travel_invite_member_search(jsonb)','travel_invite_member_prepare_sms(jsonb)']){assert.ok(body.includes('revoke all on function public.'+fn+' from public, anon, authenticated;')&&body.includes('grant execute on function public.'+fn+' to authenticated;'));}
-  assert.ok(!/\b(alter|drop|delete|truncate|insert into travel_shared\.directory|update travel_shared\.directory set sms)/i.test(body.replace(/insert into travel_shared\.invite_sms_log[^;]*;/,'').replace(/update travel_shared\.directory d set\s+search_attempts[\s\S]*?returning d\.search_attempts into tries;/,'')),'v0.6.58 SQL changes only two function bodies');}
+ {const SMS='문자 앱 받는 사람에 내 휴대폰 번호가 자동으로 들어가요',app=read('app.js');
+  assert.ok(acc.includes('name="sms_invitable"')&&acc.includes('consentFields(false, false)')&&acc.includes('consentFields(profile.searchable, smsConsent)')&&acc.includes(SMS),'v0.6.58: consent asked at signup and in account settings');
+  assert.ok(acc.includes("action: 'set', allow: data.has('sms_invitable'), searchable: data.has('searchable')"),'v0.6.58: signup consent stored with its time');
+  assert.ok(app.includes('name="sms_invitable"')&&app.includes(SMS)&&app.includes('async function askInviteConsent')&&app.includes("typeof state.answered!=='boolean'||state.answered"),'v0.6.58: My page consent + one-time prompt for existing members');
+  assert.ok(!mi.includes('travel_invite_contact_consent'),'no consent step while inviting');
+  assert.ok(mi.includes("radio.onchange = () => select(radio.value)")&&mi.includes('if (canText(person)) void prepare(person);')&&mi.includes('data-mi-send href="')&&mi.includes('초대 문자 보내기'),'v0.6.58: prepared on select, one real sms: link to tap');
+  assert.ok(!/data-mi-send[^>]*target=/.test(mi)&&!/send\.onclick[^\n]*preventDefault/.test(mi),'send link is never blocked or opened in a new window');
+  const v58=read('db-drafts/invite-member-sms-v0658.sql'),body=v58.replace(/^--.*$/gm,'');
+  assert.ok(body.includes('add column if not exists invite_consent_at timestamptz')&&body.includes("'answered', row_at is not null")&&body.includes('invite_consent_at = now()'),'consent time recorded');
+  assert.ok(!body.includes('travel_invite_member_prepare_sms')&&!body.includes('travel_invite_member_search'),'search and number rules (consent required) stay as v0.6.55');
+  assert.ok(body.includes("s.id::text = auth.jwt()->>'session_id'")&&body.includes('revoke all on function public.travel_invite_contact_consent(jsonb) from public, anon, authenticated;')&&body.includes('grant execute on function public.travel_invite_contact_consent(jsonb) to authenticated;'));
+  assert.ok(!/\b(drop|delete|truncate)\b/i.test(body),'no drops or deletes');}
  const sql=read('db-drafts/invite-member-sms.sql');
  for(const fn of ['travel_invite_member_search(jsonb)','travel_invite_member_prepare_sms(jsonb)','travel_invite_contact_consent(jsonb)']){assert.ok(sql.includes('revoke all on function public.'+fn+' from public, anon, authenticated;'));assert.ok(sql.includes('grant execute on function public.'+fn+' to authenticated;'));}
  assert.equal((sql.match(/security definer set search_path = ''/g)||[]).length,5);
