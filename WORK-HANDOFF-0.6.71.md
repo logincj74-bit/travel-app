@@ -2,9 +2,8 @@
 
 기준: main 686e91f (v0.6.70). 브랜치 premium-v0.6.71. PR #52 https://github.com/logincj74-bit/travel-app/pull/52. 서버 SQL 없음.
 
-## 배포 전 반드시 채울 곳 (privacy.html, terms.html)
-- `[운영자 이름]` (data-policy-officer), `[문의 이메일]` (data-policy-email, mailto 포함)
-- `[시행일]` (data-policy-date) — 실제 배포일
+## 배포 전 확인 (privacy.html, terms.html)
+- 입력 완료: 보호책임자 `이청(以聽) Trip 운영자`, 문의 `logincj74@gmail.com`, 시행일 `2026년 12월 8일` (배포가 늦어지면 두 파일의 data-policy-date를 실제 배포일로 수정)
 - `[Supabase 리전]` (privacy.html data-policy-region) — Supabase 대시보드 › Project Settings › General의 Region (예: Northeast Asia (Seoul) ap-northeast-2). 국내가 아니면 국가명을 함께 적을 것
 - 채우지 않고 배포하면 처리방침에 대괄호 문구가 그대로 보인다.
 - 문구는 실제 코드 동작에 맞춰 작성한 초안이다. 공개 서비스로 운영하기 전 법률 전문가 검토를 권장한다.
