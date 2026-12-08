@@ -47,7 +47,7 @@
 1. 운영의 두 함수 정의(`pg_get_functiondef`)를 `db-drafts/invite-member-sms.sql`과 비교한다. 다르면 v0.6.58 SQL에서 바뀐 두 줄만 운영 정의에 반영한다.
 2. `invite-member-sms-v0658.sql`을 적용한다. migration 이름은 예를 들어 `invite_member_sms_v0658`.
 3. 파일 끝의 확인 쿼리 3개를 실행한다. 두 함수 정의에 `sms_invitable`이 없어야 하고, anon은 실행할 수 없어야 한다.
-4. PR #(본 PR)을 병합하고 배포한다.
+4. PR #39를 병합하고 배포한다.
 
 ## 4. 검증 (이 세션에서 실행한 것만)
 
