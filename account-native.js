@@ -23,6 +23,7 @@
   let mode = params.get('code') ? 'login' : (params.get('view') === 'signup' ? 'signup' : 'login');
   let busy = false;
   let profile = null;
+  let smsConsent = null;
   let operatorAccess = false;
   let method = 'email';
   const phoneAliasDomain = 'phone.travel-app.invalid';
@@ -67,7 +68,10 @@
           '<label>성명<input name="name" autocomplete="name" minlength="2" maxlength="40" required></label>') +
           '<label>닉네임<input name="nickname" minlength="2" maxlength="30" value="' + escape(profile.nickname) + '"></label>' +
           '<label class="account-check"><input type="checkbox" name="searchable"' + (profile.searchable ? ' checked' : '') +
-          '>내 이름이나 닉네임으로 모임 초대를 받을게요</label>', '프로필 저장') : '') +
+          '>내 이름이나 닉네임으로 모임 초대를 받을게요</label>' +
+          (smsConsent === null ? '' : '<label class="account-check"><input type="checkbox" name="sms_invitable"' + (smsConsent ? ' checked' : '') +
+          '>이름으로 나를 찾은 여행장·모임장이 초대 문자를 보낼 수 있게 내 휴대폰 번호를 문자 앱 받는 사람에 넣어도 돼요</label>' +
+          '<p class="account-hint">번호는 화면에 가려서 보이고, 초대 문자를 쓸 때만 그 기기의 문자 앱에 전달돼요. 위 검색 허용도 함께 켜야 해요.</p>'), '프로필 저장') : '') +
         '<small>일정과 일기는 이 기기의 브라우저에 저장돼요.</small><button data-action="signout">로그아웃</button>' +
         '<details><summary>회원탈퇴</summary>' + form('withdraw',
           '<p class="account-hint">계정과 내가 만든 모임·공유 여행이 삭제돼요. 내가 만든 모임의 채팅과 연결 여행도 삭제되며 복구할 수 없어요.</p>' +
@@ -100,6 +104,8 @@
         mode = 'member';
         const result = await client.rpc('travel_member_directory', { input: { action: 'profile' } });
         profile = result.error ? null : result.data;
+        const consent = profile ? await client.rpc('travel_invite_contact_consent', { input: { action: 'get' } }) : null;
+        smsConsent = consent && !consent.error && typeof consent.data?.sms_invitable === 'boolean' ? consent.data.sms_invitable : null;
         const access=await client.rpc('travel_operator',{action:'status'});
         operatorAccess=!access.error && access.data?.operator===true;
       }
@@ -158,8 +164,13 @@
       if (error?.code === '23505') throw new Error('이미 사용 중인 닉네임이에요.');
       if (error) throw new Error('프로필을 저장하지 못했어요. 성명과 닉네임을 확인해 주세요.');
       profile = next;
+      let consentSaved = true;
+      if (smsConsent !== null && data.has('sms_invitable') !== smsConsent) {
+        const consent = await client.rpc('travel_invite_contact_consent', { input: { action: 'set', allow: data.has('sms_invitable') } });
+        if (!consent.error && typeof consent.data?.sms_invitable === 'boolean') smsConsent = consent.data.sms_invitable; else consentSaved = false;
+      }
       render();
-      say('프로필을 저장했어요.');
+      say(consentSaved ? '프로필을 저장했어요.' : '프로필은 저장했지만 문자 초대 동의는 바꾸지 못했어요. 다시 시도해 주세요.');
     },
     async withdraw(data) {
       const confirmation = data.get('confirmation').trim();
@@ -171,7 +182,7 @@
       }
       await client.auth.signOut({ scope: 'local' }).catch(() => {});
       user = null;
-      profile = null;
+      profile = null; smsConsent = null;
       loggedIn = false;
       mode = 'login';
       render();
@@ -190,7 +201,7 @@
       }
       checked(await client.auth.signOut({ scope: 'local' }), '로그아웃하지 못했어요. 다시 시도해 주세요.');
       user = null;
-      profile = null;
+      profile = null; smsConsent = null;
       loggedIn = false;
       mode = 'login';
       render();

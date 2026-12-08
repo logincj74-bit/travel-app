@@ -22,6 +22,9 @@
 | `travel_member_directory` | app.js, groups.js, account-native.js | **없음** | 회원 프로필·목록 |
 | `travel_operator` | app.js, operator.js, welcome-manager.js, account-native.js | **없음** | 운영자 권한 확인 |
 | `travel_collection_action` | collection-manager.js | **없음** | 보관함·휴지통 |
+| `travel_invite_member_search` | member-invite.js | `invite-member-sms.sql` | v0.6.55 작성, **운영 미적용** |
+| `travel_invite_member_prepare_sms` | member-invite.js | `invite-member-sms.sql` | v0.6.55 작성, **운영 미적용** |
+| `travel_invite_contact_consent` | account-native.js | `invite-member-sms.sql` | v0.6.55 작성, **운영 미적용** |
 
 앱에서 직접 부르지 않지만 저장소에 SQL이 있는 것:
 - `travel_record_trash` (`record-trash.sql`, `claim-trash.sql`): 기록 휴지통.
@@ -89,3 +92,26 @@
 | v0.6.52 | 서버 변경 없음. 기존 조회 병렬화 및 중복 요청 감소, 화면 렌더링 최적화 | 없음 |
 
 | v0.6.53 | 서버 변경 없음. 동일 화면의 보관 여행 선택 시 다시 렌더링 | 없음 |
+
+| v0.6.54 | 서버 변경 없음 | 없음 |
+
+| v0.6.55 | **작성만 함, 운영 미적용.** `directory.sms_invitable` 컬럼(기본 false), `invite_sms_log` 테이블, 함수 `travel_invite_member_search` · `travel_invite_member_prepare_sms` · `travel_invite_contact_consent` 추가 | `invite-member-sms.sql` |
+
+## 6. v0.6.55 회원 검색 · 문자 초대 (작성한 SQL과 적용 상태)
+
+- **작성한 SQL:** `db-drafts/invite-member-sms.sql`
+- **운영 적용 여부:** 적용하지 않음. Claude는 운영 Supabase에 어떤 SQL도 실행하지 않았다. 적용은 ChatGPT가 배포 단계에서 프로젝트 ID `uuyqhqeautyfveprfjxb`를 확인한 뒤 한다.
+- **검증:** 로컬 PostgreSQL 16에 `auth.users`, `auth.sessions`, `auth.uid()`, `auth.jwt()`와 `travel_shared` 테이블을 흉내 낸 스키마를 만들고 적용해 확인했다(운영 데이터 아님).
+  - 실명·닉네임 정확히 일치만 찾음(부분 일치 안 됨), 하이픈 있는/없는 전화번호 정규화
+  - 검색 비허용(`searchable=false`) 회원, 본인, 이미 참여한 회원, 여행장·모임장 제외
+  - 휴지통(`archived_at`) 여행, 남의 여행·모임, 모임에 연결된 여행(`room` 있음)은 거부
+  - 다른 세션 ID, 익명 사용자, `anon` 실행, `invite_sms_log` 직접 읽기 모두 거부
+  - 검색 분당 12회(기존 `search_attempts` 칸 공유), 문자 준비 보내는 사람 1시간 20회 · 받는 사람 하루 5회
+  - `sms_invitable` 동의가 없는 회원은 `prepare_sms`가 전체 번호를 주지 않음
+- **동의 구조:** `searchable`(검색 허용)과 `sms_invitable`(문자 받는 사람 칸에 번호 넣기 허용)을 나눴다. 새 컬럼은 기본 false라서 기존 회원은 계정 화면에서 직접 켜기 전까지 이름 검색 결과에서 번호가 자동 입력되지 않는다. 전화번호로 찾은 경우 여행장이 이미 번호를 알고 입력했으므로 앱이 입력한 번호를 그대로 쓰고, 서버는 가린 번호만 돌려준다.
+- **앱 동작:** 함수가 없으면(PGRST202 등) 새 검색 화면을 숨기고 기존 링크 초대만 보여 준다. 따라서 앱을 먼저 배포하고 SQL을 나중에 적용해도 된다.
+- **적용 전 확인:** 운영의 `directory`, `trips`, `members`, `groups`, `group_members` 컬럼 이름이 SQL 머리말과 같은지 확인한다. `members`의 컬럼(`trip`, `member`)과 `group_members`의 컬럼(`room`, `member`)은 인계 문서 기준이다.
+- **기능만 끄기(데이터 보존):** SQL 파일 끝의 `revoke execute ... from authenticated;` 3줄.
+- **완전히 되돌리기:** SQL 파일 끝의 `drop ...` 문. 동의 값과 문자 준비 기록이 사라지므로 필요할 때만.
+- **초대 토큰을 대상 계정에 묶는 기능:** 구현하지 않았다. `invites` 테이블과 `travel_shared_action`·`travel_group_action`의 정의가 저장소에 없어 기존 링크 초대를 깨지 않고 바꿀 수 없다. 대신 링크로 들어온 사람은 지금처럼 여행장·모임장 승인을 받아야 참여된다.
+
