@@ -1,7 +1,7 @@
 # WORK-HANDOFF v0.6.60 — 이름 검색 → 바로 초대 (문자 또는 앱 초대)
 
 - 기준: main `576a695` (v0.6.59 정식 배포)
-- 브랜치: `premium-v0.6.60`
+- 브랜치: `premium-v0.6.60`, PR #41
 - 역할: Claude는 코드, 검증, PR, 인계를 맡는다. ChatGPT는 운영 SQL 적용, main 병합, 정식 배포를 맡는다.
 - Supabase: `uuyqhqeautyfveprfjxb`. 청라학원 프로젝트와 혼동하지 말 것.
 - v0.6.55와 v0.6.58 SQL은 운영에 적용되어 있으므로 다시 적용하지 않는다.
