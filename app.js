@@ -199,7 +199,7 @@
     plane: '<path d="M2 16l20-8-8 14-2-6z"/><path d="M12 16l10-8"/>'
   };
   const svg = (k, s) => `<svg width="${s || 24}" height="${s || 24}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[k]}</svg>`;
-  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.57#${k}"></use></svg>`;
+  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.58#${k}"></use></svg>`;
   const menus = [['home', '홈'], ['trip', '내 여행'], ['kit', '생존 키트'], ['money', '경비'], ['diary', '세줄일기'], ['my', '마이']];
   function tabs(active) {
     return `<nav class="tabs" aria-label="메뉴">${menus.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}" ${k === active ? 'aria-current="page"' : ''}><span class="tab-art">${art(k,29)}</span><span class="tab-label">${l}</span></a>`).join('')}</nav>`;
@@ -255,7 +255,7 @@
   function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
   function vWelcome() {
     return `<div class="welcome"><div class="photo-stage welcome-stage" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div>
-      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.57" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}</div></section></div></div>`;
+      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.58" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}</div></section></div></div>`;
   }
 
   function stepHead(step, back) {
@@ -653,7 +653,7 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.57 · 개인 여행 데이터는 이 기기에 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.58 · 개인 여행 데이터는 이 기기에 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -775,7 +775,7 @@
     authEpoch++;
     const changed=memberSession || !authReady;
     diary.mount(null);
-    memberSession=false; authReady=true; accountId=null; operatorAccess=false; inviteCount=0; operatorCheckedAt=0;
+    memberSession=false; authReady=true; accountId=null; operatorAccess=false; inviteCount=0; operatorCheckedAt=0; inviteConsentAsked=false;
     sharedNow=null; sharedNowAt=0; sharedNowOwner=null;
     store={trips:[],currentId:null}; viewingArchive=null; draft=null;
     document.querySelector('.sheet-bg')?.remove();
@@ -823,8 +823,47 @@
       }
       const result=await client.rpc('travel_member_directory',{input:{action:'inbox'}});
       if(epoch===authEpoch && accountId===user.id){inviteCount=!result.error&&Array.isArray(result.data)?result.data.length:0;showInviteCount();showMemberSession();void refreshSharedNow(client,epoch,user.id);}
+      if(epoch===authEpoch && accountId===user.id)void askInviteConsent(client,epoch,user.id);
     }catch{clearMember();}
     finally{inviteRequest=false;}
+  }
+  // v0.6.58: 기존 회원에게 회원 검색·문자 초대 동의를 한 번만 묻는다. 서버가 답한 시각(answered)을 알려 줄 때만
+  // (v0.6.58 SQL 적용 후) 묻고, 답하면 서버에 시각이 남아 다른 기기에서도 다시 묻지 않는다. 초대할 때는 묻지 않는다.
+  let inviteConsentAsked=false;
+  async function askInviteConsent(client,epoch,uid){
+    if(inviteConsentAsked)return;
+    inviteConsentAsked=true;
+    let state;
+    try{const r=await client.rpc('travel_invite_contact_consent',{input:{action:'get'}});if(r.error)return;state=r.data;}catch{return;}
+    if(!state||typeof state.answered!=='boolean'||state.answered||(state.sms_invitable&&state.searchable))return;
+    const open=()=>{
+      if(epoch!==authEpoch||accountId!==uid||!memberSession)return;
+      if(document.querySelector('.sheet-bg')||location.hash==='#/welcome'||document.hidden){setTimeout(open,4000);return;}
+      const bg=document.createElement('div');bg.className='sheet-bg';
+      bg.innerHTML=`<div class="sheet consent-sheet" role="dialog" aria-modal="true" aria-labelledby="invite-consent-title">
+        <h2 id="invite-consent-title">회원 검색·문자 초대 동의 안내</h2>
+        <p>이제 여행장·모임장이 회원을 찾아 초대 문자를 바로 보낼 수 있어요. 초대를 받으려면 아래 내용에 동의해 주세요.</p>
+        <ul class="consent-list">
+          <li>다른 회원이 내 <b>실명·닉네임·휴대폰 번호</b>로 나를 찾아 여행·모임에 초대할 수 있어요.</li>
+          <li>나를 찾아 초대하는 여행장·모임장의 <b>문자 앱 받는 사람에 내 휴대폰 번호가 자동으로 들어가요</b>. 앱 화면에는 가린 번호(010-****-1234)만 보여요.</li>
+          <li>번호는 초대 문자에만 쓰이고, 한 사람이 받는 초대 문자 준비는 하루 5번까지로 제한돼요.</li>
+          <li>동의하지 않아도 앱은 그대로 쓸 수 있어요. 마이 › 프로필 편집에서 언제든 바꿀 수 있어요.</li>
+        </ul>
+        <div class="grid2"><button type="button" class="btn ghost" data-consent="no">동의하지 않음</button><button type="button" class="btn primary" data-consent="yes">동의하기</button></div>
+      </div>`;
+      document.body.appendChild(bg);
+      bg.querySelector('[data-consent="yes"]').focus();
+      bg.addEventListener('click',async e=>{
+        const b=e.target.closest('[data-consent]');if(!b)return;
+        const yes=b.dataset.consent==='yes';
+        bg.querySelectorAll('button').forEach(x=>x.disabled=true);
+        const input=yes?{action:'set',allow:true,searchable:true}:{action:'set',allow:!!state.sms_invitable,searchable:!!state.searchable};
+        let r;try{r=await client.rpc('travel_invite_contact_consent',{input});}catch{r={error:true};}
+        bg.remove();
+        toast(r.error?'동의 내용을 저장하지 못했어요. 마이 › 프로필 편집에서 다시 선택해 주세요':yes?'회원 검색·문자 초대에 동의했어요':'동의하지 않았어요. 마이에서 언제든 바꿀 수 있어요');
+      });
+    };
+    open();
   }
   function checkAuth(){
     if(!localStorage.getItem('travel-account-v3'))clearMember();
@@ -857,7 +896,7 @@
     editProfile() {
       const profile = store.profile || {};
       let photo = profilePhoto(profile.photo), processing = false;
-      let client, memberProfile;
+      let client, memberProfile, smsConsent = null, consentAnswered = false;
       let loadingMember = true;
       const form = sheet(`<h2>프로필 편집</h2>
         <div class="profile-avatar-image profile-preview">${avatar(photo)}</div>
@@ -882,6 +921,11 @@
             toast(result.error.code === '23505' ? '이미 사용 중인 닉네임이에요' : '회원 프로필을 저장하지 못했어요');
             return false;
           }
+          if (smsConsent !== null && (f.has('sms_invitable') !== smsConsent || !consentAnswered)) {
+            const consent = await client.rpc('travel_invite_contact_consent', { input: { action:'set', allow:f.has('sms_invitable'), searchable:f.has('searchable') } });
+            if (consent.error) { toast('문자 초대 동의를 저장하지 못했어요. 다시 시도해 주세요'); return false; }
+            inviteConsentAsked = true;
+          }
         }
         if (!save({ ...store, profile: next })) return false;
         toast('프로필을 저장했어요');
@@ -904,9 +948,15 @@
         const result = await client.rpc('travel_member_directory', { input: { action:'profile' } });
         if (result.error) throw result.error;
         memberProfile = result.data;
+        let consent = null;
+        try { consent = await client.rpc('travel_invite_contact_consent', { input: { action:'get' } }); } catch {}
+        smsConsent = consent && !consent.error && typeof consent.data?.sms_invitable === 'boolean' ? consent.data.sms_invitable : null;
+        consentAnswered = consent?.data?.answered === true;
         if (nickname.value === (profile.name || '') && memberProfile.nickname) nickname.value = memberProfile.nickname;
         memberFields.innerHTML = `${memberProfile.name ? '' : '<label class="field">성명<input class="input" name="real-name" autocomplete="name" minlength="2" maxlength="40" required></label>'}
-          <label class="row"><input type="checkbox" name="searchable" ${memberProfile.searchable ? 'checked' : ''}>내 이름이나 닉네임으로 모임 초대를 받을게요</label>`;
+          <label class="row consent-row"><input type="checkbox" name="searchable" ${memberProfile.searchable ? 'checked' : ''}>회원 검색 허용 (선택) · 다른 회원이 내 실명·닉네임·휴대폰 번호로 나를 찾아 여행·모임에 초대할 수 있어요</label>
+          ${smsConsent === null ? '' : `<label class="row consent-row"><input type="checkbox" name="sms_invitable" ${smsConsent ? 'checked' : ''}>문자 초대 번호 사용 동의 (선택) · 나를 찾아 초대하는 여행장·모임장의 문자 앱 받는 사람에 내 휴대폰 번호가 자동으로 들어가요</label>`}
+          <p class="small muted">앱 화면에는 가린 번호(010-****-1234)만 보이고, 번호는 초대 문자에만 쓰여요. 두 항목에 모두 동의해야 초대 문자를 바로 받을 수 있어요.</p>`;
       };
       void loadMemberProfile().catch(() => {
         memberFields.innerHTML = '<a class="link" href="account.html">내 계정에서 회원 프로필 확인</a>';
