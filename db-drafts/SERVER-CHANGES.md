@@ -121,3 +121,5 @@
 
 | v0.6.58 | **작성만 함, 운영 미적용 (ChatGPT 적용 대상).** `directory.invite_consent_at timestamptz` 컬럼 추가(기본 null, 동의 질문에 답한 시각). `travel_invite_contact_consent` 본문 교체: get은 `searchable`, `answered`, `answered_at`를 더 돌려주고, set은 `searchable`(선택)을 함께 저장하며 시각을 기록. 검색과 번호 반환 규칙(검색 허용과 문자 초대 동의가 모두 필요)은 v0.6.55 그대로이며, `travel_invite_member_search`와 `travel_invite_member_prepare_sms`는 바꾸지 않음. 권한과 데이터 변경 없음. 되돌리기: `invite-member-sms.sql`의 consent 함수를 다시 실행(컬럼 삭제는 선택) | `invite-member-sms-v0658.sql` |
 
+| v0.6.59 | 서버 변경 없음. 내가 아는 번호(연락처 선택·붙여넣기·직접 입력·전화번호 검색)로 초대 문자 보내기. 기존 `travel_invite_member_search`(by phone)만 추가로 호출하며, 등록 번호 반환(`prepare_sms`) 규칙은 그대로 | 없음 |
+

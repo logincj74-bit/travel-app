@@ -325,3 +325,11 @@ html[data-theme="dark"] .member-invite .mi-note{background:#3A3122;color:#EBD9AE
 .consent-list{margin:0 0 16px;padding-left:1.15em;display:grid;gap:8px;line-height:1.6;word-break:keep-all;font-size:14.5px}
 .consent-row{align-items:flex-start!important;line-height:1.5;word-break:keep-all;gap:10px}
 .consent-row input{margin-top:3px;flex:none}
+/* v0.6.59 invite: send to a number I already know (contacts on Android, paste on iPhone) */
+.member-invite .mi-linkbox{display:grid;gap:8px;min-width:0}
+.member-invite .mi-phone-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.member-invite .mi-phone-row input{min-width:0;width:100%;min-height:46px;box-sizing:border-box}
+.member-invite [data-mi-use-phone]{min-height:46px;padding:0 16px;white-space:nowrap;background:var(--accent)!important;color:var(--on-accent)!important;border:1px solid var(--accent)!important;border-radius:14px;font-weight:800}
+.member-invite .mi-contact-row button{background:var(--card)!important;color:var(--accent)!important;border:1px solid var(--line)!important;border-radius:14px;min-height:44px}
+.member-invite .mi-textbtn{border:0;background:none;padding:0 2px;min-height:32px;color:var(--accent);text-decoration:underline;font-size:13px;font-weight:700}
+.member-invite .mi-mine{margin:0}
