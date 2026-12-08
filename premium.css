@@ -361,3 +361,26 @@ html[data-theme="dark"] .member-invite .mi-sent{background:#21402E;color:#CDEFD7
 .trip-invite-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.trip-invite-actions .btn{min-height:46px}
 
 .bulk-invite{border:1px solid var(--line,#d1dcd5);border-radius:16px;padding:12px;margin:10px 0}.bulk-invite summary{font-weight:700;cursor:pointer}.bulk-body,.bulk-body [data-bulk-editor]{display:grid;gap:10px;margin-top:10px}.bulk-body label{display:grid;gap:5px}.bulk-mode{display:flex;gap:12px;flex-wrap:wrap}.bulk-mode label{display:flex;align-items:center;gap:6px}.bulk-mode input{width:18px;height:18px;min-height:0}.bulk-body textarea{width:100%;resize:vertical}.bulk-kakao{background:#fee500!important;color:#241d1d!important;border:1px solid #e5ce00!important}.bulk-body button:disabled{opacity:.5}
+
+/* v0.6.69 내 여행 하위 메뉴 4개 · 지난 여행 */
+.trip-subnav{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+.trip-subnav a{font-size:clamp(13px,3.7vw,15px);padding:0 2px;gap:3px;letter-spacing:-.03em}
+.trip-subnav-dot{min-width:17px;height:17px;line-height:17px;padding:0 4px;font-size:10px}
+.past-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 6px;padding:2px 0}
+.past-tabs::-webkit-scrollbar{display:none}
+.past-tabs a{flex:0 0 auto;min-height:40px;display:inline-flex;align-items:center;padding:0 14px;border-radius:20px;border:1px solid var(--line,#E1DDD1);background:var(--card,#FFFCF6);color:var(--muted,#58675C);font-size:14px;font-weight:700;text-decoration:none;white-space:nowrap}
+.past-tabs a[aria-current="page"]{background:var(--accent,#234B37);border-color:var(--accent,#234B37);color:var(--on-accent,#FFFDF8)}
+.past-tabs a:focus-visible{outline:2px solid var(--accent,#234B37);outline-offset:2px}
+.past-section{gap:10px;min-width:0}.past-section>h2 .sub,.past-block>h3 .sub{font-size:13px;font-weight:600}
+.past-block{gap:10px;min-width:0}.past-block>h3{font-size:15px;margin:6px 0 0;color:var(--text,#25372D)}
+.past-card{gap:8px;min-width:0;overflow-wrap:anywhere}.past-card strong{min-width:0;word-break:keep-all;overflow-wrap:anywhere}
+.past-card .pill{flex:0 0 auto;white-space:nowrap}.past-card .pill.past-ongoing{background:#F6E7C9;color:#6B4A12}
+.past-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:6px}
+.past-links .btn{min-height:44px;font-size:14px;padding:6px 8px;word-break:keep-all}
+.past-card .past-open{min-height:46px;font-weight:700}
+.past-owner{flex-wrap:wrap;gap:8px}.past-owner .link{min-height:40px}
+.past-error{gap:8px}.past-loading,.past-empty{margin:0}
+.shared-screen .past-link{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-height:56px;padding:10px 14px}
+.shared-screen .past-link small{font-size:12px;font-weight:400;color:var(--muted,#58675C)}
+.general-kit{gap:10px}.general-kit .contact-card{min-width:0}
+[data-theme="dark"] .past-card .pill.past-ongoing{background:#4A3E26;color:#F3DDB0}
