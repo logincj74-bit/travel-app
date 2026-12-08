@@ -1,7 +1,7 @@
 # WORK-HANDOFF v0.6.59 — 내가 아는 번호로 초대 문자 보내기 (연락처 선택·붙여넣기)
 
 - 기준: main `6706731` (v0.6.58, PR #39 병합)
-- 브랜치: `premium-v0.6.59`
+- 브랜치: `premium-v0.6.59`, PR #40
 - **서버 변경 없음.** SQL 적용이 필요 없다.
 - 역할: Claude는 코드, 검증, PR, 인계를 맡는다. ChatGPT는 main 병합과 배포를 맡는다.
 - Supabase: `uuyqhqeautyfveprfjxb`. 청라학원 프로젝트와 혼동하지 말 것.
