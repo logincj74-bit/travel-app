@@ -3,7 +3,7 @@
 (()=>{'use strict';
   const main=document.querySelector('main');
   if(!main||main.querySelector('.trip-subnav'))return;
-  const V='0.6.56';
+  const V='0.6.57';
   const here=/groups\.html$/.test(location.pathname)?'groups':'shared';
   const art=(k,s)=>'<svg class="journey-art" width="'+s+'" height="'+s+'" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v='+V+'#'+k+'"></use></svg>';
   const sub=document.createElement('nav');
@@ -18,5 +18,10 @@
   host.innerHTML='<nav class="tabs" aria-label="메뉴">'+menus.map(([k,l])=>'<a href="./#/'+k+'"'+(k==='trip'?' class="on" aria-current="page"':'')+'><span class="tab-art">'+art(k,29)+'</span><span class="tab-label">'+l+'</span></a>').join('')+'</nav>';
   document.body.append(host);
   document.body.classList.add('with-trip-tabs');
-  window.travelMenuSwipe.mount(document.body,{index:()=>1,navigate:next=>location.assign('./#/'+menus[next][0])});
+  // v0.6.57: content under the fixed page bars follows the finger; the next page continues the slide.
+  const swipe=window.travelMenuSwipe;
+  swipe.mount(document.body,{index:()=>1,label:next=>menus[next]?.[1]||'',
+    surface:()=>Array.from(main.children).filter(node=>!node.matches('[data-page-nav],.trip-subnav')),
+    navigate:(next,direction)=>{swipe.remember(direction);location.assign('./#/'+menus[next][0]);return 'leave';}});
+  swipe.enter(Array.from(main.children).filter(node=>!node.matches('[data-page-nav],.trip-subnav')),swipe.takeRemembered());
 })();

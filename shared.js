@@ -243,7 +243,7 @@
   let refreshSequence=0, refreshReading=false;
   async function refresh(force = false) {
     if (!active) return;
-    if (!force && (refreshReading || document.hidden || document.querySelector('dialog[open]') || pending || unsaved || content.contains(document.activeElement) || content.querySelector('#invite-link input, details[open], .member-invite[data-active]'))) { if(!refreshReading)void refreshParticipants(); return; }
+    if (!force && (refreshReading || window.travelMenuSwipe?.dragging?.() || document.hidden || document.querySelector('dialog[open]') || pending || unsaved || content.contains(document.activeElement) || content.querySelector('#invite-link input, details[open], .member-invite[data-active]'))) { if(!refreshReading)void refreshParticipants(); return; }
     const sequence=++refreshSequence;refreshReading=true;
     try {
       const view = await rpc('get',{day});
@@ -251,7 +251,7 @@
         rpc('expenses').catch(()=>null),completionRpc('get').catch(()=>null),coverRpc('get').catch(()=>null),periodRpc('get').catch(()=>null)
       ]);
       if(sequence!==refreshSequence)return;
-      if(!force&&(pending||unsaved||document.hidden||document.querySelector('dialog[open]')||content.contains(document.activeElement)||content.querySelector('#invite-link input, details[open], .member-invite[data-active]'))){void refreshParticipants(view);return;}
+      if(!force&&(window.travelMenuSwipe?.dragging?.()||pending||unsaved||document.hidden||document.querySelector('dialog[open]')||content.contains(document.activeElement)||content.querySelector('#invite-link input, details[open], .member-invite[data-active]'))){void refreshParticipants(view);return;}
       expenseData=expensesResult;completion=completionResult;cover=coverResult;tripPeriod=periodResult;
       const signature = JSON.stringify([view,expenseData,completion,cover,tripPeriod]);
       if (force || signature !== lastView) { lastView = signature; renderTrip(view); }

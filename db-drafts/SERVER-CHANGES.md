@@ -22,9 +22,9 @@
 | `travel_member_directory` | app.js, groups.js, account-native.js | **없음** | 회원 프로필·목록 |
 | `travel_operator` | app.js, operator.js, welcome-manager.js, account-native.js | **없음** | 운영자 권한 확인 |
 | `travel_collection_action` | collection-manager.js | **없음** | 보관함·휴지통 |
-| `travel_invite_member_search` | member-invite.js | `invite-member-sms.sql` | v0.6.55 작성, **운영 미적용** |
-| `travel_invite_member_prepare_sms` | member-invite.js | `invite-member-sms.sql` | v0.6.55 작성, **운영 미적용** |
-| `travel_invite_contact_consent` | account-native.js | `invite-member-sms.sql` | v0.6.55 작성, **운영 미적용** |
+| `travel_invite_member_search` | member-invite.js | `invite-member-sms.sql` | v0.6.55, **운영 적용됨** (migration `invite_member_sms_v0655`) |
+| `travel_invite_member_prepare_sms` | member-invite.js | `invite-member-sms.sql` | v0.6.55, **운영 적용됨** (migration `invite_member_sms_v0655`) |
+| `travel_invite_contact_consent` | account-native.js | `invite-member-sms.sql` | v0.6.55, **운영 적용됨** (migration `invite_member_sms_v0655`) |
 
 앱에서 직접 부르지 않지만 저장소에 SQL이 있는 것:
 - `travel_record_trash` (`record-trash.sql`, `claim-trash.sql`): 기록 휴지통.
@@ -95,12 +95,12 @@
 
 | v0.6.54 | 서버 변경 없음 | 없음 |
 
-| v0.6.55 | **작성만 함, 운영 미적용.** `directory.sms_invitable` 컬럼(기본 false), `invite_sms_log` 테이블, 함수 `travel_invite_member_search` · `travel_invite_member_prepare_sms` · `travel_invite_contact_consent` 추가 | `invite-member-sms.sql` |
+| v0.6.55 | **운영 적용됨** (migration `invite_member_sms_v0655`, ChatGPT 적용·v0.6.56과 함께 배포). `directory.sms_invitable` 컬럼(기본 false), `invite_sms_log` 테이블, 함수 `travel_invite_member_search` · `travel_invite_member_prepare_sms` · `travel_invite_contact_consent` 추가 | `invite-member-sms.sql` |
 
 ## 6. v0.6.55 회원 검색 · 문자 초대 (작성한 SQL과 적용 상태)
 
 - **작성한 SQL:** `db-drafts/invite-member-sms.sql`
-- **운영 적용 여부:** 적용하지 않음. Claude는 운영 Supabase에 어떤 SQL도 실행하지 않았다. 적용은 ChatGPT가 배포 단계에서 프로젝트 ID `uuyqhqeautyfveprfjxb`를 확인한 뒤 한다.
+- **운영 적용 여부:** 적용됨. v0.6.57 인계 문서 기준으로 ChatGPT가 운영 프로젝트 `uuyqhqeautyfveprfjxb`에 migration `invite_member_sms_v0655`로 적용했다. 적용된 것: `public.travel_invite_member_search`, `public.travel_invite_member_prepare_sms`, `public.travel_invite_contact_consent`, `travel_shared.invite_owner_check`, `travel_shared.invite_target_open` (그리고 `directory.sms_invitable` 컬럼, `invite_sms_log` 테이블). 같은 SQL을 다시 적용하지 않는다. (Claude는 운영 서버에 직접 접근하지 않았으므로 이 상태는 인계 내용을 옮긴 것이다.)
 - **검증:** 로컬 PostgreSQL 16에 `auth.users`, `auth.sessions`, `auth.uid()`, `auth.jwt()`와 `travel_shared` 테이블을 흉내 낸 스키마를 만들고 적용해 확인했다(운영 데이터 아님).
   - 실명·닉네임 정확히 일치만 찾음(부분 일치 안 됨), 하이픈 있는/없는 전화번호 정규화
   - 검색 비허용(`searchable=false`) 회원, 본인, 이미 참여한 회원, 여행장·모임장 제외
@@ -114,4 +114,8 @@
 - **기능만 끄기(데이터 보존):** SQL 파일 끝의 `revoke execute ... from authenticated;` 3줄.
 - **완전히 되돌리기:** SQL 파일 끝의 `drop ...` 문. 동의 값과 문자 준비 기록이 사라지므로 필요할 때만.
 - **초대 토큰을 대상 계정에 묶는 기능:** 구현하지 않았다. `invites` 테이블과 `travel_shared_action`·`travel_group_action`의 정의가 저장소에 없어 기존 링크 초대를 깨지 않고 바꿀 수 없다. 대신 링크로 들어온 사람은 지금처럼 여행장·모임장 승인을 받아야 참여된다.
+
+| v0.6.56 | 서버 변경 없음 (공통 메뉴 스와이프) | 없음 |
+
+| v0.6.57 | 서버 변경 없음. 스와이프가 손가락을 따라 움직임, 시작 화면 깜빡임 제거, 운영자 상태 조회 5분 캐시(기존 함수 `travel_operator` 호출 횟수만 줄임) | 없음 |
 
