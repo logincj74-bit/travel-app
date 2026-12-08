@@ -214,9 +214,10 @@
     if (view.owner && !view.room && window.travelMemberInvite) window.travelMemberInvite.mount(content.querySelector('#member-invite-trip'), {
       api: app, accountId: memberId, scope: 'trip', id: active, title: view.title,
       createLink: async label => { const result = await rpc('invite', { label }); const link = new URL('shared.html', location.href); link.hash = 'invite=' + encodeURIComponent(result.token); return link.href; },
-      // v0.6.64: 함께 여행 전용 앱 내부 초대(모임 초대 기능과 분리된 travel_trip_direct_invite)
+      // v0.6.65: 함께 여행 전용 앱 내부 초대(모임 초대 기능과 분리된 travel_trip_direct_invite)
       directInvite: target => tripDirect('invite', { trip: active, target }),
       sentTargets: async () => (await tripDirect('sent', { trip: active }))?.targets || [],
+      cancelInvite: target => tripDirect('cancel', { trip: active, target }),
     });
     content.querySelector('#record-trash').onclick=async()=>{
       try{
@@ -270,7 +271,7 @@
     } finally {if(sequence===refreshSequence)refreshReading=false;}
   }
 
-  // v0.6.64: 함께 여행 앱 내부 초대(받은 초대 → 참여하기/거절). 서버 함수가 없으면 조용히 숨긴다.
+  // v0.6.65: 함께 여행 앱 내부 초대(받은 초대 → 참여하기/거절). 서버 함수가 없으면 조용히 숨긴다.
   async function tripDirect(action, fields = {}) {
     const { data, error } = await app.rpc('travel_trip_direct_invite', { input: { action, ...fields } });
     if (error) throw error;
