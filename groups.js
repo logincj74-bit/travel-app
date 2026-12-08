@@ -219,16 +219,17 @@
     const opened = new Set([...area.querySelectorAll('details[open]')].map(detail => detail.id));
     const open = id => opened.has(id) ? ' open' : '';
     const inviteMembers = view.owner ? '<section class="group-section"><details id="group-member-search"' +
-      (open('group-member-search') || (!lastRoom && params.has('invite')) ? ' open' : '') + '><summary>회원 찾아 초대</summary>' +
+      (open('group-member-search') || (!lastRoom && params.has('invite')) ? ' open' : '') + '><summary>회원 찾아 초대</summary><div id="member-invite-group-search" hidden></div>' +
+      '<details id="group-direct-only"' + open('group-direct-only') + '><summary>문자 없이 앱 알림으로만 초대</summary>' +
       actionForm('direct-search', '<label>성명 또는 닉네임<input name="query" minlength="2" maxlength="40" required></label>', '검색') +
-      '<div id="member-matches" aria-live="polite"></div></details></section>' : '';
+      '<div id="member-matches" aria-live="polite"></div></details></details></section>' : '';
     const chosen=view.trips.find(t=>t.id===workspace&&!t.completed)||view.trips.find(t=>!t.completed)||view.trips[0];
     const other=view.trips.filter(t=>t.id!==chosen?.id);
     const shortcuts=chosen?'<nav class="room-quick" aria-label="공동 여행 기능">'+[['plan','일정','calendar'],['pack','준비물','case'],['expenses','경비','wallet'],['claims','정산·문자','send'],['diary','일기','book'],['report','PDF','file']].map(([key,label,icon])=>'<a href="shared.html?trip='+encodeURIComponent(chosen.id)+'&amp;view='+key+'"><span class="room-symbol">'+({calendar:'▦',case:'▣',wallet:'▤',send:'↗',book:'▥',file:'▧'}[icon])+'</span><span>'+label+'</span></a>').join('')+'</nav>':'<p class="muted">'+(workspaceState==='archived'?'공동 여행이 휴지통에 있어요. 여행 휴지통에서 복원해 주세요.':workspaceState==='restricted'?'공동 여행 생성 권한이 제한되어 있어요.':workspaceState==='error'?'공동 여행을 불러오지 못했어요. 새로고침해 주세요.':'공동 여행을 준비하고 있어요.')+'</p>';
     area.innerHTML='<div class="room-summary"><span>'+ (view.members.length+1)+'명 참여</span><details id="room-settings"'+(open('room-settings')||(!lastRoom&&params.has('invite'))?' open':'')+'><summary>⚙ 모임 설정</summary><div class="room-settings-body">'+notifications.settingsMarkup()+
       inviteMembers + '<section class="group-section"><h2>멤버</h2><ul><li>' + escape(view.owner_label) + ' · 모임장</li>' + memberList + '</ul>' +
-      (view.owner ? '<details id="group-manage"' + open('group-manage') + '><summary>초대와 참여 승인</summary>' +
-        actionForm('invite',field('초대할 사람 이름','label',40),'초대 링크 만들기') + '<div id="group-share-result" class="group-share-result" hidden></div>' +
+      (view.owner ? '<details id="group-manage"' + open('group-manage') + '><summary>초대와 참여 승인</summary><div id="member-invite-group-manage" hidden></div>' +
+        '<p class="mi-or">회원이 아니거나 이름을 모를 때는 초대 링크를 만들어 보내세요.</p>' + actionForm('invite',field('초대할 사람 이름','label',40),'초대 링크 만들기') + '<div id="group-share-result" class="group-share-result" hidden></div>' +
         '<h3>참여 신청</h3>' + (requests || '<p>승인 대기 중인 신청이 없어요.</p>') +
         '<h3>보낸 초대</h3>' + (invites || '<p>아직 사용하지 않은 초대가 없어요.</p>') + '</details>' +
         '<details id="group-rename"' + open('group-rename') + '><summary>모임 이름 수정</summary>' +
@@ -236,6 +237,11 @@
         : actionForm('leave','','모임 나가기')) + '</section>'+'</div></details></div>'+(chosen?.completed?'<p class="muted">여행 완료 · 보관 중 (정산과 기록은 계속 이용할 수 있어요)</p>':'')+shortcuts+(other.length?'<details><summary>다른 공동 여행</summary>'+other.map(t=>'<a class="btn line" href="shared.html?trip='+encodeURIComponent(t.id)+'">'+escape(t.title)+'</a>').join('')+'</details>':'');
     area.insertAdjacentHTML('afterbegin','<div class="between"><span class="muted">'+(view.completion?.completed_at?'모임 완료 · 보관 중':'진행 중인 모임')+'</span>'+(view.completion?.owner?'<button type="button" class="btn line" data-group-completion="'+(view.completion.completed_at?'reopen':'finish')+'">'+(view.completion.completed_at?'모임 다시 시작':'모임 마무리')+'</button>':'')+'</div>');
     const finish=area.querySelector('[data-group-completion]');if(finish)finish.onclick=async()=>{const action=finish.dataset.groupCompletion;if(!confirm(action==='finish'?'모임을 보관함으로 이동할까요? 모든 기록과 회원은 유지됩니다.':'모임을 다시 시작할까요?'))return;finish.disabled=true;try{await groupCompletion(action);if(action==='finish')location.assign('groups.html');else await refreshRoom(true);}catch{say('모임 상태를 저장하지 못했어요.',true);}finally{finish.disabled=false;}};
+    if (view.owner && window.travelMemberInvite) for (const slot of ['#member-invite-group-search', '#member-invite-group-manage']) window.travelMemberInvite.mount(area.querySelector(slot), {
+      api, scope: 'group', id: room, title: view.title,
+      createLink: async label => { const result = await rpc('invite', { label }); const link = new URL('groups.html', location.href); link.hash = 'invite=' + encodeURIComponent(result.token); return link.href; },
+      directInvite: target => directory('invite', { target }),
+    });
     notifications.attach();
     if(!workspaceChecked){workspaceChecked=true;void notifications.prepare().catch(()=>{});}else{void notifications.refreshSettings().catch(()=>{});}
 
@@ -244,7 +250,7 @@
   async function refreshRoom(force = false) {
     const details = document.querySelector('#group-room-details');
     if (!details || (!force && (roomReading || busy || details.contains(document.activeElement) ||
-      details.querySelector('form[data-dirty],#group-share-result:not([hidden]),#group-member-search[open]')))) return;
+      details.querySelector('form[data-dirty],#group-share-result:not([hidden]),#group-member-search[open],.member-invite[data-active]')))) return;
     const request = ++roomRead;
     roomReading = true;
     try {

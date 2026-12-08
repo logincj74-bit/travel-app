@@ -264,3 +264,40 @@ body.with-trip-tabs main{padding-bottom:calc(104px + env(safe-area-inset-bottom,
 /* v0.6.50: 함께 여행의 모임 이름표, 모임의 함께 여행 개수 */
 .trip-group-tag{display:inline-block;width:fit-content;justify-self:start;align-self:flex-start;box-sizing:border-box;margin:0 0 6px;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--accent);font-size:12px;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top}
 .premium-group-badges{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}.premium-group-trips{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700}
+/* v0.6.55 회원 찾아 문자로 초대 */
+.member-invite{display:grid;gap:10px;margin:4px 0 14px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card);min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.member-invite[hidden]{display:none}
+.member-invite .mi-head{display:grid;gap:2px}.member-invite .mi-head strong{font-size:16px;color:var(--accent)}.member-invite .mi-head small,.member-invite .mi-hint{color:var(--muted);font-size:13px;line-height:1.55;margin:0;word-break:keep-all}
+.member-invite .mi-toggle{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:4px;border-radius:14px;background:var(--deep)}
+.member-invite .mi-toggle button{min-height:40px;border:0;border-radius:11px;background:transparent;color:var(--muted);font-weight:700;font-size:14px;min-width:0}
+.member-invite .mi-toggle button[aria-pressed="true"]{background:var(--card);color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.member-invite .mi-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:0}
+.member-invite .mi-search input{min-width:0;width:100%;min-height:46px;box-sizing:border-box}
+.member-invite .mi-search button{min-height:46px;padding:0 18px;white-space:nowrap}
+.member-invite .mi-status{margin:0;font-size:14px;line-height:1.55}.member-invite .mi-status:empty{display:none}
+.member-invite .mi-status[data-tone="error"]{color:#8E422D;background:#FCEDE7;padding:9px 12px;border-radius:12px}
+.member-invite .mi-status[data-tone="success"]{color:#17613D;background:#E4F5E8;padding:9px 12px;border-radius:12px}
+.member-invite .mi-results{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.member-invite .mi-person{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--page);cursor:pointer;min-width:0}
+.member-invite .mi-person.is-selected{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 30%,transparent)}
+.member-invite .mi-person input{width:20px;height:20px;min-height:0;margin:2px 0 0;flex:none;accent-color:var(--accent)}
+.member-invite .mi-person-text{display:grid;gap:2px;min-width:0}.member-invite .mi-person-text strong{font-size:16px}.member-invite .mi-person-text small{color:var(--muted);font-size:13px}
+.member-invite .mi-badge{color:#8A6A2E!important}
+.member-invite .mi-empty{margin:0;font-size:14px;line-height:1.6;color:var(--muted);word-break:keep-all}
+.member-invite .mi-guest{display:grid;gap:4px;font-size:14px}.member-invite .mi-guest input{min-height:44px;width:100%;box-sizing:border-box}
+.member-invite .mi-compose{display:grid;gap:10px;padding-top:6px;border-top:1px dashed var(--line);min-width:0}
+.member-invite .mi-compose h3{margin:4px 0 0;font-size:15px}
+.member-invite .mi-preview{margin:0;padding:12px;border-radius:12px;background:var(--deep);color:inherit;font:inherit;font-size:13.5px;line-height:1.6;white-space:pre-wrap;word-break:break-all;max-height:260px;overflow:auto}
+.member-invite .mi-send{display:flex;align-items:center;justify-content:center;min-height:50px;text-align:center;text-decoration:none;font-weight:800}
+.member-invite .mi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}.member-invite .mi-row button{min-width:0;min-height:44px;font-size:14px}
+.member-invite .btn{max-width:100%;box-sizing:border-box}
+.member-invite .mi-clear{justify-self:end;border:0;background:none;color:var(--muted);text-decoration:underline;font-size:13px;min-height:36px}
+.mi-or{margin:6px 0 8px;color:var(--muted);font-size:13px;line-height:1.55;word-break:keep-all}
+html[data-theme="dark"] .member-invite .mi-status[data-tone="error"]{color:#FFD3C4;background:#4A2D26}
+html[data-theme="dark"] .member-invite .mi-status[data-tone="success"]{color:#CDEFD7;background:#21402E}
+html[data-theme="dark"] .member-invite .mi-badge{color:#E3C98F!important}
+.member-invite form.mi-search{border:0!important;padding:0!important;margin:0!important;background:none!important;box-shadow:none!important}
+.member-invite .mi-search button,.member-invite [data-mi-prepare],.member-invite a.mi-send{background:var(--accent)!important;color:var(--on-accent)!important;border:1px solid var(--accent)!important;border-radius:14px;font-weight:800}
+.member-invite [data-mi-prepare]{min-height:50px;width:100%}
+.member-invite a.mi-send{width:100%;box-sizing:border-box;padding:0 14px}
+.member-invite .mi-row button,.member-invite [data-mi-direct],.member-invite [data-mi-guest]{background:var(--card)!important;color:var(--accent)!important;border:1px solid var(--line)!important;border-radius:14px}
