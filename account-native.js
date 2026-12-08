@@ -30,6 +30,16 @@
     '<label class="account-check"><input type="checkbox" name="searchable"' + (search ? ' checked' : '') + '>회원 검색 허용 (선택) · 다른 회원이 내 실명·닉네임·휴대폰 번호로 나를 찾아 여행·모임에 초대할 수 있어요</label>' +
     (sms === null ? '' : '<label class="account-check"><input type="checkbox" name="sms_invitable"' + (sms ? ' checked' : '') + '>문자 초대 번호 사용 동의 (선택) · 나를 찾아 초대하는 여행장·모임장의 문자 앱 받는 사람에 내 휴대폰 번호가 자동으로 들어가요</label>') +
     '<p class="account-hint">앱 화면에는 가린 번호(010-****-1234)만 보이고, 번호는 초대 문자에만 쓰여요. 두 항목에 모두 동의해야 초대 문자를 바로 받을 수 있어요. 언제든 이 화면이나 마이 › 프로필 편집에서 바꿀 수 있어요.</p></fieldset>';
+  // Explicit answers; neither option is preselected for new accounts.
+  const inviteChoice = () => '<fieldset class="account-consent"><legend>회원 검색 허용 · 반드시 선택</legend><p class="account-hint">다른 회원이 내 이름·닉네임·전화번호로 검색하여 앱 초대를 보낼 수 있어요.</p><label class="account-check"><input type="radio" name="search_choice" value="yes" required>허용합니다</label><label class="account-check"><input type="radio" name="search_choice" value="no" required>허용하지 않습니다</label></fieldset>' +
+    '<fieldset class="account-consent"><legend>문자 초대 설정 · 반드시 선택</legend><p class="account-hint">회원 검색을 허용한 경우, 나를 초대하는 여행장·모임장의 문자 앱 받는 사람에 가입 시 등록한 휴대폰 번호가 자동으로 들어가요. 초대자가 문자 앱에서 번호를 볼 수 있어요. 초대 목적으로만 사용하며 언제든 철회할 수 있어요.</p><label class="account-check"><input type="radio" name="sms_choice" value="yes" required>동의합니다</label><label class="account-check"><input type="radio" name="sms_choice" value="no" required>동의하지 않습니다</label><p class="account-hint">동의하지 않아도 가입과 앱 이용이 가능해요. 회원 검색을 허용하면 앱 내부 초대를 받을 수 있어요.</p></fieldset>';
+  function readInviteChoice(data) {
+    const search=data.get('search_choice'), sms=data.get('sms_choice');
+    if(!['yes','no'].includes(search)||!['yes','no'].includes(sms))throw new Error('회원 검색과 문자 초대 동의 여부를 모두 선택해 주세요.');
+    if(search==='no'&&sms==='yes')throw new Error('문자 초대를 허용하려면 회원 검색도 허용해야 해요. 또는 문자 초대에 동의하지 않음을 선택해 주세요.');
+    return {action:'set',allow:sms==='yes',searchable:search==='yes'};
+  }
+  const returnURL=()=>returnToSharing?'shared.html':params.get('return')==='groups'?'groups.html':'./#/home';
   let operatorAccess = false;
   let method = 'email';
   const phoneAliasDomain = 'phone.travel-app.invalid';
@@ -67,6 +77,10 @@
     const tabs = [['login', '로그인'], ['signup', '회원가입']];
     modes.innerHTML = loggedIn ? '' : tabs.map(([id, label]) => '<button type="button" data-mode="' + id + '"' +
       (id === mode ? ' aria-current="page"' : '') + '>' + label + '</button>').join('');
+    if (loggedIn && smsConsent !== null && !consentAnswered) {
+      panel.innerHTML = section('초대 설정 · 최초 1회', form('invite-choice', inviteChoice(), '선택 저장하고 계속하기')) + '<button data-action="signout">로그아웃</button>';
+      return;
+    }
     if (loggedIn) {
       panel.innerHTML = section('로그인한 계정', '<p>' + escape(displayIdentity(user)) + '</p>' + appEntry +
         (operatorAccess ? '<a href="operator.html">앱 운영 · 회원 권한</a>' : '') +
@@ -89,7 +103,7 @@
         ? section('회원가입', form('signup',
           '<label>성명<input name="name" autocomplete="name" minlength="2" maxlength="40" required></label>' +
           phoneField + emailField.replace('autocomplete="username"', 'autocomplete="email"') + passwordField(true) +
-          consentFields(false, false) +
+          inviteChoice() +
           '<p class="account-hint">가입 후 이메일 또는 휴대폰 번호와 같은 비밀번호로 로그인할 수 있어요.</p>', '가입하기'))
         : section('로그인', '<p class="account-hint">이메일 또는 휴대폰 번호를 선택하고 비밀번호를 입력하세요.</p>' +
           selector + form('login', identity + passwordField(false), '로그인'));
@@ -116,22 +130,34 @@
     render();
   }
 
+  async function saveInviteChoice(choice) {
+    const result=await client.rpc('travel_invite_contact_consent',{input:choice});
+    if(result.error||result.data?.answered!==true) {
+      render();
+      throw new Error('계정은 유지되지만 초대 설정을 저장하지 못했어요. 다시 선택해 주세요.');
+    }
+    consentAnswered=true; smsConsent=result.data.sms_invitable;
+  }
   const handlers = {
+    async 'invite-choice'(data) {
+      await saveInviteChoice(readInviteChoice(data));
+      location.replace(returnURL());
+    },
     async signup(data) {
+      const choice=readInviteChoice(data);
       const phone = phoneNumber(data.get('phone'));
       const identity = readIdentity(data);
       const name = data.get('name').trim();
       if (name.length < 2) throw new Error('성명을 두 글자 이상 입력해 주세요.');
       const password = data.get('password');
       if (password.length < 8) throw new Error('비밀번호를 8자 이상 입력해 주세요.');
-      const result = await client.auth.signUp({ ...identity, password, options: { data: { travel_signup_phone: phone, travel_real_name: name, travel_searchable: data.has('searchable') } } });
+      const result = await client.auth.signUp({ ...identity, password, options: { data: { travel_signup_phone: phone, travel_real_name: name, travel_searchable: choice.searchable } } });
       checked(result, '가입할 수 없어요. 이미 가입했다면 로그인해 주세요.');
       if (!result.data.session) throw new Error('가입을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.');
       await loadMember();
       if (!loggedIn) throw new Error('가입 후 로그인하지 못했어요. 로그인 화면에서 다시 시도해 주세요.');
-      // 가입 화면에서 고른 문자 초대 동의를 저장하고 동의 시각을 남긴다. 실패해도 가입은 끝난 상태라 마이에서 다시 고를 수 있다.
-      try { await client.rpc('travel_invite_contact_consent', { input: { action: 'set', allow: data.has('sms_invitable'), searchable: data.has('searchable') } }); } catch {}
-      location.replace(returnToSharing?'shared.html':params.get('return')==='groups'?'groups.html':'./#/home');
+      await saveInviteChoice(choice);
+      location.replace(returnURL());
     },
     async login(data) {
       const password = data.get('password');
@@ -160,7 +186,8 @@
       }
       await loadMember();
       if (!loggedIn) throw new Error('로그인 상태를 확인하지 못했어요. 다시 시도해 주세요.');
-      location.replace(returnToSharing?'shared.html':params.get('return')==='groups'?'groups.html':'./#/home');
+      if(smsConsent!==null&&!consentAnswered)return;
+      location.replace(returnURL());
     },
     async profile(data) {
       const { data: next, error } = await client.rpc('travel_member_directory', { input: {
@@ -188,7 +215,7 @@
       }
       await client.auth.signOut({ scope: 'local' }).catch(() => {});
       user = null;
-      profile = null; smsConsent = null;
+      profile = null; smsConsent = null; consentAnswered=false;
       loggedIn = false;
       mode = 'login';
       render();
