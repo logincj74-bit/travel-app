@@ -1,17 +1,17 @@
 // 오프라인에서도 열리도록 앱 파일을 저장해 둬요.
 // 앱 파일을 고쳐서 다시 올릴 때는 VERSION 숫자를 하나 올리세요.
-const VERSION = 'v0.6.63';
+const VERSION = 'v0.6.64';
 const CACHE = 'travel-' + VERSION;
 const FILES = [
-  'menu-swipe.js?v=0.6.63',
-  'invite-copy.js?v=0.6.63', 'member-invite.js?v=0.6.63',
-  'diary-camera.jpg?v=0.6.63',
-  'journey-icons.svg?v=0.6.63', 'journey-scene.svg',
-  'welcome-brand.svg?v=0.6.63',
-  'welcome-photos.js?v=0.6.63', 'welcome-manager.js?v=0.6.63', 'welcome-settings.json', 'premium.css?v=0.6.63', 'premium-landscape.svg',
-  './', 'index.html', 'app.css?v=0.4.1', 'app.css?v=0.6.1', 'data.js?v=0.6.63', 'diary.js?v=0.6.63', 'app.js?v=0.6.63', 'manifest.webmanifest?v=0.6.63',
-  'account.html', 'account.css?v=0.6.63', 'account-native.js?v=0.6.63', 'auth-client.js?v=0.5.1', 'auth-client.js?v=0.6.7', 'operator.html', 'operator.js?v=0.6.63', 'page-nav.js?v=0.6.63', 'trip-subnav.js?v=0.6.63', 'page-theme.js?v=0.6.63', 'settlement-sms.js?v=0.6.63', 'shared.html', 'shared.css?v=0.6.63', 'shared.js?v=0.6.63', 'shared-expenses.js?v=0.6.63', 'shared-report.js?v=0.6.63', 'travel-pdf.js?v=0.6.63', 'place-links.js?v=0.6.9', 'supabase-2.120.0.js',
-  'groups.html', 'groups.css?v=0.6.63', 'groups.js?v=0.6.63', 'group-notifications.js?v=0.6.63',
+  'menu-swipe.js?v=0.6.64',
+  'invite-copy.js?v=0.6.64', 'member-invite.js?v=0.6.64',
+  'diary-camera.jpg?v=0.6.64',
+  'journey-icons.svg?v=0.6.64', 'journey-scene.svg',
+  'welcome-brand.svg?v=0.6.64',
+  'welcome-photos.js?v=0.6.64', 'welcome-manager.js?v=0.6.64', 'welcome-settings.json', 'premium.css?v=0.6.64', 'premium-landscape.svg',
+  './', 'index.html', 'app.css?v=0.4.1', 'app.css?v=0.6.1', 'data.js?v=0.6.64', 'diary.js?v=0.6.64', 'app.js?v=0.6.64', 'manifest.webmanifest?v=0.6.64',
+  'account.html', 'account.css?v=0.6.64', 'account-native.js?v=0.6.64', 'auth-client.js?v=0.5.1', 'auth-client.js?v=0.6.7', 'operator.html', 'operator.js?v=0.6.64', 'page-nav.js?v=0.6.64', 'trip-subnav.js?v=0.6.64', 'page-theme.js?v=0.6.64', 'settlement-sms.js?v=0.6.64', 'shared.html', 'shared.css?v=0.6.64', 'shared.js?v=0.6.64', 'shared-expenses.js?v=0.6.64', 'shared-report.js?v=0.6.64', 'travel-pdf.js?v=0.6.64', 'place-links.js?v=0.6.9', 'supabase-2.120.0.js',
+  'groups.html', 'groups.css?v=0.6.64', 'groups.js?v=0.6.64', 'group-notifications.js?v=0.6.64',
   'collection-manager.js?v=0.6.2', 'collection-manager.css?v=0.6.2',
   'icon-192.png?v=0.6.47', 'icon-512.png?v=0.6.47', 'icon-maskable-512.png?v=0.6.47', 'apple-touch-icon.png?v=0.6.47'
 ];

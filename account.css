@@ -50,3 +50,5 @@ small { line-height: 1.55; }
 .account-consent .account-check { align-items: flex-start; line-height: 1.5; word-break: keep-all; }
 .account-consent .account-check input[type=checkbox] { margin-top: .2rem; }
 :root[data-theme="dark"] .account-consent { border-color: #3d4a43; }
+
+.account-check input[type=radio]{width:20px;min-height:0;height:20px;margin:.2rem 0 0;flex:none;accent-color:var(--accent,#234b37)}
