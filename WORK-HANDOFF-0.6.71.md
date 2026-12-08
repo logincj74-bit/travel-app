@@ -1,6 +1,6 @@
 # v0.6.71 이용약관 · 개인정보 처리방침 · 가입 동의 · 탈퇴 시 기기 기록 정리
 
-기준: main 686e91f (v0.6.70). 브랜치 premium-v0.6.71. 서버 SQL 없음.
+기준: main 686e91f (v0.6.70). 브랜치 premium-v0.6.71. PR #52 https://github.com/logincj74-bit/travel-app/pull/52. 서버 SQL 없음.
 
 ## 배포 전 반드시 채울 곳 (privacy.html, terms.html)
 - `[운영자 이름]` (data-policy-officer), `[문의 이메일]` (data-policy-email, mailto 포함)
