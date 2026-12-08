@@ -333,3 +333,29 @@ html[data-theme="dark"] .member-invite .mi-note{background:#3A3122;color:#EBD9AE
 .member-invite .mi-contact-row button{background:var(--card)!important;color:var(--accent)!important;border:1px solid var(--line)!important;border-radius:14px;min-height:44px}
 .member-invite .mi-textbtn{border:0;background:none;padding:0 2px;min-height:32px;color:var(--accent);text-decoration:underline;font-size:13px;font-weight:700}
 .member-invite .mi-mine{margin:0}
+/* v0.6.60 invite: name search → one invite button; extras folded under 더보기 */
+.member-invite .mi-head strong{font-size:16px}
+.member-invite .mi-person{align-items:center}
+.member-invite .mi-person-text{flex:1}
+.member-invite .mi-nick{font-weight:500;font-size:14px;color:var(--muted)}
+.member-invite .mi-done{flex:none;font-size:12.5px;font-weight:700;color:#17613D;background:#E4F5E8;border-radius:999px;padding:4px 10px;white-space:nowrap}
+html[data-theme="dark"] .member-invite .mi-done{color:#CDEFD7;background:#21402E}
+.member-invite .mi-compose{border-top:0;padding-top:0}
+.member-invite .mi-actions{display:grid;gap:8px}
+.member-invite button.mi-app{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:54px;padding:8px 14px;border-radius:14px;font-weight:800;box-sizing:border-box}
+.member-invite button.mi-app:not(.line){background:var(--accent)!important;color:var(--on-accent)!important;border:1px solid var(--accent)!important}
+.member-invite button.mi-app.line{background:var(--card)!important;color:var(--accent)!important;border:1px solid var(--line)!important}
+.member-invite .mi-sent{margin:0;display:grid;gap:2px;padding:11px 14px;border-radius:14px;background:#E4F5E8;color:#17613D;font-size:13.5px;line-height:1.5;word-break:keep-all}
+.member-invite .mi-sent b{font-size:15px}
+html[data-theme="dark"] .member-invite .mi-sent{background:#21402E;color:#CDEFD7}
+.member-invite details.mi-more,.member-invite details.mi-other{border:1px solid var(--line);border-radius:14px;background:var(--page);min-width:0}
+.member-invite details.mi-more>summary,.member-invite details.mi-other>summary{cursor:pointer;padding:11px 14px;font-size:14px;font-weight:700;color:var(--muted);list-style-position:inside}
+.member-invite .mi-more-body{display:grid;gap:10px;padding:0 12px 12px;min-width:0}
+.member-invite .mi-guest-box{display:grid;gap:8px}
+.trip-inbox{display:grid;gap:10px;border:1px solid var(--accent);border-radius:18px;padding:14px;background:var(--card)}
+.trip-inbox[hidden]{display:none}
+.trip-inbox h2{margin:0;font-size:17px;display:flex;align-items:center;gap:8px}
+.trip-invite-count{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#D9534F;color:#fff;font-size:13px;box-sizing:border-box}
+.trip-invite-card{display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--page)}
+.trip-invite-text{display:grid;gap:2px;min-width:0}.trip-invite-text strong{font-size:16px;word-break:keep-all}.trip-invite-text small{color:var(--muted);font-size:13px}
+.trip-invite-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.trip-invite-actions .btn{min-height:46px}

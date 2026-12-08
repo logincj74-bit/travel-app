@@ -207,6 +207,9 @@
     if (view.owner && !view.room && window.travelMemberInvite) window.travelMemberInvite.mount(content.querySelector('#member-invite-trip'), {
       api: app, accountId: memberId, scope: 'trip', id: active, title: view.title,
       createLink: async label => { const result = await rpc('invite', { label }); const link = new URL('shared.html', location.href); link.hash = 'invite=' + encodeURIComponent(result.token); return link.href; },
+      // v0.6.60: 함께 여행 전용 앱 내부 초대(모임 초대 기능과 분리된 travel_trip_direct_invite)
+      directInvite: target => tripDirect('invite', { trip: active, target }),
+      sentTargets: async () => (await tripDirect('sent', { trip: active }))?.targets || [],
     });
     content.querySelector('#record-trash').onclick=async()=>{
       try{
@@ -258,6 +261,44 @@
     } catch {
       if(sequence===refreshSequence&&(force||!lastView))content.textContent='공유 여행을 볼 수 없어요. 여행 접근 권한과 인터넷 연결을 확인해 주세요.';
     } finally {if(sequence===refreshSequence)refreshReading=false;}
+  }
+
+  // v0.6.60: 함께 여행 앱 내부 초대(받은 초대 → 참여하기/거절). 서버 함수가 없으면 조용히 숨긴다.
+  async function tripDirect(action, fields = {}) {
+    const { data, error } = await app.rpc('travel_trip_direct_invite', { input: { action, ...fields } });
+    if (error) throw error;
+    return data;
+  }
+  let focusTripInbox = new URLSearchParams(location.search).has('inbox');
+  async function showTripInbox() {
+    const box = content.querySelector('#trip-inbox');
+    if (!box) return;
+    let items;
+    try { items = await tripDirect('inbox'); } catch { box.hidden = true; return; }
+    if (!content.contains(box)) return;
+    items = Array.isArray(items) ? items : [];
+    box.hidden = !items.length && !focusTripInbox;
+    box.innerHTML = '<h2>받은 여행 초대' + (items.length ? ' <span class="trip-invite-count">' + items.length + '</span>' : '') + '</h2>' +
+      (items.length ? items.map(item => '<article class="trip-invite-card"><div class="trip-invite-text"><strong>' + escape(item.title) + '</strong><small>' + escape(item.owner_label) + '님이 함께 여행에 초대했어요</small></div>' +
+        '<div class="trip-invite-actions"><button type="button" class="btn primary" data-trip-accept="' + escape(item.trip) + '">참여하기</button>' +
+        '<button type="button" class="btn line" data-trip-decline="' + escape(item.trip) + '">거절</button></div></article>').join('') : '<p>확인할 여행 초대가 없어요.</p>');
+    box.querySelectorAll('[data-trip-accept],[data-trip-decline]').forEach(button => button.onclick = async () => {
+      const accept = button.hasAttribute('data-trip-accept');
+      const trip = button.dataset.tripAccept || button.dataset.tripDecline;
+      if (!accept && !confirm('이 여행 초대를 거절할까요?')) return;
+      box.querySelectorAll('button').forEach(b => b.disabled = true);
+      try {
+        await tripDirect(accept ? 'accept' : 'decline', { trip });
+        if (accept) { location.assign('shared.html?trip=' + encodeURIComponent(trip)); return; }
+        say('초대를 거절했어요.');
+        await showTripInbox(); await showList();
+      } catch {
+        box.querySelectorAll('button').forEach(b => b.disabled = false);
+        say(accept ? '참여하지 못했어요. 초대가 취소되었거나 여행이 보관되었을 수 있어요.' : '거절하지 못했어요. 잠시 뒤 다시 시도해 주세요.', true);
+        await showTripInbox();
+      }
+    });
+    if (focusTripInbox) { focusTripInbox = false; box.focus(); box.scrollIntoView?.({ block: 'start' }); }
   }
 
   const manager = window.createCollectionManager({ kind:'trip', content, say, refresh: showList });
@@ -345,14 +386,14 @@
     draft = copyItems(localTrip);
     if (new URLSearchParams(location.search).has('pending')) say('참여를 신청했어요. 여행장이 승인하면 아래 공유 여행 목록에 표시됩니다.');
     if(selectedView){content.innerHTML=section(views[selectedView]+' · 여행 선택','<p>참여 중인 여행을 선택하세요.</p><div id="shared-trip-list"></div><a class="btn line" href="groups.html">내 모임으로</a>');await showList();return;}
-    content.innerHTML = section('공유 여행 만들기',
+    content.innerHTML = '<section id="trip-inbox" class="trip-inbox" tabindex="-1" hidden></section>' + section('공유 여행 만들기',
       '<p>선택한 여행의 일정 이름·날짜·시작 시간과 준비물을 복사해요. 개인 일기와 경비는 복사하지 않아요.</p>' +
       form('create',field('여행 이름', input('title',localTrip?.dest,'text','required maxlength="100"')) +
         field('누구와 공유하나요?','<select name="audience" required><option value="">선택해 주세요</option><option value="family">가족여행 · 초대한 가족만</option><option value="friends">친구여행 · 초대한 친구만</option></select>') +
         periodFields(localTrip?.start||'',localTrip?.end||'',false)+button('공유 여행 만들기')),'shared-create-panel') +
       section('진행 중 · 예정', '<div id="shared-trip-list"></div>','shared-current-panel') +
       '<section id="shared-storage-panel"><div id="shared-archive-list"></div>'+manager.trashLink+'</section>';
-    await showList();
+    await Promise.all([showList(), showTripInbox()]);
   }
 
   function compressPhoto(file) {
