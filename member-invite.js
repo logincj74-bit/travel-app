@@ -66,7 +66,8 @@ function sentFor(accountId, scope, id) {
               directInvite?(personId)→{status?}, sentTargets?()→[personId] }
    v0.6.60 기본 절차: 이름 검색 → (1명이면 자동 선택) → 초대 버튼 한 번.
    - 문자 번호 제공에 동의한 회원, 또는 이 계정에서 번호를 연결해 둔 회원: '초대 문자 보내기'(진짜 sms: 링크, 받는 사람·문구·링크 자동 입력)
-   - 그 밖의 회원: '앱으로 초대하기'(상대 앱의 받은 초대·배지로 알림, 수락하면 참여)
+   - 그 밖의 회원도 '초대 문자 보내기': 번호는 비워 두고 문구·링크만 넣어 문자 앱에서 받는 사람을 선택한다.
+   - 모든 검색된 회원: '앱으로 초대하기'(상대 앱의 받은 초대·배지로 알림, 수락하면 참여)
    초대 문구·링크 복사·번호 연결·전화번호/연락처 검색은 '더보기'로 접어 둔다. */
 function mount(host, options) {
   if (!host) return;
@@ -101,7 +102,7 @@ function mount(host, options) {
   const toText = person => state.src[person.id] === 'server' || (!state.src[person.id] && person.phone_masked) ? (person.phone_masked || '') : pretty(state.phones[person.id]);
   const readyHref = person => {
     const link = state.links[person.id], phone = state.phones[person.id];
-    return link && phone ? smsHref(phone, inviteMessage(personLabel(person), options.title, options.scope, link)) : '';
+    return link && (phone || (!person.guest && !person.sms)) ? smsHref(phone || '', inviteMessage(personLabel(person), options.title, options.scope, link)) : '';
   };
 
   function contactButtons(where) {
@@ -141,9 +142,9 @@ function mount(host, options) {
       const shown = toText(person);
       const textable = canText(person), app = canApp(person), sent = isSent(person);
       let buttons = '';
-      if (textable) {
+      if (textable || !person.guest) {
         const href = readyHref(person);
-        const sub = '<small class="mi-send-to">문자 앱 · 받는 사람 ' + esc(shown || personLabel(person)) + '</small>';
+        const sub = '<small class="mi-send-to">' + (textable ? '문자 앱 · 받는 사람 ' + esc(shown || personLabel(person)) : '문자 앱 · 받는 사람 직접 선택') + '</small>';
         if (href) buttons += '<a class="btn mi-send" data-mi-send href="' + esc(href) + '">초대 문자 보내기' + sub + '</a>';
         else if (state.failed[person.id]) buttons += '<button type="button" class="btn" data-mi-prepare>초대 문자 다시 준비</button>';
         else buttons += '<button type="button" class="btn mi-send" data-mi-wait aria-busy="true">' + (state.waiting === person.id ? '준비되면 문자 앱을 열어요…' : '초대 문자 준비 중…') + sub + '</button>';
@@ -151,10 +152,10 @@ function mount(host, options) {
       if (app) {
         buttons += sent
           ? '<p class="mi-sent" role="status"><b>✓ 앱 초대 보냄</b><span>' + esc(personLabel(person)) + '님 앱의 받은 초대에 표시돼요. 수락하면 바로 참여해요.</span></p>'
-          : '<button type="button" class="btn ' + (textable ? 'line ' : '') + 'mi-app" data-mi-app' + (state.sending[person.id] ? ' disabled aria-busy="true"' : '') + '>' +
+          : '<button type="button" class="btn ' + ((textable || !person.guest) ? 'line ' : '') + 'mi-app" data-mi-app' + (state.sending[person.id] ? ' disabled aria-busy="true"' : '') + '>' +
             (state.sending[person.id] ? '앱 초대 보내는 중…' : '앱으로 초대하기') + '<small class="mi-send-to">문자 없이 상대 앱에 초대 알림</small></button>';
       }
-      if (!textable && !app) buttons += link ? '' : '<button type="button" class="btn" data-mi-link>초대 링크 만들기</button>';
+      if (person.guest && !textable && !app) buttons += link ? '' : '<button type="button" class="btn" data-mi-link>초대 링크 만들기</button>';
       const mine = state.src[person.id] === 'mine' && !person.guest;
       const linkTools = !person.guest && (mine
         ? '<p class="mi-hint">이 계정에서 연결한 번호 ' + esc(pretty(state.phones[person.id])) + (state.match[person.id] === true ? ' · 회원 정보와 일치' : state.match[person.id] === false ? ' · 회원 정보로 확인되지 않은 번호' : '') +
@@ -188,7 +189,7 @@ function mount(host, options) {
     render();
     host.querySelector('.mi-compose')?.scrollIntoView?.({ block: 'nearest' });
     const person = selectedPerson();
-    if (canText(person)) void prepare(person);
+    if (person && (canText(person) || !person.guest)) void prepare(person);
   }
 
   function bind() {
@@ -333,23 +334,23 @@ function mount(host, options) {
     }
   }
 
-  // 문자를 보낼 수 있는 회원을 고르는 순간 번호(서버, 동의한 회원만)와 초대 링크를 준비한다. 같은 사람은 한 번만 준비한다.
+  // 모든 회원의 문자 문구와 링크를 준비한다. 등록 번호 조회는 동의한 회원만 가능하며 그 외에는 받는 사람을 비운다.
   async function prepare(person) {
     const id = person.id;
     if (state.busy[id] || readyHref(person)) return;
     state.busy[id] = true; delete state.failed[id];
     try {
-      if (!person.guest && !state.phones[id]) {
+      if (!person.guest && person.sms && !state.phones[id]) {
         let data;
         try { data = await call('travel_invite_member_prepare_sms', { target: id }); }
         catch (error) {
-          if (!error?.quiet && /consent/.test(error?.message || '')) { person.sms = false; return; }
-          throw error;
+          if (!error?.quiet && /consent/i.test(error?.message || '')) person.sms = false;
+          else throw error;
         }
         if (data?.limited) { state.failed[id] = true; if (state.selected === id) status('문자 초대가 너무 많아요. 잠시 뒤 다시 시도해 주세요.', 'error'); return; }
         const phone = localPhone(data?.phone);
-        if (!phone) { person.sms = false; return; }
-        state.phones[id] = phone; state.src[id] = 'server';
+        if (!phone) person.sms = false;
+        else { state.phones[id] = phone; state.src[id] = 'server'; }
       }
       if (!state.links[id]) state.links[id] = await options.createLink(personLabel(person).slice(0, 40));
       if (state.selected === id && state.waiting === id) {
