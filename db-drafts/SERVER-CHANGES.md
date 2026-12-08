@@ -126,3 +126,5 @@
 
 | v0.6.60 | **작성만 함, 운영 미적용 (ChatGPT 적용 대상).** 함께 여행 앱 내부 초대: 테이블 `travel_shared.direct_trip_invites`(trip, target, sender, created_at; 기본키 trip+target, RLS 켜고 직접 권한 없음)와 함수 `travel_trip_direct_invite`(invite·sent·cancel·inbox·accept·decline). 기존 v0.6.55 `invite_owner_check`·`invite_target_open` 재사용, 수락하면 `travel_shared.members`에 (trip, member, label) 추가. 모임 초대(`travel_member_directory`, `direct_group_invites`)와 기존 함수·표는 변경 없음. 앱은 함수가 없으면 앱 초대 버튼과 받은 여행 초대를 숨김 | `trip-direct-invite.sql` |
 
+
+| v0.6.69 | 서버 변경 없음. 지난 여행(`past-trips.js`)은 기존 조회 함수 `travel_shared_action`(list), `travel_trip_completion`(list), `travel_group_action`(list), `travel_group_completion`(list)만 읽는다. 다시 시작·휴지통 이동은 기존 `travel_trip_completion`·`travel_group_completion`(reopen), `travel_collection_action`(move)을 기존 권한(여행장·모임장, 서버가 확인) 그대로 부른다. |

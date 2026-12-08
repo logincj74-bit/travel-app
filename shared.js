@@ -191,7 +191,7 @@
     document.title = (friendsDetail ? '길동무 여행' : '함께 여행') + ' · 이청 TRIP';
     const subnav = document.querySelector('.trip-subnav');
     if(subnav) subnav.querySelectorAll('a').forEach(a=>{if(a.getAttribute('href')===(friendsDetail?'groups.html':'shared.html'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
-    content.innerHTML = '<p>' + (view.room ? '<a href="groups.html?room=' + encodeURIComponent(view.room) + '">모임으로 돌아가기</a>' : friendsDetail ? '<a href="shared.html?friends=1">기존 친구여행 목록</a>' : '<a href="shared.html">함께 여행</a>') + '</p>' +
+    content.innerHTML = '<p>' + (view.room ? '<a href="groups.html?room=' + encodeURIComponent(view.room) + '">모임으로 돌아가기</a>' : friendsDetail ? '<a href="./#/past?tab=groups">지난 여행 › 길동무</a>' : '<a href="shared.html">함께 여행</a>') + '</p>' +
       '<section class="premium-landscape premium-trip-hero trip-cover-hero"><span class="premium-eyebrow">'+escape(audienceName[view.audience])+'</span><h2>'+escape(view.title)+'</h2><p class="trip-cover-date"><span aria-hidden="true">▦</span> '+escape(periodLabel(tripPeriod?.start,tripPeriod?.end)||sharedTripDateLabel(view.items,completion?.planned_end))+'</p><p>함께 만드는 여행 기록</p>'+coverMarkup(cover)+'</section><p class="trip-cover-status" role="status" aria-live="polite"></p>' +
       periodPanel(view) + completionMarkup() + '<section aria-label="공동 여행 바로가기"><div class="grid2">'+Object.entries(views).map(([key,label])=>'<button type="button" class="btn line" data-view="'+key+'">'+label+'</button>').join('')+'</div></section>' +
       (view.owner && !view.room ? section('이 여행에만 초대', '<div id="bulk-invite-trip"></div><div id="member-invite-trip" hidden></div><p class="mi-or">회원이 아니거나 이름을 모를 때는 초대 링크를 만들어 보내세요.</p>' + form('invite',field('초대할 사람 이름',input('label','','text','required maxlength="40"')) + button('초대 링크 만들기')) +
@@ -352,22 +352,34 @@
       return entry.replace('<div class="collection-actions">','<div class="collection-actions"><button type="button" class="btn line trip-finish-shortcut" data-list-completion="'+(done(t)?'reopen':'finish')+'" data-trip-id="'+escape(t.id)+'">'+(done(t)?'여행 다시 시작':'여행 마무리')+'</button>');
     }).join('');
     const ongoing=trips.filter(t=>!done(t)),archive=trips.filter(done);
+    const pastLink=document.querySelector('#shared-past-link [data-past-count]');
+    if(pastLink){
+      // 기본 함께 여행 화면: 진행 중·예정만. 완료한 여행 수는 지난 여행 바로가기에 표시한다.
+      pastLink.textContent=archive.length+'개';
+      list.innerHTML=ongoing.length?entries(ongoing):'<p>진행 중인 여행이 없어요.</p>';
+      reorderSharedTripSections(content,ongoing.length>0);
+      bindListCompletion(list,null);
+      return;
+    }
     const archiveRoot=document.querySelector('#shared-archive-list');
     const wasOpen=(archiveRoot||list).querySelector('#shared-archive-panel')?.open;
     const archiveMarkup='<details id="shared-archive-panel"'+(wasOpen?' open':'')+'><summary>공동 여행 보관함 ('+archive.length+')</summary>'+(archive.length?entries(archive):'<p>아직 완료한 여행이 없어요.</p>')+'</details>';
     list.innerHTML=ongoing.length?entries(ongoing):'<p>진행 중인 여행이 없어요.</p>';
     if(archiveRoot)archiveRoot.innerHTML=archiveMarkup;else list.insertAdjacentHTML('beforeend',archiveMarkup);
     reorderSharedTripSections(content,ongoing.length>0);
+    bindListCompletion(list,archiveRoot);
+  }
+  function bindListCompletion(list,archiveRoot){
     const completionButtons=()=>[...list.querySelectorAll('[data-list-completion]'),...(archiveRoot?[...archiveRoot.querySelectorAll('[data-list-completion]')]:[])];
     completionButtons().forEach(button=>button.onclick=async()=>{
       const action=button.dataset.listCompletion;
-      if(!confirm(action==='finish'?'여행을 마무리하고 보관함에 옮길까요? 일정, 사진, 일기, 경비와 정산 기록은 그대로 유지됩니다.':'보관한 여행을 다시 시작할까요?'))return;
+      if(!confirm(action==='finish'?'여행을 마무리하고 지난 여행으로 옮길까요? 일정, 사진, 일기, 경비와 정산 기록은 그대로 유지됩니다.':'보관한 여행을 다시 시작할까요?'))return;
       const buttons=completionButtons();buttons.forEach(b=>b.disabled=true);
       try{
         await completionRpc(action,{trip:button.dataset.tripId});
         await showList();
         if(action==='finish'){const panel=(archiveRoot||list).querySelector('#shared-archive-panel');if(panel)panel.open=true;}
-        say(action==='finish'?'여행을 보관함에 옮겼어요.':'여행을 다시 시작했어요.');
+        say(action==='finish'?(document.querySelector('#shared-past-link')?'여행을 마무리했어요. 지난 여행 › 함께 여행에서 볼 수 있어요.':'여행을 보관함에 옮겼어요.'):'여행을 다시 시작했어요.');
       }catch{say('여행 상태를 변경하지 못했어요. 권한과 연결 상태를 확인해 주세요.',true);}
       finally{buttons.forEach(b=>b.disabled=false);}
     });
@@ -398,7 +410,7 @@
     const localTrip = readLocal(localId || savedId);
     draft = copyItems(localTrip);
     if (new URLSearchParams(location.search).has('pending')) say('참여를 신청했어요. 여행장이 승인하면 아래 공유 여행 목록에 표시됩니다.');
-    if(legacyFriends&&!selectedView){document.querySelector('main h1').textContent='기존 친구여행';content.innerHTML=section('기존 친구·지인 여행', '<p>이전에 별도로 만든 친구여행입니다. 새 친구·지인 모임은 길동무에서 만들어 주세요.</p><a class="btn line" href="groups.html">길동무로 돌아가기</a><div id="shared-trip-list"></div>');await showList();return;}
+    if(legacyFriends&&!selectedView){document.querySelector('main h1').textContent='기존 친구여행';content.innerHTML=section('기존 친구·지인 여행', '<p>이전에 별도로 만든 친구여행입니다. 새 친구·지인 모임은 길동무에서 만들어 주세요.</p><a class="btn line" href="./#/past?tab=groups">지난 여행 › 길동무에서 보기</a><div id="shared-trip-list"></div>');await showList();return;}
     if(selectedView){content.innerHTML=section(views[selectedView]+' · 여행 선택','<p>참여 중인 여행을 선택하세요.</p><div id="shared-trip-list"></div><a class="btn line" href="groups.html">내 모임으로</a>');await showList();return;}
     content.innerHTML = '<section id="trip-inbox" class="trip-inbox" tabindex="-1" hidden></section>' + section('가족·친척 여행 만들기',
       '<p>선택한 여행의 일정 이름·날짜·시작 시간과 준비물을 복사해요. 개인 일기와 경비는 복사하지 않아요.</p>' +
@@ -406,7 +418,8 @@
         field('누구와 공유하나요?','<input type="hidden" name="audience" value="family"><span>가족·친척 여행 · 초대한 회원만 참여</span><p><a class="link" href="groups.html">친구·지인 여행은 길동무에서 만들기</a></p>') +
         periodFields(localTrip?.start||'',localTrip?.end||'',false)+button('가족·친척 여행 만들기')),'shared-create-panel') +
       section('진행 중 · 예정', '<div id="shared-trip-list"></div>','shared-current-panel') +
-      '<section id="shared-storage-panel"><div id="shared-archive-list"></div>'+manager.trashLink+'</section>';
+      // v0.6.69: 완료한 함께 여행은 지난 여행 › 함께 여행에서 연다(보관함 패널 대신 바로가기).
+      '<section id="shared-storage-panel"><a class="btn line past-link" id="shared-past-link" href="./#/past?tab=shared"><span>지난 함께 여행 <b data-past-count></b></span><small>완료한 가족·친척 여행 · 지난 여행에서 열기</small></a>'+manager.trashLink+'</section>';
     await Promise.all([showList(), showTripInbox()]);
   }
 
