@@ -199,7 +199,7 @@
     plane: '<path d="M2 16l20-8-8 14-2-6z"/><path d="M12 16l10-8"/>'
   };
   const svg = (k, s) => `<svg width="${s || 24}" height="${s || 24}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[k]}</svg>`;
-  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.60#${k}"></use></svg>`;
+  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.61#${k}"></use></svg>`;
   const menus = [['home', '홈'], ['trip', '내 여행'], ['kit', '생존 키트'], ['money', '경비'], ['diary', '세줄일기'], ['my', '마이']];
   function tabs(active) {
     return `<nav class="tabs" aria-label="메뉴">${menus.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}" ${k === active ? 'aria-current="page"' : ''}><span class="tab-art">${art(k,29)}</span><span class="tab-label">${l}</span></a>`).join('')}</nav>`;
@@ -255,7 +255,7 @@
   function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
   function vWelcome() {
     return `<div class="welcome"><div class="photo-stage welcome-stage" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div>
-      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.60" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}</div></section></div></div>`;
+      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.61" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}</div></section></div></div>`;
   }
 
   function stepHead(step, back) {
@@ -448,7 +448,7 @@
       ${brand()}
       <div class="between feature-heading active-heading"><div class="row">${art("trip",44)}<h1>내 여행</h1></div><div class="inline-tools"><button class="link" data-act="editTrip">편집</button><button class="btn primary sm" data-act="start">+ 새 여행</button></div></div>
       ${tripNav()}
-      <a class="btn line" href="shared.html?local=${encodeURIComponent(t.id)}">함께 여행으로 공유 · 가족 또는 친구</a><button class="btn line" data-act="localReport">개인 여행 PDF 저장 · 공유</button>
+      <a class="btn line" href="shared.html?local=${encodeURIComponent(t.id)}">함께 여행으로 공유 · 가족·친척</a><button class="btn line" data-act="localReport">개인 여행 PDF 저장 · 공유</button>
       <section class="feature-trip-summary premium-trip-hero"><span class="premium-eyebrow">MY JOURNEY</span><h2>${esc(t.dest)}</h2><p>${esc(dateRange(t))}</p></section><div class="card grid3 premium-trip-facts" style="padding:14px 16px">
         <div class="col" style="gap:2px"><span class="sub" style="font-size:12px">여행지</span><b>${esc(t.dest)}</b></div>
         <div class="col" style="gap:2px"><span class="sub" style="font-size:12px">기간</span><b>${n != null ? `${n}박 ${n + 1}일` : '미정'}</b></div>
@@ -653,7 +653,7 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.60 · 개인 여행 데이터는 이 기기에 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.61 · 개인 여행 데이터는 이 기기에 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -733,7 +733,7 @@
   }
 
   let inviteCount = 0;
-  let tripInviteCount = 0; // v0.6.60: 받은 함께 여행 앱 초대(travel_trip_direct_invite inbox)
+  let tripInviteCount = 0; // v0.6.61: 받은 함께 여행 앱 초대(travel_trip_direct_invite inbox)
   let inviteRequest = false;
   // v0.6.54: 홈의 '함께 여행 중' 한 줄. 기존 조회 함수만 쓰고, 2분에 한 번만 새로 읽는다.
   let sharedNow = null, sharedNowAt = 0, sharedNowOwner = null;
@@ -757,7 +757,7 @@
       if (list.error || !Array.isArray(list.data)) { sharedNow = null; sharedNowOwner = userId; showSharedNow(); return; }
       const st = states.error ? {} : (states.data || {});
       const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
-      const ongoing = list.data.filter(t => t && t.id && !(st[t.id]?.completed_at || (st[t.id]?.planned_end && st[t.id].planned_end < today)));
+      const ongoing = list.data.filter(t => t && t.id && Object.hasOwn(t,'room') && !t.room && t.audience === 'family' && !(st[t.id]?.completed_at || (st[t.id]?.planned_end && st[t.id].planned_end < today)));
       sharedNow = ongoing.length ? { count: ongoing.length, first: { id: String(ongoing[0].id), title: String(ongoing[0].title || '함께 여행'), audience: ongoing[0].audience } } : null;
       sharedNowOwner = userId;
       showSharedNow();

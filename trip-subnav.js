@@ -3,8 +3,8 @@
 (()=>{'use strict';
   const main=document.querySelector('main');
   if(!main||main.querySelector('.trip-subnav'))return;
-  const V='0.6.60';
-  const here=/groups\.html$/.test(location.pathname)?'groups':'shared';
+  const V='0.6.61';
+  const here=/groups\.html$/.test(location.pathname)||new URLSearchParams(location.search).has('friends')?'groups':'shared';
   const art=(k,s)=>'<svg class="journey-art" width="'+s+'" height="'+s+'" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v='+V+'#'+k+'"></use></svg>';
   const sub=document.createElement('nav');
   sub.className='trip-subnav';sub.setAttribute('aria-label','내 여행 메뉴');

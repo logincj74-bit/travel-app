@@ -9,6 +9,9 @@
   let focusedView = false;
   let currentView=selectedView||'plan';
   const localId = new URLSearchParams(location.search).get('local');
+  const legacyFriends = new URLSearchParams(location.search).has('friends');
+  // Keep common feature pickers cross-category; normal family list never shows group trips.
+  const selectTravelList = (rows, mode) => (Array.isArray(rows) ? rows : []).filter(t => t && t.id && (mode === 'all' || (Object.hasOwn(t,'room') && !t.room && (mode === 'friends' ? t.audience === 'friends' : t.audience === 'family'))));
   const audienceName = { family: '가족여행', friends: '친구여행' };
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char =>
     ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
@@ -183,8 +186,12 @@
     const safePhoto = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(view.photo || '') ? view.photo : '';
     const lines = view.lines.map(line => '<div class="journal-line">' + escape(line.line) + '<small>' + escape(line.name) + '</small></div>').join('');
     const byDay = '<form id="note-date">' + field('날짜',input('day',day,'date','required')) + button('날짜 보기') + '</form>';
-    content.innerHTML = '<p><a href="shared.html">함께 여행</a>' +
-      (view.room ? ' · <a href="groups.html?room=' + encodeURIComponent(view.room) + '">모임으로 돌아가기</a>' : '') + '</p>' +
+    const friendsDetail = !!view.room || view.audience === 'friends';
+    document.querySelector('main h1').textContent = friendsDetail ? '길동무 여행' : '함께 여행';
+    document.title = (friendsDetail ? '길동무 여행' : '함께 여행') + ' · 이청 TRIP';
+    const subnav = document.querySelector('.trip-subnav');
+    if(subnav) subnav.querySelectorAll('a').forEach(a=>{if(a.getAttribute('href')===(friendsDetail?'groups.html':'shared.html'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+    content.innerHTML = '<p>' + (view.room ? '<a href="groups.html?room=' + encodeURIComponent(view.room) + '">모임으로 돌아가기</a>' : friendsDetail ? '<a href="shared.html?friends=1">기존 친구여행 목록</a>' : '<a href="shared.html">함께 여행</a>') + '</p>' +
       '<section class="premium-landscape premium-trip-hero trip-cover-hero"><span class="premium-eyebrow">'+escape(audienceName[view.audience])+'</span><h2>'+escape(view.title)+'</h2><p class="trip-cover-date"><span aria-hidden="true">▦</span> '+escape(periodLabel(tripPeriod?.start,tripPeriod?.end)||sharedTripDateLabel(view.items,completion?.planned_end))+'</p><p>함께 만드는 여행 기록</p>'+coverMarkup(cover)+'</section><p class="trip-cover-status" role="status" aria-live="polite"></p>' +
       periodPanel(view) + completionMarkup() + '<section aria-label="공동 여행 바로가기"><div class="grid2">'+Object.entries(views).map(([key,label])=>'<button type="button" class="btn line" data-view="'+key+'">'+label+'</button>').join('')+'</div></section>' +
       (view.owner && !view.room ? section('이 여행에만 초대', '<div id="member-invite-trip" hidden></div><p class="mi-or">회원이 아니거나 이름을 모를 때는 초대 링크를 만들어 보내세요.</p>' + form('invite',field('초대할 사람 이름',input('label','','text','required maxlength="40"')) + button('초대 링크 만들기')) +
@@ -207,7 +214,7 @@
     if (view.owner && !view.room && window.travelMemberInvite) window.travelMemberInvite.mount(content.querySelector('#member-invite-trip'), {
       api: app, accountId: memberId, scope: 'trip', id: active, title: view.title,
       createLink: async label => { const result = await rpc('invite', { label }); const link = new URL('shared.html', location.href); link.hash = 'invite=' + encodeURIComponent(result.token); return link.href; },
-      // v0.6.60: 함께 여행 전용 앱 내부 초대(모임 초대 기능과 분리된 travel_trip_direct_invite)
+      // v0.6.61: 함께 여행 전용 앱 내부 초대(모임 초대 기능과 분리된 travel_trip_direct_invite)
       directInvite: target => tripDirect('invite', { trip: active, target }),
       sentTargets: async () => (await tripDirect('sent', { trip: active }))?.targets || [],
     });
@@ -263,7 +270,7 @@
     } finally {if(sequence===refreshSequence)refreshReading=false;}
   }
 
-  // v0.6.60: 함께 여행 앱 내부 초대(받은 초대 → 참여하기/거절). 서버 함수가 없으면 조용히 숨긴다.
+  // v0.6.61: 함께 여행 앱 내부 초대(받은 초대 → 참여하기/거절). 서버 함수가 없으면 조용히 숨긴다.
   async function tripDirect(action, fields = {}) {
     const { data, error } = await app.rpc('travel_trip_direct_invite', { input: { action, ...fields } });
     if (error) throw error;
@@ -326,7 +333,7 @@
   }
 
   async function showList() {
-    const trips = await rpc('list');
+    const trips = selectTravelList(await rpc('list'), selectedView ? 'all' : legacyFriends ? 'friends' : 'family');
     const list = document.querySelector('#shared-trip-list');
     let states={};try{states=await completionRpc('list');}catch{}
     const titles=trips.some(t=>t&&t.room)?await loadRoomTitles():{};
@@ -385,12 +392,13 @@
     const localTrip = readLocal(localId || savedId);
     draft = copyItems(localTrip);
     if (new URLSearchParams(location.search).has('pending')) say('참여를 신청했어요. 여행장이 승인하면 아래 공유 여행 목록에 표시됩니다.');
+    if(legacyFriends&&!selectedView){document.querySelector('main h1').textContent='기존 친구여행';content.innerHTML=section('기존 친구·지인 여행', '<p>이전에 별도로 만든 친구여행입니다. 새 친구·지인 모임은 길동무에서 만들어 주세요.</p><a class="btn line" href="groups.html">길동무로 돌아가기</a><div id="shared-trip-list"></div>');await showList();return;}
     if(selectedView){content.innerHTML=section(views[selectedView]+' · 여행 선택','<p>참여 중인 여행을 선택하세요.</p><div id="shared-trip-list"></div><a class="btn line" href="groups.html">내 모임으로</a>');await showList();return;}
-    content.innerHTML = '<section id="trip-inbox" class="trip-inbox" tabindex="-1" hidden></section>' + section('공유 여행 만들기',
+    content.innerHTML = '<section id="trip-inbox" class="trip-inbox" tabindex="-1" hidden></section>' + section('가족·친척 여행 만들기',
       '<p>선택한 여행의 일정 이름·날짜·시작 시간과 준비물을 복사해요. 개인 일기와 경비는 복사하지 않아요.</p>' +
       form('create',field('여행 이름', input('title',localTrip?.dest,'text','required maxlength="100"')) +
-        field('누구와 공유하나요?','<select name="audience" required><option value="">선택해 주세요</option><option value="family">가족여행 · 초대한 가족만</option><option value="friends">친구여행 · 초대한 친구만</option></select>') +
-        periodFields(localTrip?.start||'',localTrip?.end||'',false)+button('공유 여행 만들기')),'shared-create-panel') +
+        field('누구와 공유하나요?','<input type="hidden" name="audience" value="family"><span>가족·친척 여행 · 초대한 회원만 참여</span><p><a class="link" href="groups.html">친구·지인 여행은 길동무에서 만들기</a></p>') +
+        periodFields(localTrip?.start||'',localTrip?.end||'',false)+button('가족·친척 여행 만들기')),'shared-create-panel') +
       section('진행 중 · 예정', '<div id="shared-trip-list"></div>','shared-current-panel') +
       '<section id="shared-storage-panel"><div id="shared-archive-list"></div>'+manager.trashLink+'</section>';
     await Promise.all([showList(), showTripInbox()]);
@@ -454,7 +462,7 @@
           if(!validPeriod(fields.start,fields.end)){say('시작일과 종료일을 모두 입력하고 날짜 순서를 확인해 주세요.');return;}
           createPeriod={start:fields.start,end:fields.end};
         }
-        delete fields.start;delete fields.end;fields.items=draft;
+        fields.audience='family';delete fields.start;delete fields.end;fields.items=draft;
       }
       if (action === 'join') fields.token = inviteToken;
       if (action === 'edit') fields.done = fields.done === 'on';
