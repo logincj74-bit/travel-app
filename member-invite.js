@@ -46,6 +46,8 @@ function mount(host, options) {
   const status = (text, tone = '') => { const line = host.querySelector('[data-mi-status]'); if (line) { line.textContent = text; line.dataset.tone = tone; } state.note = text; state.tone = tone; };
   const active = () => { if (state.people || state.selected) host.dataset.active = ''; else delete host.dataset.active; };
 
+  // v0.6.58: a member found by search and picked here gets their registered number in the SMS app's recipient field.
+  const hasPhone = person => !!(person && (person.sms || person.phone_masked));
   function personLabel(person) { return person.name || person.nickname || '회원'; }
   function selectedPerson() {
     if (state.selected === 'guest') return { id: 'guest', name: state.guest.trim(), guest: true, sms: true };
@@ -66,7 +68,7 @@ function mount(host, options) {
           '<span class="mi-person-text"><strong>' + esc(personLabel(p)) + '</strong>' +
           (p.nickname && p.nickname !== p.name ? '<small>닉네임: ' + esc(p.nickname) + '</small>' : '') +
           (p.phone_masked ? '<small>' + esc(p.phone_masked) + '</small>' : '') +
-          (p.sms ? '' : '<small class="mi-badge">문자 수신 미동의 · 받는 사람은 문자 앱에서 직접 선택</small>') +
+          (hasPhone(p) ? '' : '<small class="mi-badge">등록된 휴대폰 번호가 없어요 · 받는 사람은 문자 앱에서 직접 선택</small>') +
           '</span></label></li>').join('') + '</ul>'
         : '<p class="mi-empty">' + (state.by === 'phone'
           ? '이 번호로 초대를 허용한 회원이 없어요. 아직 회원이 아니라면 아래에서 이 번호로 초대 문자를 보낼 수 있어요.'
@@ -84,11 +86,11 @@ function mount(host, options) {
         '<pre class="mi-preview" data-mi-preview>' + esc(preview) + '</pre>' +
         (link
           ? '<a class="btn mi-send" data-mi-send href="' + esc(smsHref(phone, inviteMessage(personLabel(person), options.title, options.scope, link))) + '">' +
-            (phone ? '문자 앱에서 보내기' : '문자 앱 열기 · 받는 사람 직접 선택') + '</a>' +
+            (phone ? esc(personLabel(person)) + '님에게 문자 보내기' + (person.phone_masked ? '<small class="mi-send-to">받는 사람 ' + esc(person.phone_masked) + '</small>' : '') : '문자 앱 열기 · 받는 사람 직접 선택') + '</a>' +
             '<div class="mi-row"><button type="button" class="btn line" data-mi-copy>문구 복사</button><button type="button" class="btn line" data-mi-copy-link>링크 복사</button>' +
             (typeof navigator.share === 'function' ? '<button type="button" class="btn line" data-mi-share>공유하기</button>' : '') + '</div>' +
-            '<p class="mi-hint">문자 앱이 열리면 받는 사람과 내용을 확인한 뒤 직접 전송 버튼을 눌러 주세요. 링크는 48시간 동안 쓸 수 있어요.</p>'
-          : '<button type="button" class="btn" data-mi-prepare>초대 링크 만들고 문자 준비</button>') +
+            '<p class="mi-hint">' + (phone ? '문자 앱에 받는 사람과 내용이 들어가 있어요. 확인한 뒤 전송 버튼만 눌러 주세요.' : '문자 앱이 열리면 받는 사람과 내용을 확인한 뒤 직접 전송 버튼을 눌러 주세요.') + ' 링크는 48시간 동안 쓸 수 있어요.</p>'
+          : '<button type="button" class="btn" data-mi-prepare>' + (hasPhone(person) ? esc(personLabel(person)) + '님에게 보낼 문자 준비' : '초대 링크 만들고 문자 준비') + '</button>') +
         (!person.guest && options.directInvite && !link ? '<button type="button" class="btn line" data-mi-direct>문자 없이 앱 안에서 초대 보내기</button>' : '') +
         '</div>';
     }
@@ -163,7 +165,7 @@ function mount(host, options) {
       state.selected = state.people.length === 1 ? state.people[0].id : null;
       state.note = state.people.length ? state.people.length + '명을 찾았어요. 초대할 회원을 선택하세요.' : '';
       state.tone = '';
-      if (state.by === 'phone') for (const p of state.people) if (p.sms) state.phones[p.id] = query;
+      if (state.by === 'phone') for (const p of state.people) if (hasPhone(p)) state.phones[p.id] = query;
       render();
     } catch (error) {
       if (error?.quiet) return;
@@ -177,8 +179,14 @@ function mount(host, options) {
     if (!person) return;
     button.disabled = true; status('초대 링크를 만드는 중…');
     try {
-      if (!person.guest && person.sms && !state.phones[person.id]) {
-        const data = await call('travel_invite_member_prepare_sms', { target: person.id });
+      if (!person.guest && hasPhone(person) && !state.phones[person.id]) {
+        let data = null;
+        try { data = await call('travel_invite_member_prepare_sms', { target: person.id }); }
+        catch (error) {
+          // A server still on the v0.6.55 consent rule refuses here: keep going with a link and a blank recipient.
+          if (error?.quiet || !/consent|searchable/.test(error?.message || '')) throw error;
+          person.sms = false; person.phone_masked = '';
+        }
         if (data?.limited) { button.disabled = false; status('문자 초대가 너무 많아요. 잠시 뒤 다시 시도해 주세요.', 'error'); return; }
         const phone = localPhone(data?.phone);
         if (phone) state.phones[person.id] = phone;
@@ -190,9 +198,7 @@ function mount(host, options) {
     } catch (error) {
       if (error?.quiet) return;
       button.disabled = false;
-      status(/consent/.test(error?.message || '') ? '이 회원은 문자 초대 연락처 사용에 동의하지 않았어요. 링크만 만들어 직접 보내 주세요.' :
-        '초대 링크를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.', 'error');
-      if (/consent/.test(error?.message || '')) { person.sms = false; render(); }
+      status('초대 링크를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.', 'error');
     }
   }
 

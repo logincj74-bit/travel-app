@@ -313,3 +313,6 @@ html.menu-swipe-moving,html.menu-swipe-moving body{overflow-x:clip}
 @media (prefers-reduced-motion: reduce){.menu-swipe-peek{transition:none}}
 .menu-swipe-ghost{position:fixed!important;inset:0;z-index:1;overflow:hidden;pointer-events:none;max-width:none!important;margin:0!important;min-height:0!important;display:block!important;contain:layout paint;background:transparent}
 .menu-swipe-ghost.premium-app:not(.guest-app) .photo-stage{width:100vw;margin-left:calc((100% - 100vw)/2);margin-right:0;box-sizing:border-box}
+/* v0.6.58: the invite button names the recipient whose number is filled in */
+.member-invite a.mi-send{flex-direction:column;padding:8px 14px}
+.member-invite .mi-send .mi-send-to{display:block;font-size:.78em;font-weight:500;opacity:.82;margin-top:2px}
