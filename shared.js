@@ -194,7 +194,7 @@
     content.innerHTML = '<p>' + (view.room ? '<a href="groups.html?room=' + encodeURIComponent(view.room) + '">모임으로 돌아가기</a>' : friendsDetail ? '<a href="shared.html?friends=1">기존 친구여행 목록</a>' : '<a href="shared.html">함께 여행</a>') + '</p>' +
       '<section class="premium-landscape premium-trip-hero trip-cover-hero"><span class="premium-eyebrow">'+escape(audienceName[view.audience])+'</span><h2>'+escape(view.title)+'</h2><p class="trip-cover-date"><span aria-hidden="true">▦</span> '+escape(periodLabel(tripPeriod?.start,tripPeriod?.end)||sharedTripDateLabel(view.items,completion?.planned_end))+'</p><p>함께 만드는 여행 기록</p>'+coverMarkup(cover)+'</section><p class="trip-cover-status" role="status" aria-live="polite"></p>' +
       periodPanel(view) + completionMarkup() + '<section aria-label="공동 여행 바로가기"><div class="grid2">'+Object.entries(views).map(([key,label])=>'<button type="button" class="btn line" data-view="'+key+'">'+label+'</button>').join('')+'</div></section>' +
-      (view.owner && !view.room ? section('이 여행에만 초대', '<div id="member-invite-trip" hidden></div><p class="mi-or">회원이 아니거나 이름을 모를 때는 초대 링크를 만들어 보내세요.</p>' + form('invite',field('초대할 사람 이름',input('label','','text','required maxlength="40"')) + button('초대 링크 만들기')) +
+      (view.owner && !view.room ? section('이 여행에만 초대', '<div id="bulk-invite-trip"></div><div id="member-invite-trip" hidden></div><p class="mi-or">회원이 아니거나 이름을 모를 때는 초대 링크를 만들어 보내세요.</p>' + form('invite',field('초대할 사람 이름',input('label','','text','required maxlength="40"')) + button('초대 링크 만들기')) +
         '<div id="invite-link"></div><details><summary>참여 신청과 공유 중인 길동무</summary><button type="button" class="btn line" id="refresh-participants">참여 상태 새로고침</button><div id="shared-participants">' + participantMarkup(view) + '</div></details>') : '') +
       '<section><button type="button" class="btn line" id="record-trash">공동 기록 휴지통</button></section>' +
       '<section id="view-report" tabindex="-1"><h2>여행 기록</h2><button type="button" class="btn line" id="trip-report">여행 보고서 · PDF 저장</button></section>' +
@@ -211,10 +211,15 @@
     const refreshButton=content.querySelector('#refresh-participants');if(refreshButton)refreshButton.onclick=()=>void refreshParticipants();
     content.querySelectorAll('[data-completion]').forEach(b=>b.onclick=async()=>{const action=b.dataset.completion;if(action!=='end-date'&&!confirm(action==='finish'?'공동 여행을 마무리하고 보관할까요? 정산과 기록 편집은 계속 가능합니다.':'공동 여행을 다시 시작할까요? 기존 종료일 설정은 해제됩니다.'))return;b.disabled=true;try{await completionRpc(action,action==='end-date'?{end:content.querySelector('#completion-date').value}:{});await refresh(true);say('여행 상태를 저장했어요.');}catch{say('여행 상태를 저장하지 못했어요.');}finally{b.disabled=false;}});
     content.querySelector('#trip-report').onclick = () => window.travelReport({rpc,view,day,expenses:expenseData,say});
+    if (view.owner && !view.room && window.travelBulkInvite) window.travelBulkInvite.mount(content.querySelector('#bulk-invite-trip'),{
+      title:view.title,load:async()=>window.travelBulkInvite.info(view.title,tripPeriod,view.items),
+      create:async label=>{const r=await rpc('invite',{label,multi_use:true});const url=new URL('shared.html',location.href);url.hash='invite='+encodeURIComponent(r.token);return {url:url.href,token:r.token};},
+      revoke:async label=>{await rpc('revoke',{label});}
+    });
     if (view.owner && !view.room && window.travelMemberInvite) window.travelMemberInvite.mount(content.querySelector('#member-invite-trip'), {
       api: app, accountId: memberId, scope: 'trip', id: active, title: view.title,
       createLink: async label => { const result = await rpc('invite', { label }); const link = new URL('shared.html', location.href); link.hash = 'invite=' + encodeURIComponent(result.token); return link.href; },
-      // v0.6.66: 함께 여행 전용 앱 내부 초대(모임 초대 기능과 분리된 travel_trip_direct_invite)
+      // v0.6.67: 함께 여행 전용 앱 내부 초대(모임 초대 기능과 분리된 travel_trip_direct_invite)
       directInvite: target => tripDirect('invite', { trip: active, target }),
       sentTargets: async () => (await tripDirect('sent', { trip: active }))?.targets || [],
       cancelInvite: target => tripDirect('cancel', { trip: active, target }),
@@ -271,7 +276,7 @@
     } finally {if(sequence===refreshSequence)refreshReading=false;}
   }
 
-  // v0.6.66: 함께 여행 앱 내부 초대(받은 초대 → 참여하기/거절). 서버 함수가 없으면 조용히 숨긴다.
+  // v0.6.67: 함께 여행 앱 내부 초대(받은 초대 → 참여하기/거절). 서버 함수가 없으면 조용히 숨긴다.
   async function tripDirect(action, fields = {}) {
     const { data, error } = await app.rpc('travel_trip_direct_invite', { input: { action, ...fields } });
     if (error) throw error;

@@ -220,7 +220,7 @@
     const area = document.querySelector('#group-room-details');
     const opened = new Set([...area.querySelectorAll('details[open]')].map(detail => detail.id));
     const open = id => opened.has(id) ? ' open' : '';
-    const inviteMembers = view.owner ? '<section class="group-section" id="group-member-search" tabindex="-1"><h2>이 모임에 초대</h2><div id="member-invite-group-search" hidden></div>' +
+    const inviteMembers = view.owner ? '<section class="group-section" id="group-member-search" tabindex="-1"><h2>이 모임에 초대</h2><div id="bulk-invite-group"></div><div id="member-invite-group-search" hidden></div>' +
       '<p class="mi-or">회원이 아니거나 이름을 모를 때는 초대 링크를 만들어 보내세요.</p>' + actionForm('invite',field('초대할 사람 이름','label',40),'초대 링크 만들기') + '<div id="group-share-result" class="group-share-result" hidden></div>' +
       '<details id="group-direct-only"' + open('group-direct-only') + '><summary>문자 없이 앱 알림으로만 초대</summary>' +
       actionForm('direct-search', '<label>성명 또는 닉네임<input name="query" minlength="2" maxlength="40" required></label>', '검색') +
@@ -239,6 +239,11 @@
         : actionForm('leave','','모임 나가기')) + '</section>'+'</div></details></div>'+inviteMembers+(chosen?.completed?'<p class="muted">여행 완료 · 보관 중 (정산과 기록은 계속 이용할 수 있어요)</p>':'')+shortcuts+(other.length?'<details><summary>다른 공동 여행</summary>'+other.map(t=>'<a class="btn line" href="shared.html?trip='+encodeURIComponent(t.id)+'">'+escape(t.title)+'</a>').join('')+'</details>':'');
     area.insertAdjacentHTML('afterbegin','<div class="between"><span class="muted">'+(view.completion?.completed_at?'모임 완료 · 보관 중':'진행 중인 모임')+'</span>'+(view.completion?.owner?'<button type="button" class="btn line" data-group-completion="'+(view.completion.completed_at?'reopen':'finish')+'">'+(view.completion.completed_at?'모임 다시 시작':'모임 마무리')+'</button>':'')+'</div>');
     const finish=area.querySelector('[data-group-completion]');if(finish)finish.onclick=async()=>{const action=finish.dataset.groupCompletion;if(!confirm(action==='finish'?'모임을 보관함으로 이동할까요? 모든 기록과 회원은 유지됩니다.':'모임을 다시 시작할까요?'))return;finish.disabled=true;try{await groupCompletion(action);if(action==='finish')location.assign('groups.html');else await refreshRoom(true);}catch{say('모임 상태를 저장하지 못했어요.',true);}finally{finish.disabled=false;}};
+    if(view.owner&&window.travelBulkInvite)window.travelBulkInvite.mount(area.querySelector('#bulk-invite-group'),{
+      title:view.title,load:async()=>{if(!chosen)return window.travelBulkInvite.info('',null,[]);const [d,p]=await Promise.all([api.rpc('travel_shared_action',{input:{action:'get',trip:chosen.id}}),api.rpc('travel_trip_period',{input:{action:'get',trip:chosen.id}})]);if(d.error||p.error)throw Error('load');return window.travelBulkInvite.info(d.data.title,p.data,d.data.items);},
+      create:async label=>{const r=await rpc('invite',{label,multi_use:true});const url=new URL('groups.html',location.href);url.hash='invite='+encodeURIComponent(r.token);return {url:url.href,token:r.token};},
+      revoke:async(label,token)=>{await rpc('revoke',{token});}
+    });
     if (view.owner && window.travelMemberInvite) window.travelMemberInvite.mount(area.querySelector('#member-invite-group-search'), {
       api, accountId: memberId, scope: 'group', id: room, title: view.title,
       createLink: async label => { const result = await rpc('invite', { label }); const link = new URL('groups.html', location.href); link.hash = 'invite=' + encodeURIComponent(result.token); return link.href; },
@@ -254,7 +259,7 @@
   async function refreshRoom(force = false) {
     const details = document.querySelector('#group-room-details');
     if (!details || (!force && (roomReading || busy || window.travelMenuSwipe?.dragging?.() || details.contains(document.activeElement) ||
-      details.querySelector('form[data-dirty],#group-share-result:not([hidden]),#group-direct-only[open],.member-invite[data-active]')))) return;
+      details.querySelector('form[data-dirty],#group-share-result:not([hidden]),#group-direct-only[open],.member-invite[data-active],.bulk-invite[open]')))) return;
     const request = ++roomRead;
     roomReading = true;
     try {
