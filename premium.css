@@ -359,3 +359,5 @@ html[data-theme="dark"] .member-invite .mi-sent{background:#21402E;color:#CDEFD7
 .trip-invite-card{display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--page)}
 .trip-invite-text{display:grid;gap:2px;min-width:0}.trip-invite-text strong{font-size:16px;word-break:keep-all}.trip-invite-text small{color:var(--muted);font-size:13px}
 .trip-invite-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.trip-invite-actions .btn{min-height:46px}
+
+.bulk-invite{border:1px solid var(--line,#d1dcd5);border-radius:16px;padding:12px;margin:10px 0}.bulk-invite summary{font-weight:700;cursor:pointer}.bulk-body,.bulk-body [data-bulk-editor]{display:grid;gap:10px;margin-top:10px}.bulk-body label{display:grid;gap:5px}.bulk-mode{display:flex;gap:12px;flex-wrap:wrap}.bulk-mode label{display:flex;align-items:center;gap:6px}.bulk-mode input{width:18px;height:18px;min-height:0}.bulk-body textarea{width:100%;resize:vertical}.bulk-kakao{background:#fee500!important;color:#241d1d!important;border:1px solid #e5ce00!important}.bulk-body button:disabled{opacity:.5}
