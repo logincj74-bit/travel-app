@@ -2,6 +2,8 @@
 
 기준 main: 0a08a233052df80da7315890323c84b856137f06 (v0.6.54). 개발 브랜치 premium-v0.6.55. **main 병합과 운영 배포, 서버 SQL 적용은 ChatGPT 담당.**
 
+> **상태 갱신 (v0.6.57 작업 중, 2026-12-08):** ChatGPT가 이 SQL을 운영 Supabase(`uuyqhqeautyfveprfjxb`)에 migration `invite_member_sms_v0655`로 적용했고 v0.6.56과 함께 정식 배포했다(인계 문서 기준). 아래 "운영 미적용" 표현은 작성 당시 상태다. 같은 SQL을 다시 적용하지 않는다.
+
 ## 변경
 - 새 파일 `member-invite.js`. 검색 → 회원 선택 → 초대 링크 생성 → 문자 앱 열기 순서로 동작한다.
   - 실명·닉네임 검색(정확히 일치)과 전화번호 검색(하이픈 유무 정규화)을 지원한다.
@@ -23,7 +25,7 @@
 - `premium.css`: 패널 스타일과 다크 모드. 버전 v0.6.55로 올리고 sw.js 캐시 목록에 `member-invite.js`를 추가했다. 아이콘은 v0.6.47 그대로.
 - 문서: README 사용 설명 절, `db-drafts/SERVER-CHANGES.md`.
 
-## 서버 변경 (작성만 함, 운영 미적용)
+## 서버 변경 (작성 당시 운영 미적용 → 이후 ChatGPT가 `invite_member_sms_v0655`로 적용)
 - SQL: `db-drafts/invite-member-sms.sql`. Claude는 운영 Supabase에 아무것도 실행하지 않았다.
 - 바뀌는 것
   - `travel_shared.directory.sms_invitable boolean not null default false` 추가. 기존 행은 false이고 값을 지우거나 바꾸지 않는다.

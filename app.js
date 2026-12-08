@@ -199,7 +199,7 @@
     plane: '<path d="M2 16l20-8-8 14-2-6z"/><path d="M12 16l10-8"/>'
   };
   const svg = (k, s) => `<svg width="${s || 24}" height="${s || 24}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[k]}</svg>`;
-  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.56#${k}"></use></svg>`;
+  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.57#${k}"></use></svg>`;
   const menus = [['home', '홈'], ['trip', '내 여행'], ['kit', '생존 키트'], ['money', '경비'], ['diary', '세줄일기'], ['my', '마이']];
   function tabs(active) {
     return `<nav class="tabs" aria-label="메뉴">${menus.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}" ${k === active ? 'aria-current="page"' : ''}><span class="tab-art">${art(k,29)}</span><span class="tab-label">${l}</span></a>`).join('')}</nav>`;
@@ -219,6 +219,7 @@
 
   let memberSession = false;
   let authReady = false;
+  let operatorCheckedAt = 0;
   let authEpoch = 0;
   let operatorAccess = false;
   // v0.6.54: 내 여행 하위 메뉴 (나의 여행 · 함께 여행 · 길동무). 길동무와 함께 여행은 내 여행 아래로 모았다.
@@ -254,7 +255,7 @@
   function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
   function vWelcome() {
     return `<div class="welcome"><div class="photo-stage welcome-stage" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div>
-      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.56" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}</div></section></div></div>`;
+      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.57" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}</div></section></div></div>`;
   }
 
   function stepHead(step, back) {
@@ -652,7 +653,7 @@
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.56 · 개인 여행 데이터는 이 기기에 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.57 · 개인 여행 데이터는 이 기기에 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -774,7 +775,7 @@
     authEpoch++;
     const changed=memberSession || !authReady;
     diary.mount(null);
-    memberSession=false; authReady=true; accountId=null; operatorAccess=false; inviteCount=0;
+    memberSession=false; authReady=true; accountId=null; operatorAccess=false; inviteCount=0; operatorCheckedAt=0;
     sharedNow=null; sharedNowAt=0; sharedNowOwner=null;
     store={trips:[],currentId:null}; viewingArchive=null; draft=null;
     document.querySelector('.sheet-bg')?.remove();
@@ -803,9 +804,14 @@
         if(!(firstSession && requested!=='/welcome' && Object.hasOwn(routes, requested)))history.replaceState(history.state,'','#/home');
         render();
       }
-      const status=await client.rpc('travel_operator',{action:'status'});
-      if(epoch!==authEpoch || accountId!==user.id)return;
-      operatorAccess=!status.error && status.data?.operator===true;
+      authReady=true; // also confirms a session that was shown optimistically at start-up
+      // operator status only decides whether the 운영 link shows (the server checks every operator action),
+      // so it is re-read every 5 minutes or on a new session instead of on every 15-second check.
+      if(changed||Date.now()-operatorCheckedAt>300000){
+        const status=await client.rpc('travel_operator',{action:'status'});
+        if(epoch!==authEpoch || accountId!==user.id)return;
+        operatorAccess=!status.error && status.data?.operator===true;operatorCheckedAt=Date.now();
+      }
       const operatorLink=$app.querySelector('[data-operator-link]');if(operatorLink)operatorLink.hidden=!operatorAccess;
       // Legacy records lack an owner. Only the verified operator may explicitly claim them.
       if(operatorAccess && !localStorage.getItem(accountKey()) && !localStorage.getItem(LEGACY_KEY+':migration-reviewed:'+accountId) && localStorage.getItem(LEGACY_KEY)){
@@ -1262,7 +1268,11 @@
   }
 
   let lastRoute = '';
+  let enterFromSwipe=window.travelMenuSwipe.takeRemembered(); // arrived from 함께 여행·길동무 by swipe
+  let renderDeferred=0;
   function render() {
+    // A background render (auth check, photo config) must not replace the body under a finger mid-swipe.
+    if(window.travelMenuSwipe.dragging()&&!window.travelMenuSwipe.handingOff()){clearTimeout(renderDeferred);renderDeferred=setTimeout(render,120);return;}
     if(memberSession)reconcileTrips();
     const route = currentRoute(), changed=route!==lastRoute;
     const direction=swipeDirection;swipeDirection=0;
@@ -1313,11 +1323,17 @@
       document.querySelector('.sheet-bg')?.remove();
       window.scrollTo({top:0,left:0,behavior:'instant'});
       const body=$app.querySelector(':scope > .screen:last-of-type');
-      if(body&&lastRoute&&body.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      const entering=direction||enterFromSwipe;enterFromSwipe=0;
+      if(window.travelMenuSwipe.handingOff()){
+        // the swipe module slides this body in together with the outgoing one
+      }else if(entering){
+        // After a swipe the new menu continues the motion from the side the finger came from.
+        window.travelMenuSwipe.enter(Array.from($app.querySelectorAll(':scope > .screen')),entering);
+      }else if(body&&lastRoute&&body.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
         // Only menu content moves; the photograph and fixed navigation stay static.
         const targets=Array.from(body.children).filter(node=>!node.matches('.photo-stage'));
         // Avoid dozens of simultaneous animations on long travel lists.
-        for(const node of (direction&&!body.querySelector('.photo-stage')?[body]:targets.slice(0,1)))node.animate(direction?[{opacity:.96,transform:'translateX('+(direction*12)+'px)'},{opacity:1,transform:'translateX(0)'}]:[{opacity:.94},{opacity:1}],{duration:direction?160:120,easing:'cubic-bezier(.2,.7,.3,1)'});
+        for(const node of targets.slice(0,1))node.animate([{opacity:.94},{opacity:1}],{duration:120,easing:'cubic-bezier(.2,.7,.3,1)'});
       }
       lastRoute=route;
     }
@@ -1336,9 +1352,12 @@
   }
 
 
+  // v0.6.57: the page body (not the top bar, tabs or fixed background) follows the finger.
   window.travelMenuSwipe.mount($app,{
     enabled:()=>!!memberSession,
     index:()=>{const route=currentRoute();return route==='/welcome'?0:route==='/apps'?2:['/archive','/trash'].includes(route)?5:menus.findIndex(([key])=>'/'+key===route);},
+    surface:()=>Array.from($app.querySelectorAll(':scope > .screen')),handoff:true,
+    label:next=>menus[next]?.[1]||'',
     navigate:(next,direction)=>{swipeDirection=direction;const key=menus[next][0];go(key==='home'?'#'+homeRoute():'#/'+key);}
   });
 
@@ -1347,6 +1366,17 @@
   window.addEventListener('hashchange', () => {
     if (currentRoute() !== lastRoute) locationChanged();
   });
+  // v0.6.57: a device that already holds a signed-in session shows the member screen at once from its own
+  // local data, instead of flashing the guest welcome page until the server check returns. The server check
+  // (refreshInviteCount → getUser) still runs and signs out exactly as before when it fails.
+  (function optimisticMember(){
+    try{
+      const stored=JSON.parse(localStorage.getItem('travel-account-v3'));
+      const user=stored?.user;
+      if(!user?.id||user.is_anonymous||!stored.refresh_token||memberSession)return;
+      accountId=user.id;memberSession=true;store=load();diary=makeDiary(accountId);
+    }catch{}
+  })();
   window.travelWelcomePhotos.load().then(config=>{welcomeConfig=config;welcomeChoice=null;homeChoice=null;preloadPhoto(seasonalPhoto(memberSession?'home':'welcome'));render();checkAuth();});
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {

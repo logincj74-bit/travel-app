@@ -249,7 +249,7 @@
 
   async function refreshRoom(force = false) {
     const details = document.querySelector('#group-room-details');
-    if (!details || (!force && (roomReading || busy || details.contains(document.activeElement) ||
+    if (!details || (!force && (roomReading || busy || window.travelMenuSwipe?.dragging?.() || details.contains(document.activeElement) ||
       details.querySelector('form[data-dirty],#group-share-result:not([hidden]),#group-member-search[open],.member-invite[data-active]')))) return;
     const request = ++roomRead;
     roomReading = true;
@@ -263,7 +263,7 @@
       let completionStates={};try{const {data,error}=await api.rpc('travel_trip_completion',{input:{action:'list'}});if(!error)completionStates=data||{};}catch{}
       view={...view,completion,trips:view.trips.map(t=>({...t,completed:!!completionStates[t.id]?.completed_at||!!(completionStates[t.id]?.planned_end&&completionStates[t.id].planned_end<new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date()))}))};
       const signature = JSON.stringify([view,workspaceState]);
-      if (force || (lastRoom !== signature && !details.contains(document.activeElement) && !busy && !details.querySelector('form[data-dirty]'))) {
+      if (force || (lastRoom !== signature && !window.travelMenuSwipe?.dragging?.() && !details.contains(document.activeElement) && !busy && !details.querySelector('form[data-dirty]'))) {
         renderDetails(view);
         lastRoom = signature;
       }
