@@ -2,6 +2,7 @@
   'use strict';
   const api = window.travelAuth;
   const places = window.travelPlaces;
+  let memberId;
   let roomTrips = [];
   let workspace;
   let workspaceState='loading';
@@ -238,7 +239,7 @@
     area.insertAdjacentHTML('afterbegin','<div class="between"><span class="muted">'+(view.completion?.completed_at?'모임 완료 · 보관 중':'진행 중인 모임')+'</span>'+(view.completion?.owner?'<button type="button" class="btn line" data-group-completion="'+(view.completion.completed_at?'reopen':'finish')+'">'+(view.completion.completed_at?'모임 다시 시작':'모임 마무리')+'</button>':'')+'</div>');
     const finish=area.querySelector('[data-group-completion]');if(finish)finish.onclick=async()=>{const action=finish.dataset.groupCompletion;if(!confirm(action==='finish'?'모임을 보관함으로 이동할까요? 모든 기록과 회원은 유지됩니다.':'모임을 다시 시작할까요?'))return;finish.disabled=true;try{await groupCompletion(action);if(action==='finish')location.assign('groups.html');else await refreshRoom(true);}catch{say('모임 상태를 저장하지 못했어요.',true);}finally{finish.disabled=false;}};
     if (view.owner && window.travelMemberInvite) for (const slot of ['#member-invite-group-search', '#member-invite-group-manage']) window.travelMemberInvite.mount(area.querySelector(slot), {
-      api, scope: 'group', id: room, title: view.title,
+      api, accountId: memberId, scope: 'group', id: room, title: view.title,
       createLink: async label => { const result = await rpc('invite', { label }); const link = new URL('groups.html', location.href); link.hash = 'invite=' + encodeURIComponent(result.token); return link.href; },
       directInvite: target => directory('invite', { target }),
     });
@@ -760,6 +761,7 @@
       say('');
       return;
     }
+    memberId = data.user.id;
     say('');
     if (invite) {
       content.innerHTML = '<section><h2>모임에 초대받았어요</h2><p>모임장이 승인하면 대화와 모임 여행을 볼 수 있어요.</p>' +

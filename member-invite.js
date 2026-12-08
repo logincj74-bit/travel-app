@@ -15,12 +15,15 @@ const canPaste = () => !!(navigator.clipboard && typeof navigator.clipboard.read
 const pretty = digits => String(digits || '').replace(/^(\d{3})(\d{4})(\d{4})$/, '$1-$2-$3');
 const phoneIn = text => { const m = String(text || '').match(/(?:\+?82[\s.-]*)?0?1[016789][\s.-]*\d{3,4}[\s.-]*\d{4}/); return m ? localPhone(m[0].replace(/^\+?82[\s.-]*(?=1)/, '82')) : localPhone(text); };
 const KNOWN_KEY = 'travel-invite-known-phones-v1';
-const known = {
-  all() { try { const v = JSON.parse(localStorage.getItem(KNOWN_KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } },
-  get(id) { return localPhone(this.all()[id]); },
-  set(id, phone) { try { const all = this.all(); delete all[id]; all[id] = phone; const keys = Object.keys(all); for (const k of keys.slice(0, Math.max(0, keys.length - 300))) delete all[k]; localStorage.setItem(KNOWN_KEY, JSON.stringify(all)); } catch {} },
-  del(id) { try { const all = this.all(); delete all[id]; localStorage.setItem(KNOWN_KEY, JSON.stringify(all)); } catch {} },
-};
+function knownFor(accountId) {
+  const key = typeof accountId === 'string' && accountId ? KNOWN_KEY + ':' + accountId : null;
+  return {
+    all() { try { const v = JSON.parse(key ? localStorage.getItem(key) || '{}' : '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } },
+    get(id) { return localPhone(this.all()[id]); },
+    set(id, phone) { if (!key) return; try { const all = this.all(); delete all[id]; all[id] = phone; const keys = Object.keys(all); for (const k of keys.slice(0, Math.max(0, keys.length - 300))) delete all[k]; localStorage.setItem(key, JSON.stringify(all)); } catch {} },
+    del(id) { if (!key) return; try { const all = this.all(); delete all[id]; localStorage.setItem(key, JSON.stringify(all)); } catch {} },
+  };
+}
 async function pickContact() {
   const list = await navigator.contacts.select(['name', 'tel'], { multiple: false });
   const c = list && list[0];
@@ -54,7 +57,8 @@ async function copyText(text) {
 function mount(host, options) {
   if (!host) return;
   if (unavailable) { host.hidden = true; host.innerHTML = ''; return; }
-  const key = options.scope + ':' + options.id + ':' + (host.id || '');
+  const known = knownFor(options.accountId);
+  const key = (options.accountId || '') + ':' + options.scope + ':' + options.id + ':' + (host.id || '');
   const state = states.get(key) || { by: 'name', query: '', people: null, note: '', selected: null, links: {}, phones: {}, guest: '', busy: {}, failed: {}, waiting: null, src: {}, match: {} };
   states.set(key, state);
   host.hidden = false;
@@ -285,6 +289,8 @@ function mount(host, options) {
     try {
       const data = await call('travel_invite_member_search', { by: state.by, query });
       if (data?.limited) { state.people = null; status('검색 횟수가 많아요. 1분 뒤 다시 시도해 주세요.', 'error'); render(); return; }
+      // Never reuse a server-provided number from an earlier search; the server must check current consent.
+      for (const k of Object.keys(state.src)) if (state.src[k] === 'server') { delete state.phones[k]; delete state.src[k]; }
       state.people = Array.isArray(data?.people) ? data.people : [];
       state.selected = null; state.waiting = null;
       state.note = state.people.length > 1 ? state.people.length + '명을 찾았어요. 초대할 회원을 선택하세요.' : '';
