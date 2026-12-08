@@ -33,7 +33,7 @@ function unsaved(scope){
 }
 
 let handing=false,busy=0; // busy: a finger is dragging a page sideways (background refreshes wait)
-function mount(root,{index,navigate,count=6,enabled=()=>true,surface,label=()=>'',canLeave,handoff=false}={}){
+function mount(root,{index,navigate,count=6,enabled=()=>true,surface,label=()=>'',canLeave,handoff=false,historyBack}={}){
  root.classList.add('menu-swipe-root');
  const parts=()=>{const s=surface?surface():null;return (Array.isArray(s)?s:s?[s]:[root]).filter(Boolean);};
  const leaveOk=()=>canLeave?canLeave():!unsaved(root);
@@ -141,6 +141,7 @@ function mount(root,{index,navigate,count=6,enabled=()=>true,surface,label=()=>'
   if(!s.allowed||!(Math.abs(x)>=s.commitAt&&Math.sign(v||x)===Math.sign(x)||flick)||window.getSelection()?.toString()){settleBack(s);return;}
   if(e.cancelable)e.preventDefault();
   if(peek){peek.style.opacity='0';peek.classList.remove('ready');}
+  if(historyBack?.(dir)){clear(s.els);return;}
   if(reduce()){clear(s.els);navigate(next,dir);return;}
   const target=-dir*s.width,remaining=Math.abs(target-s.shown);
   if(handoff){
