@@ -6,4 +6,5 @@
 - 버전 0.6.68: sw.js VERSION, 각 HTML의 ?v=, trip-subnav.js, app.js 버전 표기, 테스트 기대값.
 - 검증: tests/release-0.6.13.mjs 60 PASS(신규 1개), 기능 10/10, 스와이프 38/38, Playwright 에뮬레이션(iPhone 15 Pro·Pixel 7, 라이트·다크) 길동무 목록·함께 여행 휴지통 진입, 페이지 오류 0.
 - 미검증: 실제 iPhone·Android 기기.
+- PR: https://github.com/logincj74-bit/travel-app/pull/49
 - 롤백: 병합 커밋 revert(데이터·서버 영향 없음).
