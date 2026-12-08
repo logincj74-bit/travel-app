@@ -52,3 +52,22 @@ small { line-height: 1.55; }
 :root[data-theme="dark"] .account-consent { border-color: #3d4a43; }
 
 .account-check input[type=radio]{width:20px;min-height:0;height:20px;margin:.2rem 0 0;flex:none;accent-color:var(--accent,#234b37)}
+/* v0.6.71 이용약관 · 개인정보 처리방침 · 가입 동의 */
+.policy section ul{margin:0;padding-left:1.15rem;display:grid;gap:.35rem;line-height:1.6}
+.policy section p{margin:.2rem 0}
+.policy-meta{font-size:.9rem;color:#58675c}
+.policy-table{display:grid;gap:.5rem}
+.policy-table>div{display:grid;gap:.2rem;padding:.6rem .7rem;border:1px solid #d6dcd1;border-radius:.65rem;background:#fff}
+.policy-table b{font-size:.92rem}.policy-table span{line-height:1.55;overflow-wrap:anywhere}
+.account-terms{display:grid;gap:.45rem;border:1px solid #d6dcd1;border-radius:.8rem;padding:.75rem}
+.account-terms legend{font-weight:700;padding:0 .3rem}
+.account-terms .account-check{display:flex;gap:.55rem;align-items:flex-start;line-height:1.5}
+.account-terms .account-check input{width:1.3rem;min-height:1.3rem;flex:0 0 auto;margin-top:.15rem}
+.account-terms .terms-all{font-weight:700;padding-bottom:.4rem;border-bottom:1px solid #d6dcd1}
+.account-terms .terms-summary{font-size:.86rem;color:#58675c;margin:0 0 0 1.85rem;line-height:1.55}
+.account-policy-links{display:flex;gap:1rem;justify-content:center;font-size:.9rem;margin-top:1rem}
+.account-withdraw-local{display:flex;gap:.55rem;align-items:flex-start;line-height:1.5}
+.account-withdraw-local input{width:1.3rem;min-height:1.3rem;flex:0 0 auto;margin-top:.15rem}
+:root[data-theme="dark"] .policy-meta,:root[data-theme="dark"] .account-terms .terms-summary{color:#B9C6BA}
+:root[data-theme="dark"] .policy-table>div{background:#1F2823;border-color:#3B4940}
+:root[data-theme="dark"] .account-terms,:root[data-theme="dark"] .account-terms .terms-all{border-color:#3B4940}

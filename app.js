@@ -199,7 +199,7 @@
     plane: '<path d="M2 16l20-8-8 14-2-6z"/><path d="M12 16l10-8"/>'
   };
   const svg = (k, s) => `<svg width="${s || 24}" height="${s || 24}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[k]}</svg>`;
-  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.70#${k}"></use></svg>`;
+  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.71#${k}"></use></svg>`;
   const menus = [['home', '홈'], ['trip', '내 여행'], ['kit', '생존 키트'], ['money', '경비'], ['diary', '세줄일기'], ['my', '마이']];
   function tabs(active) {
     return `<nav class="tabs" aria-label="메뉴">${menus.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}" ${k === active ? 'aria-current="page"' : ''}><span class="tab-art">${art(k,29)}</span><span class="tab-label">${l}</span></a>`).join('')}</nav>`;
@@ -258,7 +258,7 @@
   function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
   function vWelcome() {
     return `<div class="welcome"><div class="photo-stage welcome-stage" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div>
-      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.70" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}</div></section></div></div>`;
+      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.71" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}<p class="welcome-policy"><a href="terms.html">이용약관</a> · <a href="privacy.html"><b>개인정보 처리방침</b></a></p></div></section></div></div>`;
   }
 
   function stepHead(step, back) {
@@ -656,8 +656,10 @@
           <button class="item" data-act="backup"><span class="grow"><span class="title">데이터 내보내기</span><span class="sub" style="font-size:12px">휴대폰을 바꿀 때 쓰는 백업 파일</span></span></button>
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
+          <a class="item" href="terms.html"><span class="grow"><span class="title">이용약관</span></span></a>
+          <a class="item" href="privacy.html"><span class="grow"><span class="title">개인정보 처리방침</span><span class="sub" style="font-size:12px">수집 항목 · 보관 기간 · 이 기기에만 저장되는 기록</span></span></a>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.70 · 개인 여행 데이터는 이 기기에 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.71 · 개인 여행 데이터는 이 기기에 저장돼요</p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -835,7 +837,7 @@
     authEpoch++;
     const changed=memberSession || !authReady;
     diary.mount(null);
-    memberSession=false; authReady=true; accountId=null; operatorAccess=false; inviteCount=0; tripInviteCount=0; operatorCheckedAt=0; inviteConsentAsked=false;
+    memberSession=false; authReady=true; accountId=null; operatorAccess=false; inviteCount=0; tripInviteCount=0; operatorCheckedAt=0; inviteConsentAsked=false; termsAsked=false;
     sharedNow=null; sharedNowAt=0; sharedNowOwner=null; pastServer=null; pastOwner=null; pastAt=0; pastEpoch++;
     store={trips:[],currentId:null}; viewingArchive=null; draft=null;
     document.querySelector('.sheet-bg')?.remove();
@@ -857,7 +859,7 @@
       const changed=!memberSession || accountId!==user.id;
       const firstSession=!memberSession && accountId===null;
       if(changed){
-        accountId=user.id; memberSession=true; authReady=true; operatorAccess=false;
+        accountId=user.id; memberSession=true; authReady=true; operatorAccess=false; termsAsked=false;
         store=load(); viewingArchive=null; draft=null;
         diary=makeDiary(accountId);
         const requested=location.hash.slice(1);
@@ -886,6 +888,7 @@
       if(epoch===authEpoch && accountId===user.id){inviteCount=!result.error&&Array.isArray(result.data)?result.data.length:0;
         tripInviteCount=!tripResult.error&&Array.isArray(tripResult.data)?tripResult.data.length:0;showInviteCount();showMemberSession();void refreshSharedNow(client,epoch,user.id);}
       if(epoch===authEpoch && accountId===user.id)void askInviteConsent(client,epoch,user.id);
+      if(epoch===authEpoch && accountId===user.id)askTerms(client,epoch,user);
     }catch{clearMember();}
     finally{inviteRequest=false;}
   }
@@ -925,6 +928,36 @@
         if(r.error||r.data?.answered!==true){bg.querySelectorAll('button').forEach(x=>x.disabled=false);toast('초대 설정을 저장하지 못했어요. 다시 선택해 주세요');return;}
         bg.remove();
         toast(yes?'회원 검색·문자 초대에 동의했어요':'문자 초대에 동의하지 않았어요. 마이에서 언제든 바꿀 수 있어요');
+      });
+    };
+    open();
+  }
+  // v0.6.71: 이용약관·개인정보 처리방침 시행 안내. 동의한 판이 지금 판과 다른 회원(기존 회원)에게 한 번 묻고, 계정 정보에 판과 시각을 남긴다.
+  const TERMS_VERSION='2026-12';
+  let termsAsked=false;
+  function askTerms(client,epoch,user){
+    if(termsAsked||user?.user_metadata?.travel_terms_version===TERMS_VERSION)return;
+    termsAsked=true;
+    const uid=user.id;
+    const open=()=>{
+      if(epoch!==authEpoch||accountId!==uid||!memberSession)return;
+      if(document.querySelector('.sheet-bg')||location.hash==='#/welcome'||document.hidden){setTimeout(open,4000);return;}
+      const bg=document.createElement('div');bg.className='sheet-bg';
+      bg.innerHTML=`<div class="sheet consent-sheet" role="dialog" aria-modal="true" aria-labelledby="terms-title" tabindex="-1">
+        <h2 id="terms-title">이용약관 · 개인정보 처리방침 안내</h2>
+        <p>이청(以聽) Trip의 이용약관과 개인정보 처리방침을 마련했어요. 수집하는 정보, 보관 기간, 이 기기에만 저장되는 기록, 문자 초대 번호 사용 방식을 정리했어요.</p>
+        <div class="grid2 terms-links"><a class="btn line" href="terms.html">이용약관</a><a class="btn line" href="privacy.html">처리방침</a></div>
+        <p class="small muted">동의하지 않으면 마이 › 로그인 · 내 계정에서 언제든 탈퇴할 수 있어요.</p>
+        <div class="grid2"><a class="btn ghost" href="account.html">내 계정 보기</a><button type="button" class="btn primary" data-terms-agree>동의하고 계속하기</button></div>
+      </div>`;
+      document.body.appendChild(bg);bg.querySelector('.consent-sheet').focus();
+      bg.addEventListener('click',async e=>{
+        const b=e.target.closest('[data-terms-agree]');if(!b)return;
+        b.disabled=true;
+        let r;try{r=await client.auth.updateUser({data:{travel_terms_version:TERMS_VERSION,travel_terms_agreed_at:new Date().toISOString()}});}catch{r={error:true};}
+        if(epoch!==authEpoch||accountId!==uid){bg.remove();return;}
+        if(r.error){b.disabled=false;toast('동의를 저장하지 못했어요. 다시 눌러 주세요');return;}
+        bg.remove();toast('이용약관과 개인정보 처리방침에 동의했어요');
       });
     };
     open();

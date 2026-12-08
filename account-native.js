@@ -33,6 +33,18 @@
   // Explicit answers; neither option is preselected for new accounts.
   const inviteChoice = () => '<fieldset class="account-consent"><legend>회원 검색 허용 · 반드시 선택</legend><p class="account-hint">다른 회원이 내 이름·닉네임·전화번호로 검색하여 앱 초대를 보낼 수 있어요.</p><label class="account-check"><input type="radio" name="search_choice" value="yes" required>허용합니다</label><label class="account-check"><input type="radio" name="search_choice" value="no" required>허용하지 않습니다</label></fieldset>' +
     '<fieldset class="account-consent"><legend>문자 초대 설정 · 반드시 선택</legend><p class="account-hint">회원 검색을 허용한 경우, 나를 초대하는 여행장·모임장의 문자 앱 받는 사람에 가입 시 등록한 휴대폰 번호가 자동으로 들어가요. 초대자가 문자 앱에서 번호를 볼 수 있어요. 초대 목적으로만 사용하며 언제든 철회할 수 있어요.</p><label class="account-check"><input type="radio" name="sms_choice" value="yes" required>동의합니다</label><label class="account-check"><input type="radio" name="sms_choice" value="no" required>동의하지 않습니다</label><p class="account-hint">동의하지 않아도 가입과 앱 이용이 가능해요. 회원 검색을 허용하면 앱 내부 초대를 받을 수 있어요.</p></fieldset>';
+  // v0.6.71: 이용약관·개인정보 처리방침 필수 동의(만 14세 이상 포함). 동의한 판(version)과 시각은 계정 정보에 남긴다.
+  const TERMS_VERSION = '2026-12';
+  const termsFields = () => '<fieldset class="account-terms"><legend>약관 동의</legend>' +
+    '<label class="account-check terms-all"><input type="checkbox" data-terms-all><span>아래 내용에 모두 동의합니다</span></label>' +
+    '<label class="account-check"><input type="checkbox" name="age14" value="yes" data-terms-item required><span>(필수) 만 14세 이상입니다</span></label>' +
+    '<label class="account-check"><input type="checkbox" name="terms" value="yes" data-terms-item required><span>(필수) <a href="terms.html" target="_blank" rel="noopener">이용약관</a>에 동의합니다</span></label>' +
+    '<label class="account-check"><input type="checkbox" name="privacy" value="yes" data-terms-item required><span>(필수) <a href="privacy.html" target="_blank" rel="noopener">개인정보 수집·이용</a>에 동의합니다</span></label>' +
+    '<p class="terms-summary">수집 항목: 성명, 휴대폰 번호, 이메일, 비밀번호 · 목적: 회원 확인, 함께 여행·모임 참여와 초대 · 보유: 탈퇴 시까지 · 동의하지 않으면 가입할 수 없어요.</p></fieldset>';
+  function readTerms(data) {
+    if (!['age14', 'terms', 'privacy'].every(key => data.get(key) === 'yes')) throw new Error('만 14세 이상 확인과 이용약관·개인정보 수집·이용에 모두 동의해야 가입할 수 있어요.');
+    return { travel_terms_version: TERMS_VERSION, travel_terms_agreed_at: new Date().toISOString() };
+  }
   function readInviteChoice(data) {
     const search=data.get('search_choice'), sms=data.get('sms_choice');
     if(!['yes','no'].includes(search)||!['yes','no'].includes(sms))throw new Error('회원 검색과 문자 초대 동의 여부를 모두 선택해 주세요.');
@@ -91,7 +103,8 @@
         '<small>일정과 일기는 이 기기의 브라우저에 저장돼요.</small><button data-action="signout">로그아웃</button>' +
         '<details><summary>회원탈퇴</summary>' + form('withdraw',
           '<p class="account-hint">계정과 내가 만든 모임·공유 여행이 삭제돼요. 내가 만든 모임의 채팅과 연결 여행도 삭제되며 복구할 수 없어요.</p>' +
-          '<p class="account-hint">다른 사람이 만든 모임에 보낸 메시지와 이 기기에 저장된 개인 여행·일기는 남아요.</p>' +
+          '<p class="account-hint">다른 사람이 만든 모임에 보낸 메시지는 그 모임의 기록으로 남아요.</p>' +
+          '<label class="account-withdraw-local"><input type="checkbox" name="local" value="yes" checked><span>이 기기에 저장된 내 개인 여행·세줄일기·사진도 삭제 (필요하면 먼저 마이 › 데이터 내보내기로 백업하세요)</span></label>' +
           passwordField(false) + '<label>확인 문구로 ‘탈퇴’ 입력<input name="confirmation" autocomplete="off" required></label>',
           '회원탈퇴 확정') + '</details>');
     } else {
@@ -103,7 +116,7 @@
         ? section('회원가입', form('signup',
           '<label>성명<input name="name" autocomplete="name" minlength="2" maxlength="40" required></label>' +
           phoneField + emailField.replace('autocomplete="username"', 'autocomplete="email"') + passwordField(true) +
-          inviteChoice() +
+          inviteChoice() + termsFields() +
           '<p class="account-hint">가입 후 이메일 또는 휴대폰 번호와 같은 비밀번호로 로그인할 수 있어요.</p>', '가입하기'))
         : section('로그인', '<p class="account-hint">이메일 또는 휴대폰 번호를 선택하고 비밀번호를 입력하세요.</p>' +
           selector + form('login', identity + passwordField(false), '로그인'));
@@ -144,6 +157,7 @@
       window.travelHistory.navigate(returnURL(),true);
     },
     async signup(data) {
+      const agreed=readTerms(data);
       const choice=readInviteChoice(data);
       const phone = phoneNumber(data.get('phone'));
       const identity = readIdentity(data);
@@ -151,7 +165,7 @@
       if (name.length < 2) throw new Error('성명을 두 글자 이상 입력해 주세요.');
       const password = data.get('password');
       if (password.length < 8) throw new Error('비밀번호를 8자 이상 입력해 주세요.');
-      const result = await client.auth.signUp({ ...identity, password, options: { data: { travel_signup_phone: phone, travel_real_name: name, travel_searchable: choice.searchable } } });
+      const result = await client.auth.signUp({ ...identity, password, options: { data: { travel_signup_phone: phone, travel_real_name: name, travel_searchable: choice.searchable, ...agreed } } });
       checked(result, '가입할 수 없어요. 이미 가입했다면 로그인해 주세요.');
       if (!result.data.session) throw new Error('가입을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.');
       await loadMember();
@@ -213,13 +227,14 @@
         const detail = await result.error?.context?.json?.().catch(() => null);
         throw new Error(detail?.error || '회원탈퇴를 완료하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
       }
+      const removed = data.get('local') === 'yes' ? await clearDevice(user?.id) : false;
       await client.auth.signOut({ scope: 'local' }).catch(() => {});
       user = null;
       profile = null; smsConsent = null; consentAnswered=false;
       loggedIn = false;
       mode = 'login';
       render();
-      say('회원탈퇴가 완료됐어요.');
+      say(removed ? '회원탈퇴가 완료됐어요. 이 기기에 저장된 개인 기록도 삭제했어요.' : '회원탈퇴가 완료됐어요.');
     },
     async signout() {
       if ('serviceWorker' in navigator && 'PushManager' in window) {
@@ -243,6 +258,18 @@
     }
   };
 
+  // 탈퇴한 계정의 이 기기 기록: 계정 번호가 붙은 브라우저 저장 항목과 세줄일기 데이터베이스.
+  async function clearDevice(id) {
+    if (!/^[0-9a-f-]{36}$/i.test(id || '')) return false;
+    try {
+      for (const key of Object.keys(localStorage)) if (key.includes(id)) localStorage.removeItem(key);
+      for (const key of Object.keys(sessionStorage)) if (key.includes(id)) sessionStorage.removeItem(key);
+    } catch {}
+    try {
+      await new Promise(resolve => { const request = indexedDB.deleteDatabase('travel-diary:' + id); request.onsuccess = request.onerror = request.onblocked = () => resolve(); });
+    } catch {}
+    return true;
+  }
   async function run(action, data) {
     if (busy || !handlers[action]) return;
     busy = true;
@@ -262,6 +289,14 @@
     mode = button.dataset.mode;
     say('');
     render();
+  });
+  panel.addEventListener('change', event => {
+    const box = event.target;
+    const fieldset = box.closest?.('.account-terms');
+    if (!fieldset) return;
+    const items = [...fieldset.querySelectorAll('[data-terms-item]')];
+    if (box.matches('[data-terms-all]')) items.forEach(item => { item.checked = box.checked; });
+    else fieldset.querySelector('[data-terms-all]').checked = items.every(item => item.checked);
   });
   panel.addEventListener('submit', event => {
     event.preventDefault();
