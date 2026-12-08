@@ -1,0 +1,1 @@
+(()=>{'use strict';const main=document.querySelector('main');if(!main)return;const h=window.travelHistory;window.travelMenuSwipe.mount(document.body,{index:()=>1,count:3,label:n=>n===0?'이전 화면':'다음 화면',canNavigate:d=>h.can(d),historyBack:d=>h.step(d),surface:()=>Array.from(main.children).filter(n=>!n.matches('[data-page-nav]')),navigate:()=>false});})();

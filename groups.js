@@ -180,7 +180,7 @@
       '<section id="my-groups-cover" class="premium-landscape premium-group-hero trip-cover-hero"><span class="premium-eyebrow">MY GROUP</span><h2>길동무</h2><p>좋은 사람들과, 더 특별한 여정을.</p>'+groupCoverMarkup(readGroupCover())+'</section><p id="my-groups-cover-status" class="trip-cover-status" role="status" aria-live="polite"></p><section class="group-section"><h2>진행 중인 모임</h2><div id="group-list"></div><div id="group-pending"></div></section>' +
       '<section class="premium-create"><details><summary>＋ 새 모임 만들기</summary>' +
       actionForm('create', field('모임 이름','title',80) + field('내가 쓸 이름','label',40), '새 모임 만들기') + '</details></section>' +
-      // v0.6.69: 완료한 모임·모임 여행·기존 친구여행은 지난 여행 › 길동무에서 연다(기록은 그대로).
+      // v0.6.70: 완료한 모임·모임 여행·기존 친구여행은 지난 여행 › 길동무에서 연다(기록은 그대로).
       '<section><a class="btn line past-link" id="group-past-link" href="./#/past?tab=groups"><span>지난 모임 <b id="archive-count">0</b>개</span><small>완료한 모임 · 모임 여행 · 기존 친구여행 · 지난 여행에서 열기</small></a></section>'+notifications.settingsMarkup() + '<section>'+manager.trashLink+'</section>';
   }
 
@@ -239,7 +239,7 @@
         actionForm('rename','<label>모임 이름<input name="title" maxlength="80" value="' + escape(view.title) + '" required></label>','이름 저장') + '</details>'
         : actionForm('leave','','모임 나가기')) + '</section>'+'</div></details></div>'+inviteMembers+(chosen?.completed?'<p class="muted">여행 완료 · 보관 중 (정산과 기록은 계속 이용할 수 있어요)</p>':'')+shortcuts+(other.length?'<details><summary>다른 공동 여행</summary>'+other.map(t=>'<a class="btn line" href="shared.html?trip='+encodeURIComponent(t.id)+'">'+escape(t.title)+'</a>').join('')+'</details>':'');
     area.insertAdjacentHTML('afterbegin','<div class="between"><span class="muted">'+(view.completion?.completed_at?'모임 완료 · 보관 중':'진행 중인 모임')+'</span>'+(view.completion?.owner?'<button type="button" class="btn line" data-group-completion="'+(view.completion.completed_at?'reopen':'finish')+'">'+(view.completion.completed_at?'모임 다시 시작':'모임 마무리')+'</button>':'')+'</div>');
-    const finish=area.querySelector('[data-group-completion]');if(finish)finish.onclick=async()=>{const action=finish.dataset.groupCompletion;if(!confirm(action==='finish'?'모임을 완료하고 지난 여행 › 길동무로 옮길까요? 모든 기록과 회원은 유지됩니다.':'모임을 다시 시작할까요?'))return;finish.disabled=true;try{await groupCompletion(action);if(action==='finish')location.assign('groups.html');else await refreshRoom(true);}catch{say('모임 상태를 저장하지 못했어요.',true);}finally{finish.disabled=false;}};
+    const finish=area.querySelector('[data-group-completion]');if(finish)finish.onclick=async()=>{const action=finish.dataset.groupCompletion;if(!confirm(action==='finish'?'모임을 완료하고 지난 여행 › 길동무로 옮길까요? 모든 기록과 회원은 유지됩니다.':'모임을 다시 시작할까요?'))return;finish.disabled=true;try{await groupCompletion(action);if(action==='finish')window.travelHistory.navigate('groups.html');else await refreshRoom(true);}catch{say('모임 상태를 저장하지 못했어요.',true);}finally{finish.disabled=false;}};
     if(view.owner&&window.travelBulkInvite)window.travelBulkInvite.mount(area.querySelector('#bulk-invite-group'),{
       title:view.title,load:async()=>{if(!chosen)return window.travelBulkInvite.info('',null,[]);const [d,p]=await Promise.all([api.rpc('travel_shared_action',{input:{action:'get',trip:chosen.id}}),api.rpc('travel_trip_period',{input:{action:'get',trip:chosen.id}})]);if(d.error||p.error)throw Error('load');return window.travelBulkInvite.info(d.data.title,p.data,d.data.items);},
       create:async label=>{const r=await rpc('invite',{label,multi_use:true});const url=new URL('groups.html',location.href);url.hash='invite='+encodeURIComponent(r.token);return {url:url.href,token:r.token};},
@@ -701,7 +701,7 @@
           form.innerHTML = '<span>초대 보냄</span>';
           say('상대의 내 모임에 초대를 보냈어요.');
         }
-        if (directAction === 'accept') location.assign(roomLink(fields.room));
+        if (directAction === 'accept') window.travelHistory.navigate(roomLink(fields.room));
         if (directAction === 'decline') await refreshInbox();
         return;
       }
@@ -723,11 +723,11 @@
       const result = sending
         ? await rpc('send',{body:fields.body,client_message_id:fields.client_message_id,reply_to:fields.reply_to})
         : await rpc(action,fields);
-      if (action === 'create') { location.assign(roomLink(result.id) + '&invite=1'); return; }
-      if (action === 'trip') { location.assign('shared.html?trip=' + encodeURIComponent(result.id)); return; }
+      if (action === 'create') { window.travelHistory.navigate(roomLink(result.id) + '&invite=1'); return; }
+      if (action === 'trip') { window.travelHistory.navigate('shared.html?trip=' + encodeURIComponent(result.id)); return; }
       if (action === 'leave' || action === 'join') {
         try { sessionStorage.removeItem(sessionKey); } catch {}
-        location.assign(result.joined ? roomLink(result.id) : 'groups.html' + (action === 'join' ? '?pending=1' : ''));
+        window.travelHistory.navigate(result.joined ? roomLink(result.id) : 'groups.html' + (action === 'join' ? '?pending=1' : ''));
         return;
       }
       if (sending) {
@@ -759,7 +759,7 @@
     try {
       if (invite) {
         sessionStorage.setItem(sessionKey,invite);
-        history.replaceState(null,'',location.pathname + location.search);
+        history.replaceState(history.state,'',location.pathname + location.search);
       } else if (!room && !params.has('pending')) invite = sessionStorage.getItem(sessionKey);
     } catch {}
     if (!uuid.test(invite || '')) invite = null;
@@ -777,7 +777,7 @@
         actionForm('join','','참여 신청') + '<button type="button" class="btn line" id="ignore-invite">나중에 하기</button></section>';
       document.querySelector('#ignore-invite').onclick = () => {
         try { sessionStorage.removeItem(sessionKey); } catch {}
-        location.replace('groups.html');
+        window.travelHistory.navigate('groups.html',true);
       };
       return;
     }

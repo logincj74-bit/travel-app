@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#f3f0e7">
-<script src="page-theme.js?v=0.6.69"></script>
+<script src="page-theme.js?v=0.6.70"></script>
 <title>여행앱 계정</title>
-<link rel="stylesheet" href="account.css?v=0.6.69">
+<link rel="stylesheet" href="account.css?v=0.6.70">
 <script defer src="supabase-2.120.0.js"></script>
 <script defer src="auth-client.js?v=0.5.1"></script>
-<script defer src="account-native.js?v=0.6.69"></script>
+<script defer src="account-native.js?v=0.6.70"></script>
+<link rel="stylesheet" href="premium.css?v=0.6.70">
+<script defer src="travel-history.js?v=0.6.70"></script>
+<script defer src="page-nav.js?v=0.6.70"></script>
+<script defer src="menu-swipe.js?v=0.6.70"></script>
+<script defer src="account-swipe.js?v=0.6.70"></script>
 </head>
 <body>
 <main>
+<nav data-page-nav aria-label="화면 이동" style="display:flex;gap:8px;justify-content:space-between"><button type="button" data-page-back>‹ 뒤로</button><button type="button" data-page-forward>앞으로 ›</button><a href="./#/home">⌂ 홈 화면</a></nav>
   <a class="back" href="./#/my">‹ 여행앱으로</a>
   <h1>여행앱 계정</h1>
   <nav id="modes" aria-label="계정 메뉴"></nav>
