@@ -16,9 +16,9 @@ function backup(uid,i){const r=rec(uid);
  if(i.action==='put_trips'){if(i.base_rev!==r.rev)return{conflict:true,rev:r.rev,doc:r.trips};r.trips=i.doc;r.rev++;return{rev:r.rev};}
  if(i.action==='put_diary'){r.diary.set(i.date,i.entry);return{date:i.date};}
  if(i.action==='get_diary')return i.dates.filter(d=>r.diary.has(d)).map(d=>({date:d,entry:r.diary.get(d)}));}
-async function open(b,dev,hour,{seed=true,url='#/home'}={}){
+async function open(b,dev,hour,{seed=true,url='#/home',base=B,session=true,notice=false}={}){
  const ctx=await b.newContext({...devices[dev],serviceWorkers:'block',timezoneId:'Asia/Seoul'});const log={reqs:[]};
- await ctx.route(B+'**',r=>{let u=new URL(r.request().url()).pathname.replace('/travel-app/','')||'index.html';const f=path.join(R,u);if(fs.existsSync(f)&&fs.statSync(f).isFile())return r.fulfill({body:fs.readFileSync(f),contentType:types[path.extname(f).slice(1)]||'application/octet-stream'});return r.fulfill({status:404,body:''});});
+ await ctx.route(base+'**',r=>{let u=new URL(r.request().url()).pathname.replace(new URL(base).pathname,'')||'index.html';const f=path.join(R,u);if(fs.existsSync(f)&&fs.statSync(f).isFile())return r.fulfill({body:fs.readFileSync(f),contentType:types[path.extname(f).slice(1)]||'application/octet-stream'});return r.fulfill({status:404,body:''});});
  await ctx.route(/fonts\.(googleapis|gstatic)\.com/,r=>r.fulfill({status:200,contentType:'text/css',body:''}));
  const user=()=>({id:A,aud:'authenticated',role:'authenticated',email:'t@example.invalid',is_anonymous:false,app_metadata:{},user_metadata:{travel_terms_version:'2026-12'}});
  await ctx.route(/supabase\.co/,r=>{const req=r.request(),u=new URL(req.url());let body={},status=200;let input={};try{input=req.postDataJSON()||{}}catch{};log.reqs.push([req.method(),u.pathname,input]);
@@ -28,13 +28,13 @@ async function open(b,dev,hour,{seed=true,url='#/home'}={}){
    else body={travel_operator:{operator:false},travel_member_directory:i.action==='inbox'?[]:[],travel_trip_direct_invite:[],travel_invite_contact_consent:{answered:true,sms_invitable:false,searchable:false},travel_shared_action:[],travel_trip_completion:{},travel_group_notifications:{enabled:false}}[n]??null;}
   return r.fulfill({status,contentType:'application/json',body:JSON.stringify(body)})});
  const s={access_token:'x.y.z',token_type:'bearer',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+86400,refresh_token:'r',user:user()};
- await ctx.addInitScript(([s,uid,seed,jpeg])=>{if(sessionStorage.getItem('seeded'))return;sessionStorage.setItem('seeded','1');localStorage.setItem('travel-account-v3',JSON.stringify(s));
+ await ctx.addInitScript(([s,uid,seed,jpeg,session,notice])=>{if(sessionStorage.getItem('seeded'))return;sessionStorage.setItem('seeded','1');if(!notice){localStorage.setItem('travel-domain-move-old-v1','seen');localStorage.setItem('travel-domain-move-new-v1','seen');}if(!session)return;localStorage.setItem('travel-account-v3',JSON.stringify(s));
   if(!seed)return;
   localStorage.setItem('travel-app-v1:'+uid,JSON.stringify({trips:[{id:'t',dest:'서울',start:'2026-12-20',end:'2026-12-22',people:2,who:{},members:['나'],todosDone:{},plan:{},packDone:{},packExtra:[],expenses:[]}],currentId:'t'}));
   const bin=atob(jpeg),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
-  const r=indexedDB.open('travel-diary:'+uid,1);r.onupgradeneeded=()=>r.result.createObjectStore('entries',{keyPath:'date'});r.onsuccess=()=>{const tx=r.result.transaction('entries','readwrite');tx.objectStore('entries').put({date:'2026-12-01',lines:['남산 야경','두 번째 줄'],photo:new Blob([u8],{type:'image/jpeg'}),place:'남산'});tx.oncomplete=()=>r.result.close();};},[s,A,seed,JPEG]);
+  const r=indexedDB.open('travel-diary:'+uid,1);r.onupgradeneeded=()=>r.result.createObjectStore('entries',{keyPath:'date'});r.onsuccess=()=>{const tx=r.result.transaction('entries','readwrite');tx.objectStore('entries').put({date:'2026-12-01',lines:['남산 야경','두 번째 줄'],photo:new Blob([u8],{type:'image/jpeg'}),place:'남산'});tx.oncomplete=()=>r.result.close();};},[s,A,seed,JPEG,session,notice]);
  const p=await ctx.newPage();await p.clock.setFixedTime(new Date('2026-12-08T'+String(hour).padStart(2,'0')+':30:00+09:00'));p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))p.errs.push('console: '+m.text());});p.log=log;
- await p.goto(B+url,{waitUntil:'networkidle'});await p.waitForTimeout(2500);return p;}
+ await p.goto(base+url,{waitUntil:'networkidle'});await p.waitForTimeout(2500);return p;}
 const overflow=p=>p.evaluate(()=>document.scrollingElement.scrollWidth-document.documentElement.clientWidth);
 const status=async p=>{await p.evaluate(()=>{location.hash='#/my'});await p.waitForTimeout(500);return (await p.locator('[data-sync-status]').textContent()).trim();};
 (async()=>{const b=await chromium.launch();
@@ -104,4 +104,14 @@ const status=async p=>{await p.evaluate(()=>{location.hash='#/my'});await p.wait
   const t=await p.evaluate(d=>{const k='travel-app-v1:'+JSON.parse(localStorage.getItem('travel-account-v3')).user.id;const s=JSON.parse(localStorage.getItem(k));s.trips.push({id:'n',dest:d,country:'other',kind:'abroad',start:'2026-12-20',end:'2026-12-24',people:2,who:{},members:['나'],todosDone:{},plan:{},packDone:{},packExtra:[],expenses:[]});s.currentId='n';localStorage.setItem(k,JSON.stringify(s));location.hash='#/kit';location.reload();},dest);
   await p.waitForTimeout(1800);const txt=await p.locator('#app').innerText();ok('kit: '+dest+' → '+label,txt.includes('· '+label+'에서'),txt.slice(0,160));
   if(num)ok('kit: '+dest+' emergency call link',await p.locator('a.contact-card[href="tel:'+num+'"]').count()>=1);ok('kit: '+dest+' no overflow',(await overflow(p))<=0);ok('kit: '+dest+' no errors',!p.errs.length,p.errs.join('|'));await p.context().close();}
+ // 9) v0.6.74 새 주소 이사 안내: 옛 주소에서 '곧 바뀜', 새 주소에서 '다시 로그인·홈 화면 다시 추가'. 한 번만.
+ for(const [dev,hour] of [['iPhone SE',14],['Pixel 7',22]]){const tag=dev+' '+(hour===14?'light':'dark');
+  {const p=await open(b,dev,hour,{notice:true});const t=await p.locator('.domain-move-sheet').innerText().catch(()=>'');ok(tag+' old address: move notice',t.includes('trip.icheong.com')&&t.includes('서버 자동 백업'),t.slice(0,80));
+   ok(tag+' old address: notice no overflow',(await overflow(p))<=0);await p.locator('[data-domain-move-close]').click();ok(tag+' old address: closes',await p.locator('.domain-move-sheet').count()===0);
+   await p.reload({waitUntil:'networkidle'});await p.waitForTimeout(2500);ok(tag+' old address: not shown again',await p.locator('.domain-move-sheet').count()===0);ok(tag+' old address: no errors',!p.errs.length,p.errs.join('|'));await p.context().close();}
+  {const p=await open(b,dev,hour,{notice:true,base:'https://trip.icheong.com/',session:false,url:'#/welcome'});const t=await p.locator('.domain-move-sheet').innerText().catch(()=>'');
+   ok(tag+' new address: welcome notice on first visit',t.includes('다시 로그인')&&t.includes('다시 추가'),t.slice(0,80));await p.locator('[data-domain-move-close]').click();
+   await p.reload({waitUntil:'networkidle'});await p.waitForTimeout(2500);ok(tag+' new address: not shown again',await p.locator('.domain-move-sheet').count()===0);
+   ok(tag+' new address: app works at site root',(await p.locator('#app').innerText()).length>20);ok(tag+' new address: no errors',!p.errs.length,p.errs.join('|'));await p.context().close();}}
+ {const p=await open(b,'iPhone 15 Pro',14,{base:'https://trip.icheong.com/',notice:true});const t=await p.locator('.domain-move-sheet').innerText().catch(()=>'');ok('new address: signed-in member app + backup work at root',t.includes('다시 로그인')&&(await status(p)).includes('자동 백업 켜짐'));ok('new address: member no errors',!p.errs.length,p.errs.join('|'));await p.context().close();}
  await b.close();for(const r of results)if(r[0]==='FAIL')console.log(r.join(' | '));const failed=results.filter(r=>r[0]==='FAIL').length;console.log((failed?'FAIL':'PASS')+': browser checks',results.length-failed+'/'+results.length);process.exit(failed?1:0);})().catch(e=>{console.error(e);process.exit(1);});

@@ -397,3 +397,4 @@ html[data-theme="dark"] .member-invite .mi-sent{background:#21402E;color:#CDEFD7
 .menu-guide dd{margin:0;font-size:14px;color:var(--muted,#58675C);word-break:keep-all;overflow-wrap:anywhere}
 .menu-guide .btn{align-self:flex-end;min-height:40px;padding:0 18px}
 .feature-kit .contact-card b{word-break:keep-all;overflow-wrap:anywhere}
+.domain-move-bg{z-index:60}.domain-move-sheet h2{margin:0;font-size:19px}.domain-move-sheet b{color:var(--accent,#234B37)}
