@@ -399,7 +399,7 @@ html[data-theme="dark"] .member-invite .mi-sent{background:#21402E;color:#CDEFD7
 .feature-kit .contact-card b{word-break:keep-all;overflow-wrap:anywhere}
 .domain-move-bg{z-index:60}.domain-move-sheet h2{margin:0;font-size:19px}.domain-move-sheet b{color:var(--accent,#234B37)}
 
-/* v0.6.75: general emergency contacts, matching the existing journey art. */
+/* v0.6.76: general emergency contacts, matching the existing journey art. */
 .general-kit .emergency-grid{gap:8px;align-items:stretch}
 .general-kit .emergency-card{display:flex;flex-direction:row;align-items:center;gap:9px;padding:12px 10px;min-width:0;min-height:90px}
 .general-kit .emergency-card>.journey-art{flex:0 0 40px;width:40px;height:40px}
@@ -410,3 +410,9 @@ html[data-theme="dark"] .member-invite .mi-sent{background:#21402E;color:#CDEFD7
 .general-kit .emergency-wide>.journey-art{width:48px;height:48px;flex-basis:48px}
 .general-kit .emergency-wide .emergency-copy b{font-size:clamp(14px,4.5vw,23px)}
 @media(max-width:360px){.general-kit .emergency-card{gap:5px;padding:10px 7px}.general-kit .emergency-card>.journey-art{width:30px;height:30px;flex-basis:30px}.general-kit .emergency-wide>.journey-art{width:40px;height:40px;flex-basis:40px}.general-kit .emergency-copy b{font-size:19px}}
+
+/* Policy documents share the app history; retain navigation while reading. */
+.policy-page .policy-nav{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:12px 0;background:var(--page,#f3f0e7);border-bottom:1px solid var(--line,#ddd8cb)}
+:root[data-theme="dark"] .policy-page .policy-nav{background:var(--page,#202923);border-color:var(--line,#3b4940)}
+.policy-page .policy-nav button,.policy-page .policy-nav a{font:inherit;font-weight:650;font-size:clamp(12px,3.7vw,15px);white-space:nowrap;min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:6px 8px;color:inherit;text-decoration:none}
+.policy-page .policy-nav button:disabled{opacity:.4}
