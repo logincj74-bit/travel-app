@@ -79,13 +79,14 @@
   function startSync(id) {
     sync?.stop(); sync = null; syncId = id;
     if (!id || !window.travelPersonalSync) return;
+    const ownDiary = diary;
     sync = window.travelPersonalSync.create({
       accountId: id,
       getClient: loadAccountClient,
       readStore: () => store,
       // 서버(다른 기기)에서 받은 내용은 이 기기에 저장만 하고 다시 올릴 대상으로 표시하지 않는다.
       writeStore: doc => { if (accountId !== id || !memberSession) return; store = doc; try { localStorage.setItem(accountKey(), JSON.stringify(doc)); } catch {} },
-      diary: { list: () => diary.list(), get: date => diary.get(date), put: entry => diary.put(entry) },
+      diary: { list: () => ownDiary.list(), get: date => ownDiary.get(date), put: entry => ownDiary.put(entry) },
       onChange: syncChanged
     });
   }

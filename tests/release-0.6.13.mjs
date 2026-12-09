@@ -445,7 +445,7 @@ console.log('PASS: eight new login photos are registered, metadata-free, rotate 
  assert.equal(S.classifyError({code:'PGRST202'}),'off');assert.equal(S.classifyError({message:'Could not find the function public.travel_personal_backup'}),'off');assert.equal(S.classifyError({code:'42501'}),'login');assert.equal(S.classifyError({code:'54000'}),'limit');assert.equal(S.classifyError({message:'fetch failed'}),'error');
  // 가짜 서버: 계정별 저장, rev 충돌, 오래된 일기 유지
  function server(){const db=new Map();let calls=[];const rec=u=>{if(!db.has(u))db.set(u,{trips:null,rev:0,diary:new Map()});return db.get(u);};
-  const rpc=u=>async(name,{input})=>{calls.push(input.action);assert.equal(name,'travel_personal_backup');const r=rec(u);
+  const rpc=u=>async(name,{input})=>{calls.push(input.action);assert.equal(name,'travel_personal_backup');assert.equal(input.expected_owner,u);const r=rec(u);
    if(input.action==='status')return{data:{trips:r.rev?{rev:r.rev}:null,diary:[...r.diary.values()].map(e=>({date:e.date,saved_at:e.savedAt}))}};
    if(input.action==='get_trips')return{data:{rev:r.rev,doc:r.trips}};
    if(input.action==='put_trips'){if(input.base_rev!==r.rev)return{data:{conflict:true,rev:r.rev,doc:r.trips}};r.trips=JSON.parse(JSON.stringify(input.doc));r.rev++;return{data:{rev:r.rev}};}
@@ -498,3 +498,5 @@ console.log('PASS: eight new login photos are registered, metadata-free, rotate 
  assert.ok(sql.includes('on delete cascade')&&sql.includes("revoke all on table travel_shared.personal_backups from public, anon, authenticated;")&&sql.includes('grant execute on function public.travel_personal_backup(jsonb) to authenticated;')&&sql.includes("auth.jwt()->>'session_id'"));
  assert.ok(privacy.includes('<b>서버 자동 백업</b>')&&privacy.includes('회원 본인만 조회')&&terms.includes('제9조 기기에 저장되는 기록과 서버 백업'),'policy matches backup');
  console.log('PASS: v0.6.72 personal trips/diary server backup — upload, restore on a new device, two-device merge, newer diary wins, per-account isolation, missing server function, expired login, stop on account switch, size limit');}
+
+{const sql=read('db-drafts/personal-backup.sql');assert.ok(sql.includes('pg_advisory_xact_lock'));assert.ok(sql.includes("input->>'expected_owner' is distinct from me::text"));assert.ok(read('app.js').includes('const ownDiary = diary'));console.log('PASS: backup account binding and first-write serialization');}
