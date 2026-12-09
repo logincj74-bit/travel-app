@@ -229,7 +229,7 @@ async function as(role, claims, sql, args = []) {
     await opCtx.serviceWorkers()[0]?.evaluate(async () => { for (const n of await self.registration.getNotifications()) n.close(); });
 
     // ===== 1. 회원(휴대폰 가입, 로그인 못 함): 비밀번호 찾기 → 운영자 요청 =====
-    const tripStore = JSON.stringify({ trips: [{ id: 'e2e-trip', dest: '부산 바다 여행', kind: 'home', country: 'korea', start: '2026-12-20', end: '2026-12-22', people: 2, who: { '친구': true } }], currentId: 'e2e-trip' });
+    const tripStore = JSON.stringify({ trips: [{ id: 'e2e-trip', dest: '부산 바다 여행', kind: 'home', country: 'korea', start: '2026-12-20', end: '2026-12-22', people: 2, who: { '친구': true }, members: ['나', '일행1'], todosDone: {}, plan: {}, packDone: {}, packExtra: [], expenses: [] }], currentId: 'e2e-trip' }); // 앱이 새 여행을 만들 때와 같은 모양
     const m = await memberCtx.newPage();
     await m.goto(B + 'account.html', { waitUntil: 'networkidle' });
     await m.evaluate(([k, v]) => localStorage.setItem(k, v), ['travel-app-v1:' + KIM, tripStore]);
