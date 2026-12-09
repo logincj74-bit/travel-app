@@ -71,3 +71,62 @@ small { line-height: 1.55; }
 :root[data-theme="dark"] .policy-meta,:root[data-theme="dark"] .account-terms .terms-summary{color:#B9C6BA}
 :root[data-theme="dark"] .policy-table>div{background:#1F2823;border-color:#3B4940}
 :root[data-theme="dark"] .account-terms,:root[data-theme="dark"] .account-terms .terms-all{border-color:#3B4940}
+/* v0.6.77 비밀번호 변경 · 비밀번호 찾기 */
+.account-icon{display:inline-grid;place-items:center;width:1.9rem;height:1.9rem;margin-right:.45rem;border-radius:.6rem;background:#fbe9c9;font-size:1.05rem;vertical-align:middle}
+.account-forgot{justify-self:center;border:0;background:none;color:#315949;text-decoration:underline;text-underline-offset:3px;min-height:44px}
+button.account-forgot{background:none}
+.account-password-change{border:1px solid #d6dcd1;border-radius:.8rem;padding:.35rem .8rem;background:#fff}
+.account-password-change summary{display:flex;align-items:center;font-weight:700;min-height:44px}
+.account-password-change[open]{padding-bottom:.8rem}
+.pw-match{margin:0;font-size:.9rem;min-height:1.4em}
+.pw-match[data-state=ok]{color:#2f6b45}
+.pw-match[data-state=bad]{color:#a33a2c}
+.recovery-sent{display:grid;gap:.5rem;padding:.8rem .9rem;border-radius:.8rem;background:#e7f1e6}
+.recovery-sent p{margin:0}
+section h2{display:flex;align-items:center}
+:root[data-theme="dark"] .account-icon{background:#4a3f2a}
+:root[data-theme="dark"] .account-forgot,:root[data-theme="dark"] button.account-forgot{color:#B5CBB8;background:none}
+:root[data-theme="dark"] .account-password-change{background:#1F2823;border-color:#3B4940}
+:root[data-theme="dark"] .pw-match[data-state=ok]{color:#9fd3a8}
+:root[data-theme="dark"] .pw-match[data-state=bad]{color:#ffb4a9}
+:root[data-theme="dark"] .recovery-sent{background:#2c3b31}
+/* v0.6.77 운영자 · 임시 비밀번호(복구 코드) 발급 */
+.recovery-admin h2{display:flex;align-items:center}
+.recovery-note:empty{display:none}
+.recovery-note{margin:0;padding:.55rem .75rem;border-radius:.6rem;background:#e0e9de;font-size:.92rem}
+.recovery-note[data-error]{color:#803d33;background:#f6e8e3}
+.recovery-results{display:grid;gap:.5rem}
+.recovery-member{display:grid;gap:.15rem;text-align:left;background:#fff;color:inherit;border:1px solid #d6dcd1;border-radius:.8rem;padding:.7rem .8rem}
+.recovery-member.is-picked{border:2px solid #315949;background:#eef4ec}
+.recovery-member small{color:#58675c;overflow-wrap:anywhere}
+.recovery-issue{border:1px solid #d6dcd1;border-radius:.8rem;padding:.8rem;background:#fff}
+.recovery-issue p{margin:0}
+.recovery-check-list{margin:0;padding-left:1.1rem;display:grid;gap:.25rem;font-size:.92rem;line-height:1.5}
+.recovery-issue select{font:inherit;min-height:2.8rem;padding:.5rem .6rem;border:1px solid #a3b0a4;border-radius:.65rem;background:#fff;color:inherit;width:100%}
+.recovery-code{display:grid;gap:.45rem;padding:1rem;border-radius:.9rem;background:#fff6e3;border:2px solid #e0b75c;text-align:center}
+.recovery-code p{margin:0}
+.recovery-code-label{font-weight:700}
+.recovery-code-value{font:700 clamp(1.6rem,8vw,2.2rem)/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;user-select:all;overflow-wrap:anywhere}
+.recovery-countdown[data-state=soon]{color:#a33a2c;font-weight:700}
+.recovery-countdown[data-state=off]{color:#58675c}
+.recovery-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));gap:.45rem}
+.recovery-history summary{font-weight:700}
+.recovery-history-list{list-style:none;margin:.4rem 0 0;padding:0;display:grid;gap:.5rem}
+.recovery-history-list li{display:grid;gap:.2rem;padding:.6rem .7rem;border:1px solid #d6dcd1;border-radius:.7rem;background:#fff}
+.recovery-history-list small{color:#58675c;overflow-wrap:anywhere}
+.recovery-badge{display:inline-block;justify-self:start;padding:.1rem .5rem;border-radius:999px;font-size:.8rem;font-weight:700;background:#e6e3da;color:#4c5a50}
+.recovery-badge.open{background:#dcefdc;color:#24623a}
+.recovery-badge.used{background:#e1ebf7;color:#2c5282}
+.recovery-badge.bad{background:#f6e0dc;color:#9b3326}
+:root[data-theme="dark"] .recovery-note{background:#34483A}
+:root[data-theme="dark"] .recovery-note[data-error]{color:#FFD4D2;background:#492D32}
+:root[data-theme="dark"] .recovery-member,:root[data-theme="dark"] .recovery-issue,:root[data-theme="dark"] .recovery-history-list li{background:#1F2823;border-color:#3B4940;color:#E2E6DD}
+:root[data-theme="dark"] .recovery-member.is-picked{border-color:#B5CBB8;background:#2c3b31}
+:root[data-theme="dark"] .recovery-member small,:root[data-theme="dark"] .recovery-history-list small,:root[data-theme="dark"] .recovery-countdown[data-state=off]{color:#B9C6BA}
+:root[data-theme="dark"] .recovery-issue select{background:#1B231F;color:#E2E6DD;border-color:#65756A}
+:root[data-theme="dark"] .recovery-code{background:#3a3220;border-color:#8a7034}
+:root[data-theme="dark"] .recovery-countdown[data-state=soon]{color:#ffb4a9}
+:root[data-theme="dark"] .recovery-badge{background:#3a453e;color:#d5ddd3}
+:root[data-theme="dark"] .recovery-badge.open{background:#284a33;color:#bfe8c8}
+:root[data-theme="dark"] .recovery-badge.used{background:#26384f;color:#bcd4f2}
+:root[data-theme="dark"] .recovery-badge.bad{background:#4d2a2a;color:#ffc4bb}

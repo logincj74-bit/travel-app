@@ -27,6 +27,8 @@
 | `travel_invite_contact_consent` | account-native.js | `invite-member-sms.sql` | v0.6.55, **운영 적용됨** (migration `invite_member_sms_v0655`) |
 | `travel_trip_direct_invite` | member-invite.js(shared.js 경유), shared.js, app.js | `trip-direct-invite.sql` | v0.6.60, **작성만 함, 운영 미적용**. 함께 여행 앱 내부 초대. 테이블 `travel_shared.direct_trip_invites` |
 | `travel_personal_backup` | personal-sync.js(app.js 경유) | `personal-backup.sql` | v0.6.72, **운영 적용됨** (migration `personal_backup_v0672`, 2026-12-09 KST). 개인 여행·세줄일기 서버 자동 백업. 표 `travel_shared.personal_backups` |
+| `travel_password_recovery` | password-admin.js(operator.html) | `password-recovery.sql` | v0.6.77, **작성만 함, 운영 미적용**. 운영자 전용 회원 찾기·복구 코드 발급·취소·이력. 표 `travel_shared.password_recovery_codes`, `travel_shared.password_attempts` |
+| `travel_password_service` | Edge Function `travel-password`(service_role 전용) | `password-recovery.sql` | v0.6.77, **작성만 함, 운영 미적용**. 복구 코드 확인·사용, 실패 횟수 제한, 세션 종료. 앱(authenticated·anon)은 호출 불가 |
 
 앱에서 직접 부르지 않지만 저장소에 SQL이 있는 것:
 - `travel_record_trash` (`record-trash.sql`, `claim-trash.sql`): 기록 휴지통.
@@ -134,6 +136,7 @@
 | v0.6.72 | **운영 적용됨** (migration `personal_backup_v0672`). 개인 여행·세줄일기 서버 자동 백업: 표 `travel_shared.personal_backups`(owner, kind 'trips'·'diary', item, body jsonb, rev, saved_at, updated_at; 기본키 (owner, kind, item); RLS, 직접 권한 없음; auth.users 삭제 시 cascade) + 함수 `public.travel_personal_backup(input jsonb)`(status/get_trips/put_trips/get_diary/put_diary, 본인 기록만, authenticated만). 기존 표·함수·데이터·권한 변경 없음. 미적용이어도 앱은 기기 저장만 계속(오류 없음). 파일: `personal-backup.sql`, migration 이름 예 `personal_backup_v0672`. 로컬 PostgreSQL 16에서 권한·충돌(rev)·오래된 일기 덮어쓰기 방지·다른 회원 조회 차단·탈퇴 cascade 확인. |
 | v0.6.73 | 서버 변경 없음. 생존 키트 나라 데이터(data.js), 메뉴 안내(menu-guide.js, 이 기기 localStorage `travel-menu-guide-v1`), 화면 이동 검사만 추가. |
 | v0.6.74 | 서버 SQL 없음. 새 주소 `trip.icheong.com` 이사 안내만 추가. 전환 시 Supabase Auth URL Configuration(Site URL·Redirect URLs)에 `https://trip.icheong.com` 추가 필요(설정 변경, SQL 아님). |
+| v0.6.77 | **작성만 함, 운영 미적용**. 비밀번호 변경·분실 복구. SQL `password-recovery.sql`(새 표 2개 + 함수 `travel_password_recovery`·`travel_password_service`, 기존 객체 변경 없음), 새 Edge Function `supabase/functions/travel-password`(--no-verify-jwt). 이메일 재설정은 Supabase Auth `resetPasswordForEmail`(Redirect URL·메일 템플릿·SMTP 설정 확인 필요, WORK-HANDOFF-0.6.77.md). |
 
 
 ### v0.6.72 운영 검증
