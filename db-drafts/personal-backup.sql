@@ -1,4 +1,4 @@
--- v0.6.72 개인 여행·세줄일기 서버 백업 (작성만 함. 운영 Supabase에 아직 적용하지 않음)
+-- v0.6.72 개인 여행·세줄일기 서버 백업 (운영 Supabase 적용 완료: personal_backup_v0672 (2026-12-09 KST))
 -- 적용 대상: 프로젝트 ID uuyqhqeautyfveprfjxb (eodikkaji-travel). 청라학원 등 다른 프로젝트와 혼동하지 말 것.
 -- migration 이름 예: personal_backup_v0672
 --
