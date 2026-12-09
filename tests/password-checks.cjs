@@ -12,10 +12,13 @@ const userOf=(id,email)=>({id,aud:'authenticated',role:'authenticated',email,is_
 const fixed=hour=>new Date('2026-12-09T'+String(hour).padStart(2,'0')+':30:00+09:00').getTime();
 const sessionOf=(id,email,amr='password',at=Date.now())=>({access_token:jwt(id,amr,at),token_type:'bearer',expires_in:86400*30,expires_at:Math.floor(at/1000)+86400*30,refresh_token:'r-'+amr,user:userOf(id,email)});
 
-async function open(b,dev,hour,{url='account.html',who=null,operator=false,verifier=null,fn=null}={}){
+const REQ='5a1c0e2b-7d3f-4b1a-9c8e-2f6d4b3a1e90';
+const sampleRequests=at=>[{id:REQ,account:UID,name:'김여행',nickname:'kimtrip',email:null,phone:'010-1234-5678',joined:'2026-11-30',via:'phone',memo:'저녁 7시 이후 통화 가능해요',created_at:new Date(at-20*60000).toISOString(),last_requested_at:new Date(at-5*60000).toISOString(),request_count:2,status:'new',own:false},
+ {id:'6b2d1f3c-8e4a-4c2b-ad9f-3a7e5c4b2f01',account:OP,name:'박완료',nickname:'park',email:'park@example.com',phone:null,joined:'2026-10-01',via:'email',memo:null,created_at:new Date(at-3*3600000).toISOString(),last_requested_at:new Date(at-3*3600000).toISOString(),request_count:1,status:'done',completed_at:new Date(at-2*3600000).toISOString(),own:false}];
+async function open(b,dev,hour,{url='account.html',who=null,operator=false,verifier=null,fn=null,requests=[],seed=null}={}){
  const at=fixed(hour);const session=who==='member'?sessionOf(UID,'kim@example.com','password',at):who==='operator'?sessionOf(OP,'op@example.com','password',at):null;
  const ctx=await b.newContext({...devices[dev],serviceWorkers:'block',timezoneId:'Asia/Seoul',permissions:['clipboard-read','clipboard-write']});
- const log=[];const state={codes:[],fn:fn||{}};
+ const log=[];const state={codes:[],fn:fn||{},requests:requests.map(r=>({...r}))};
  await ctx.route(B+'**',r=>{let u=new URL(r.request().url()).pathname.replace(new URL(B).pathname,'')||'index.html';const f=path.join(R,u);if(fs.existsSync(f)&&fs.statSync(f).isFile())return r.fulfill({body:fs.readFileSync(f),contentType:types[path.extname(f).slice(1)]||'application/octet-stream'});return r.fulfill({status:404,body:''});});
  await ctx.route(/fonts\.(googleapis|gstatic)\.com/,r=>r.fulfill({status:200,contentType:'text/css',body:''}));
  await ctx.route(/supabase\.co/,async r=>{const req=r.request(),u=new URL(req.url());let input={};try{input=req.postDataJSON()||{}}catch{};log.push([req.method(),u.pathname+u.search,input]);
@@ -30,19 +33,26 @@ async function open(b,dev,hour,{url='account.html',who=null,operator=false,verif
   if(u.pathname==='/auth/v1/logout')return reply(204,null);
   if(u.pathname==='/functions/v1/travel-password'){const f=state.fn[input.action];if(f)return reply(f[0],f[1]);
    if(input.action==='change')return input.current==='old-pass-1'?reply(200,{ok:true}):reply(400,{error:'invalid_current'});
-   if(input.action==='redeem')return input.code==='ABCDE-FGHJK'?reply(200,{ok:true}):reply(400,{error:'invalid_code'});}
+   if(input.action==='redeem')return input.code==='ABCDE-FGHJK'?reply(200,{ok:true}):reply(400,{error:'invalid_code'});
+   if(input.action==='request')return reply(200,{ok:true});
+   if(input.action==='alert-test')return reply(200,{ok:true,sent:0,failed:0,devices:0,reason:'vapid_missing'});}
   if(u.pathname.startsWith('/rest/v1/rpc/')){const n=u.pathname.split('/').pop();const i=input.input||input;
    if(n==='travel_operator')return reply(200,i.action==='stats'?{members:3,shared_trips:1}:{operator,stats:operator,setup:false});
    if(n==='travel_member_directory')return reply(200,{name:'김여행',nickname:'kimtrip',searchable:true});
    if(n==='travel_invite_contact_consent')return reply(200,{answered:true,sms_invitable:false,searchable:true});
    if(n==='travel_password_recovery'){if(!operator)return reply(403,{code:'42501',message:'access denied'});
     if(i.action==='search')return reply(200,i.query==='김여행'?[{id:UID,name:'김여행',nickname:'kimtrip',email:'kim@example.com',phone:'010-1234-5678',joined:'2026-11-30',open_until:null}]:[]);
-    if(i.action==='issue'){if(i.confirmed!=='true'||!i.verified_by)return reply(400,{code:'22023',message:'identity check required'});const c={id:'c'+(state.codes.length+1),code:'K7MQ4-XTP9R',expires_at:new Date(at+15*60000).toISOString()};state.codes.forEach(x=>x.status==='open'&&(x.status='reissued'));state.codes.push({...c,status:'open',input:i});return reply(200,c);}
+    if(i.action==='issue'){if(i.confirmed!=='true'||!i.verified_by)return reply(400,{code:'22023',message:'identity check required'});const c={id:'c'+(state.codes.length+1),code:'K7MQ4-XTP9R',expires_at:new Date(at+15*60000).toISOString(),request:i.request||null};const rq=state.requests.find(x=>x.id===i.request);if(rq){rq.status='issued';rq.code_state='open';rq.code_expires_at=c.expires_at;rq.issued_at=new Date(at).toISOString();rq.issued_by='운영자';}state.codes.forEach(x=>x.status==='open'&&(x.status='reissued'));state.codes.push({...c,status:'open',input:i});return reply(200,c);}
     if(i.action==='revoke'){const c=state.codes.find(x=>x.id===i.id&&x.status==='open');if(c)c.status='cancelled';return reply(200,{revoked:!!c});}
+    if(i.action==='pending')return reply(200,{count:state.requests.filter(r=>['new','issued'].includes(r.status)).length});
+    if(i.action==='requests')return reply(200,state.requests);
+    if(i.action==='alert-state')return reply(200,{key:'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U',enabled:false,devices:0});
+    if(i.action==='contacted'){const r=state.requests.find(x=>x.id===i.id);if(r){r.contacted_via=i.via;r.contacted_at=new Date(at).toISOString();}return reply(200,{saved:!!r});}
+    if(i.action==='close'){const r=state.requests.find(x=>x.id===i.id);if(r){r.status='closed';r.closed_at=new Date(at).toISOString();r.closed_reason=i.reason;}return reply(200,{closed:!!r});}
     if(i.action==='history')return reply(200,state.codes.map(c=>({id:c.id,account:UID,member:'김여행',issued_by:'운영자',verified_by:c.input.verified_by,note:c.input.note||null,created_at:new Date().toISOString(),expires_at:c.expires_at,used_at:null,revoked_at:null,attempts:0,status:c.status})).reverse());}
    return reply(200,null);}
   return reply(404,{});});
- await ctx.addInitScript(([s,verifier])=>{if(sessionStorage.getItem('seeded'))return;sessionStorage.setItem('seeded','1');localStorage.setItem('travel-domain-move-old-v1','seen');if(s)localStorage.setItem('travel-account-v3',JSON.stringify(s));if(verifier)localStorage.setItem('travel-account-v3-code-verifier',JSON.stringify(verifier));},[session,verifier]);
+ await ctx.addInitScript(([s,verifier,seed])=>{if(sessionStorage.getItem('seeded'))return;sessionStorage.setItem('seeded','1');localStorage.setItem('travel-domain-move-old-v1','seen');if(seed)for(const [k,v] of Object.entries(seed))localStorage.setItem(k,v);if(s)localStorage.setItem('travel-account-v3',JSON.stringify(s));if(verifier)localStorage.setItem('travel-account-v3-code-verifier',JSON.stringify(verifier));},[session,verifier,seed]);
  const p=await ctx.newPage();await p.clock.setFixedTime(new Date(at));p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))p.errs.push('console: '+m.text());});p.log=log;p.state=state;
  await p.goto(B+url,{waitUntil:'networkidle'});await p.waitForTimeout(1200);return p;}
 const overflow=p=>p.evaluate(()=>document.scrollingElement.scrollWidth-document.documentElement.clientWidth);
@@ -82,19 +92,22 @@ const fnCalls=p=>p.log.filter(x=>x[1].startsWith('/functions/v1/travel-password'
   const p=await open(b,dev,hour);
   ok(tag+' login: forgot link',await p.locator('[data-forgot]').count()===1&&(await p.locator('[data-forgot]').innerText()).includes('비밀번호를 잊으셨나요?'));
   await p.locator('[data-forgot]').click();await p.waitForTimeout(300);
-  ok(tag+' forgot: address',p.url().endsWith('account.html?view=forgot'),p.url());ok(tag+' forgot: two methods',(await p.locator('[data-recover]').allInnerTexts()).join('|').includes('이메일')&&(await p.locator('[data-recover]').allInnerTexts()).join('|').includes('복구 코드'));
+  ok(tag+' forgot: address (opens on operator request)',p.url().endsWith('account.html?view=forgot&by=request'),p.url());
+  {const tabs=(await p.locator('[data-recover]').allInnerTexts()).join('|');ok(tag+' forgot: three methods',tabs.includes('운영자 요청')&&tabs.includes('코드 입력')&&tabs.includes('이메일'),tabs);}
+  ok(tag+' forgot: request form first',await p.locator('form[data-action="recovery-request"]').count()===1);
   ok(tag+' forgot: login tabs hidden',await p.locator('#modes').isHidden());
+  await p.locator('.recovery-tabs [data-recover="email"]').click();await p.waitForTimeout(200);ok(tag+' forgot: email tab address',p.url().endsWith('account.html?view=forgot&by=email'),p.url());
   await p.locator('form[data-action="reset-email"] input[name=email]').fill('Kim@Example.com');await p.locator('form[data-action="reset-email"] button[type=submit]').click();await p.waitForTimeout(600);
   const rec=p.log.find(x=>x[1].startsWith('/auth/v1/recover'));const to=rec&&new URL('https://x'+rec[1]).searchParams.get('redirect_to');
   ok(tag+' email: reset requested',rec&&rec[2].email==='kim@example.com'&&!!rec[2].code_challenge,JSON.stringify(rec));
   ok(tag+' email: redirect to this address',to===B+'account.html?recovery=email',to);
   ok(tag+' email: same notice (no account disclosure)',(await p.locator('.recovery-sent').innerText()).includes('가입된 이메일이면'));
   await p.evaluate(()=>history.back());await p.waitForTimeout(500);ok(tag+' back: login view',(await p.locator('form[data-action="login"]').count())===1&&!p.url().includes('view=forgot'));
-  await p.evaluate(()=>history.forward());await p.waitForTimeout(500);ok(tag+' forward: forgot view',(await p.locator('[data-recover]').count())===2&&p.url().includes('view=forgot'));
+  await p.evaluate(()=>history.forward());await p.waitForTimeout(500);ok(tag+' forward: forgot view',(await p.locator('.recovery-tabs [data-recover]').count())===3&&p.url().includes('view=forgot'));
   await p.locator('[data-login]').click();await p.waitForTimeout(500);ok(tag+' back button: login view',(await p.locator('form[data-action="login"]').count())===1);
   ok(tag+' forgot: no overflow',(await overflow(p))<=0);ok(tag+' forgot: no errors',!p.errs.length,p.errs.join('|'));await p.context().close();}
- {const p=await open(b,'iPhone 15 Pro',14,{url:'account.html?view=forgot'});await p.locator('form[data-action="reset-email"] input[name=email]').fill('821012345678@phone.travel-app.invalid');await p.locator('form[data-action="reset-email"] button[type=submit]').click();await p.waitForTimeout(300);
-  ok('email: phone-alias account guided to code',(await msg(p)).includes('운영자 복구 코드'));await p.context().close();}
+ {const p=await open(b,'iPhone 15 Pro',14,{url:'account.html?view=forgot&by=email'});await p.locator('form[data-action="reset-email"] input[name=email]').fill('821012345678@phone.travel-app.invalid');await p.locator('form[data-action="reset-email"] button[type=submit]').click();await p.waitForTimeout(300);
+  ok('email: phone-alias account guided to operator request',(await msg(p)).includes('운영자 요청'));await p.context().close();}
 
  // 3) 운영자 복구 코드로 새 비밀번호 (로그인 전)
  {const p=await open(b,'iPhone 15 Pro',22,{url:'account.html?view=forgot&by=code'});const f=p.locator('form[data-action="reset-code"]');
@@ -130,7 +143,7 @@ const fnCalls=p=>p.log.filter(x=>x[1].startsWith('/functions/v1/travel-password'
  // 6) 링크를 다른 브라우저에서 열었고, 이 브라우저에는 다른 로그인이 있음 → 그 계정의 비밀번호 변경 화면을 열지 않는다
  {const p=await open(b,'iPhone 15 Pro',14,{url:'account.html?recovery=email&code=pk999',who:'member'});
   ok('link(other browser): not opened for existing login',await p.locator('form[data-action="reset-new"]').count()===0&&(await p.locator('#panel').innerText()).includes('링크를 열 수 없어요'));
-  await p.locator('[data-forgot="code"]').click();await p.waitForTimeout(300);ok('link failed → code option',await p.locator('form[data-action="reset-code"]').count()===1);
+  await p.locator('[data-forgot="request"]').click();await p.waitForTimeout(300);ok('link failed → operator request option',await p.locator('form[data-action="recovery-request"]').count()===1);
   ok('link failed: no errors',!p.errs.length,p.errs.join('|'));await p.context().close();}
 
  // 7) 운영자: 회원 찾기 → 본인 확인 → 발급 → 복사·취소·이력
@@ -160,6 +173,63 @@ const fnCalls=p=>p.log.filter(x=>x[1].startsWith('/functions/v1/travel-password'
   await f.locator('#account-password').fill('right-pass');await f.locator('button[type=submit]').click();await p.waitForTimeout(1500);ok('login: success goes to app',p.url().includes('#/home'),p.url());
   await p.context().close();}
  {const p=await open(b,'iPhone 15 Pro',14,{url:'account.html?view=signup'});const t=await p.locator('form[data-action="signup"]').innerText();ok('signup: form intact',t.includes('성명')&&t.includes('휴대폰 번호')&&t.includes('약관 동의'));ok('signup: no errors',!p.errs.length,p.errs.join('|'));await p.context().close();}
+ // 10) v0.6.78 회원: 운영자에게 복구 요청 → 보냄 화면 → 로그인 화면 안내 → 코드 입력 (휴대폰·태블릿, 라이트·다크)
+ const shots=process.env.SHOTS;
+ for(const [dev,hour] of [['iPhone SE',14],['iPhone 15 Pro',22],['Pixel 7',14],['Galaxy S9+',22]]){const tag=dev+' '+(hour===14?'light':'dark');
+  const p=await open(b,dev,hour,{url:'account.html?view=forgot'});
+  ok(tag+' request: default tab',await p.locator('form[data-action="recovery-request"]').count()===1&&await p.locator('.recovery-tabs [aria-pressed="true"]').innerText()==='🙋 운영자 요청');
+  const f=p.locator('form[data-action="recovery-request"]');
+  await f.locator('input[name=identity]').fill('12345');await f.locator('button[type=submit]').click();await p.waitForTimeout(300);
+  ok(tag+' request: phone format checked before server',(await msg(p)).includes('010')&&!fnCalls(p).length);
+  if(shots)await p.screenshot({path:shots+'/member-request-'+dev.replace(/ /g,'_')+'-'+hour+'.png',fullPage:true});
+  await f.locator('input[name=identity]').fill('010 1234 5678');await f.locator('input[name=memo]').fill('저녁에 연락 주세요');await f.locator('button[type=submit]').click();await p.waitForTimeout(600);
+  const last=fnCalls(p).pop();ok(tag+' request: server call (normalized, memo, no login)',last?.action==='request'&&last.identity==='01012345678'&&last.memo==='저녁에 연락 주세요'&&!p.log.some(x=>x[1].startsWith('/auth/v1/token')),JSON.stringify(last));
+  ok(tag+' request: sent screen',(await p.locator('[data-request-sent]').innerText()).includes('요청을 보냈어요'));
+  if(shots)await p.screenshot({path:shots+'/member-sent-'+dev.replace(/ /g,'_')+'-'+hour+'.png',fullPage:true});
+  ok(tag+' request: sent no overflow',(await overflow(p))<=0);
+  await p.locator('[data-request-sent] [data-recover="code"]').click();await p.waitForTimeout(300);
+  ok(tag+' request → code tab, number filled',p.url().endsWith('by=code')&&await p.locator('form[data-action="reset-code"] input[name=identity]').inputValue()==='010 1234 5678');
+  await p.goto(B+'account.html',{waitUntil:'networkidle'});await p.waitForTimeout(600);
+  ok(tag+' login: pending request banner',(await p.locator('.recovery-pending').innerText()).includes('복구 요청을 보냈어요'));
+  if(shots)await p.screenshot({path:shots+'/member-login-pending-'+dev.replace(/ /g,'_')+'-'+hour+'.png',fullPage:true});
+  await p.locator('[data-forgot]').last().click();await p.waitForTimeout(300);ok(tag+' forgot with pending opens code tab',p.url().endsWith('by=code'));
+  ok(tag+' code: no overflow',(await overflow(p))<=0);ok(tag+' member recovery: no errors',!p.errs.length,p.errs.join('|'));await p.context().close();}
+ {const p=await open(b,'iPhone 15 Pro',14,{url:'account.html?view=forgot&by=request',fn:{request:[429,{error:'rate_limited'}]}});const f=p.locator('form[data-action="recovery-request"]');
+  await f.locator('input[name=identity]').fill('kim@example.com');await f.locator('button[type=submit]').click();await p.waitForTimeout(500);
+  ok('request: rate limit message (1 hour)',(await msg(p)).includes('1시간 뒤'));ok('request: not marked as sent',await p.locator('[data-request-sent]').count()===0);await p.context().close();}
+ {const p=await open(b,'iPhone 15 Pro',14,{url:'account.html?view=forgot&by=request',fn:{request:[404,{code:'NOT_FOUND'}]}});const f=p.locator('form[data-action="recovery-request"]');
+  await f.locator('input[name=identity]').fill('kim@example.com');await f.locator('button[type=submit]').click();await p.waitForTimeout(500);
+  ok('request: function not deployed explained',(await msg(p)).includes('아직 준비되지 않았어요'));await p.context().close();}
+
+ // 11) v0.6.78 운영자: 요청함 → 바로 발급 → 문자·공유·복사, 마이 메뉴 건수 (휴대폰, 라이트·다크)
+ for(const [dev,hour] of [['iPhone SE',22],['Pixel 7',14],['iPhone 15 Pro',22],['iPad Mini',14]]){const tag=dev+' '+(hour===14?'light':'dark');
+  const p=await open(b,dev,hour,{url:'operator.html?request='+REQ,who:'operator',operator:true,requests:sampleRequests(fixed(hour))});await p.waitForTimeout(600);
+  const inbox=p.locator('#recovery-requests');const card=inbox.locator('article[data-request="'+REQ+'"]');
+  ok(tag+' inbox: first section, focused request',await p.locator('#panel > section').first().getAttribute('id')==='recovery-requests'&&await card.getAttribute('data-focus')!==null);
+  ok(tag+' inbox: pending badge',(await inbox.locator('[data-inbox-count]').innerText())==='미처리 1건');
+  ok(tag+' inbox: 4 steps',(await card.locator('.recovery-flow > li').count())===4);
+  ok(tag+' inbox: today done shown',(await inbox.innerText()).includes('오늘 처리된 요청')&&(await inbox.innerText()).includes('박완료'));
+  if(shots)await p.screenshot({path:shots+'/operator-new-'+dev.replace(/ /g,'_')+'-'+hour+'.png',fullPage:true});
+  const f=card.locator('form[data-inbox=issue]');await f.locator('select[name=verified_by]').selectOption('call');await f.locator('input[name=confirmed]').check();await f.locator('button[type=submit]').click();await p.waitForTimeout(700);
+  const issued=p.state.codes.pop();ok(tag+' inbox: issue linked to request without search',issued?.input.request===REQ&&issued.input.account===UID&&!p.log.some(x=>x[2]?.input?.action==='search'));
+  const c2=inbox.locator('article[data-request="'+REQ+'"]');
+  const href=await c2.locator('a[data-send=sms]').getAttribute('href');const ios=/iPhone|iPad/.test(dev);
+  ok(tag+' inbox: sms link (number + body, '+(ios?'iOS &':'Android ?')+')',href.startsWith('sms:01012345678'+(ios?'&':'?')+'body=')&&decodeURIComponent(href).includes('K7MQ4-XTP9R'),href.slice(0,40));
+  ok(tag+' inbox: copy button, share only if supported',await c2.locator('[data-send=copy]').count()===1&&(await c2.locator('[data-send=share]').count())===(await p.evaluate(()=>!!navigator.share)?1:0));
+  await c2.locator('[data-send=copy]').click();await p.waitForTimeout(400);
+  ok(tag+' inbox: copied + recorded',(await p.evaluate(()=>navigator.clipboard.readText()).catch(()=>'')).includes('K7MQ4-XTP9R')&&p.state.requests[0].contacted_via==='copy');
+  if(shots)await p.screenshot({path:shots+'/operator-issued-'+dev.replace(/ /g,'_')+'-'+hour+'.png',fullPage:true});
+  ok(tag+' inbox: no overflow',(await overflow(p))<=0);ok(tag+' inbox: no errors',!p.errs.length,p.errs.join('|'));await p.context().close();}
+ {const p=await open(b,'Pixel 7',14,{url:'operator.html',who:'operator',operator:true,requests:sampleRequests(fixed(14))});await p.waitForTimeout(600);
+  const card=p.locator('article[data-request="'+REQ+'"]');await card.locator('.recovery-close summary').click();await card.locator('select[name=reason]').selectOption('not_verified');await card.locator('.recovery-close button[type=submit]').click();await p.waitForTimeout(600);
+  ok('inbox: close request with reason',p.state.requests[0].status==='closed'&&p.state.requests[0].closed_reason==='not_verified');
+  await p.locator('[data-alert="test"]').evaluate(b=>{b.hidden=false;});await p.locator('[data-alert="test"]').click();await p.waitForTimeout(500);
+  ok('inbox: test alert without VAPID keys explained',(await p.locator('[data-inbox-note]').innerText()).includes('알림 서버 키 설정'));await p.context().close();}
+ for(const [dev,hour] of [['iPhone 15 Pro',14],['Pixel 7',22]]){const p=await open(b,dev,hour,{url:'#/my',who:'operator',operator:true,requests:sampleRequests(fixed(hour)),seed:{}});await p.waitForTimeout(1500);
+  const link=p.locator('[data-recovery-link]');ok(dev+' my: recovery requests with count',await link.isVisible()&&(await link.innerText()).includes('미처리 1건')&&(await link.locator('[data-recovery-badge]').innerText())==='1');
+  if(shots)await p.screenshot({path:shots+'/my-operator-'+dev.replace(/ /g,'_')+'-'+hour+'.png'});
+  ok(dev+' my: no overflow',(await overflow(p))<=0);await p.context().close();}
+ {const p=await open(b,'iPhone 15 Pro',14,{url:'#/my',who:'member'});await p.waitForTimeout(1500);ok('my: member has no recovery menu',await p.locator('[data-recovery-link]').isHidden()&&!p.log.some(x=>x[1].includes('travel_password_recovery')));await p.context().close();}
  await b.close();
  for(const [s,n,i] of results)console.log(s+': '+n+(s==='FAIL'&&i?' — '+i:''));
  const fail=results.filter(r=>r[0]==='FAIL').length;console.log((results.length-fail)+'/'+results.length+' passed');process.exit(fail?1:0);})();

@@ -1,7 +1,12 @@
-// v0.6.77 travel-password Edge Function (Deno). 배포: --no-verify-jwt (로그인 전 복구 코드 사용, 공개 키가 JWT가 아님)
+// v0.6.77 travel-password Edge Function (Deno). 배포: --no-verify-jwt (로그인 전 복구 코드 사용·복구 요청, 공개 키가 JWT가 아님)
 // 로그인 회원 확인은 handler가 Authorization 토큰으로 auth.getUser를 불러 직접 한다.
+// v0.6.78: 복구 요청 알림을 운영자 기기로 보낸다. 필요한 비밀 값(Functions › Secrets):
+//   VAPID_PUBLIC_KEY  = travel_shared.push_settings.public_key 와 같은 값(기존 모임 알림 키)
+//   VAPID_PRIVATE_KEY = 그 공개 키와 짝인 비공개 키(base64url 32바이트). 없거나 짝이 다르면 알림만 안 가고 나머지는 동작한다.
+//   VAPID_SUBJECT     = mailto:logincj74@gmail.com (생략하면 이 값)
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import { createHandler } from './handler.js';
+import { sendWebPush } from './webpush.js';
 
 const url = Deno.env.get('SUPABASE_URL')!;
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -36,6 +41,18 @@ const handle = createHandler({
     if (!error) return { ok: true };
     if (error.status === 422 || (error as { code?: string }).code === 'weak_password') return { ok: false, weak: true };
     return { ok: false };
+  },
+  sendPush: (device: { endpoint: string; p256dh: string; auth: string }, payload: unknown, vapid: { publicKey: string; privateKey: string; subject: string }) =>
+    sendWebPush(device, payload, vapid),
+  vapid: Deno.env.get('VAPID_PUBLIC_KEY') && Deno.env.get('VAPID_PRIVATE_KEY') ? {
+    publicKey: Deno.env.get('VAPID_PUBLIC_KEY')!.trim(),
+    privateKey: Deno.env.get('VAPID_PRIVATE_KEY')!.trim(),
+    subject: Deno.env.get('VAPID_SUBJECT') || 'mailto:logincj74@gmail.com',
+  } : null,
+  // 응답을 먼저 보내고 알림은 뒤에서 보낸다(가입 여부에 따라 응답 시간이 달라지지 않게).
+  background: (work: Promise<unknown>) => {
+    const runtime = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
+    if (runtime?.waitUntil) runtime.waitUntil(work); else work.catch(() => {});
   },
   log: (message: string) => console.log('travel-password: ' + message),
 });

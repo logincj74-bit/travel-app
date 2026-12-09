@@ -1,9 +1,18 @@
 // v0.6.77 travel-password: 비밀번호 변경(로그인 회원)과 운영자 복구 코드 사용(로그인 전)
+// v0.6.78: 복구 요청 접수(로그인 전) → 운영자 기기 푸시, 운영자 시험 알림, 새 비밀번호 저장 성공 시 완료 기록
 // 순수 처리 로직. 실제 Supabase 연결은 index.ts가 넣어 준다(테스트에서는 가짜를 넣는다).
 // 보안: service_role 키는 이 함수 안에서만 쓰고 응답에 넣지 않는다. 오류 응답은 정해진 코드만 돌려준다(개인정보·내부 오류 없음).
 
 export const ALLOWED_ORIGINS = ['https://logincj74-bit.github.io', 'https://trip.icheong.com'];
-const ERRORS = new Set(['origin', 'bad_request', 'login_required', 'invalid_current', 'same_password', 'weak_password', 'invalid_code', 'rate_limited', 'server_error']);
+const ERRORS = new Set(['origin', 'bad_request', 'login_required', 'invalid_current', 'same_password', 'weak_password', 'invalid_code', 'invalid_identity', 'forbidden', 'rate_limited', 'server_error']);
+
+// 로그인 아이디 형식만 본다(가입 여부는 보지 않는다).
+export function identityProblem(value) {
+  if (typeof value !== 'string' || value.length > 120) return 'invalid_identity';
+  const text = value.trim().toLowerCase();
+  if (text.includes('@')) return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text) ? null : 'invalid_identity';
+  return /^010\d{8}$/.test(text.replace(/[\s()-]/g, '').replace(/^\+?82/, '0')) ? null : 'invalid_identity';
+}
 
 export function passwordProblem(value) {
   if (typeof value !== 'string') return 'weak_password';
@@ -25,8 +34,35 @@ function sessionIdOf(token) {
   } catch { return null; }
 }
 
-export function createHandler({ service, getUser, verifyPassword, setPassword, origins = ALLOWED_ORIGINS, log = () => {} }) {
+/**
+ * @param {{ service: (input: any) => Promise<any>, getUser: (token: string) => Promise<any>, verifyPassword: (email: string, password: string) => Promise<any>,
+ *   setPassword: (id: string, password: string) => Promise<any>, sendPush?: ((device: any, payload: any, vapid: any) => Promise<number>) | null,
+ *   vapid?: { publicKey: string, privateKey: string, subject: string } | null, background?: (work: Promise<any>) => any,
+ *   origins?: string[], log?: (message: string) => void }} deps
+ */
+export function createHandler({ service, getUser, verifyPassword, setPassword, sendPush = null, vapid = null, background = p => p, origins = ALLOWED_ORIGINS, log = () => {} }) {
   const allowed = new Set(origins);
+
+  // 운영자 기기로 알림. 내용에는 요청 번호만 넣는다(이름·연락처 없음). 결과는 기기별로 기록하고 끝난 구독은 지운다.
+  async function notifyOperators(payload, account) {
+    const targets = await service({ action: 'alert-targets', ...(account ? { account } : {}) });
+    const devices = Array.isArray(targets?.devices) ? targets.devices : [];
+    if (!sendPush || !vapid?.publicKey || !vapid?.privateKey) return { sent: 0, failed: 0, devices: devices.length, reason: 'vapid_missing' };
+    if (targets?.key && targets.key !== vapid.publicKey) return { sent: 0, failed: 0, devices: devices.length, reason: 'vapid_mismatch' };
+    if (!devices.length) return { sent: 0, failed: 0, devices: 0, reason: 'no_devices' };
+    let sent = 0;
+    let failed = 0;
+    for (const device of devices.slice(0, 20)) {
+      let status = 0;
+      try { status = await sendPush(device, payload, vapid); } catch { status = 0; }
+      if (status >= 200 && status < 300) sent++; else failed++;
+      await service({ action: 'alert-result', endpoint: device.endpoint, status }).catch(() => {});
+    }
+    return { sent, failed, devices: devices.length, reason: sent ? null : 'send_failed' };
+  }
+  const later = (work, label) => {
+    try { background(work().then(r => log(label + ' sent ' + r.sent + '/' + r.devices + (r.reason ? ' ' + r.reason : '')), () => log(label + ' error'))); } catch { log(label + ' error'); }
+  };
   return async function handle(req) {
     const origin = req.headers.get('origin') || '';
     const cors = allowed.has(origin) ? {
@@ -87,9 +123,33 @@ export function createHandler({ service, getUser, verifyPassword, setPassword, o
           if (saved.weak) await service({ action: 'release', id: found.id }).catch(() => {});
           return fail(saved.weak ? 400 : 500, saved.weak ? 'weak_password' : 'server_error');
         }
+        // 저장에 성공한 경우에만 운영자 화면에 '복구 완료'를 남긴다.
+        const finished = await service({ action: 'finish', id: found.id }).catch(() => null);
         await service({ action: 'end-sessions', account: found.account });
+        if (finished?.finished && finished.request) later(() => notifyOperators({ type: 'recovery-done', request: finished.request }), 'done alert');
         log('redeem ok');
         return reply(200, { ok: true });
+      }
+      if (body.action === 'request') {
+        if (identityProblem(body.identity)) return fail(400, 'invalid_identity');
+        if (body.memo != null && (typeof body.memo !== 'string' || body.memo.length > 200)) return fail(400, 'bad_request');
+        const forwarded = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim();
+        const ip = await sha256Hex('travel-password:' + (forwarded || req.headers.get('cf-connecting-ip') || 'unknown'));
+        const found = await service({ action: 'request', identity: body.identity.trim(), memo: body.memo || '', ip });
+        if (found?.reason === 'rate') return fail(429, 'rate_limited');
+        // 가입 여부와 관계없이 같은 응답. 알림은 응답을 기다리게 하지 않는다.
+        if (found?.notify && found.request) later(() => notifyOperators({ type: 'recovery', request: found.request }), 'request alert');
+        return reply(200, { ok: true });
+      }
+
+      if (body.action === 'alert-test') {
+        const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+        const user = token.split('.').length === 3 ? await getUser(token) : null;
+        const sid = sessionIdOf(token);
+        if (!user || user.is_anonymous || !sid) return fail(401, 'login_required');
+        if (!(await service({ action: 'operator-check', account: user.id, session: sid }))?.operator) return fail(403, 'forbidden');
+        const result = await notifyOperators({ type: 'recovery-test' }, user.id);
+        return reply(200, { ok: true, ...result });
       }
       return fail(400, 'bad_request');
     } catch (error) {

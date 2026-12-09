@@ -4,7 +4,7 @@
 
 - 운영 주소: https://logincj74-bit.github.io/travel-app/
 - 저장소: logincj74-bit/travel-app, 운영 브랜치 main
-- 이 문서 갱신 버전: v0.6.64 (개발 브랜치; 정식 배포는 Actions에서 확인)
+- 이 문서 갱신 버전: v0.6.78 (개발 브랜치; 정식 배포는 Actions에서 확인)
 
 ## 화면과 저장 구조
 
@@ -150,3 +150,14 @@
 - 마이 › 앱 운영 · 회원 관리 › **임시 비밀번호(복구 코드) 발급**: 실명·닉네임·이메일·휴대폰으로 찾기, 본인 확인 방법 기록, 발급·복사·취소·재발급·이력. 운영자 여부는 서버(travel_shared.app_operator)에서 확인.
 - 서버: `db-drafts/password-recovery.sql`(표 2개·함수 2개, 코드는 해시만 저장), Edge Function `supabase/functions/travel-password`. **운영 미적용** — 순서는 WORK-HANDOFF-0.6.77.md.
 - 검사: `tests/password-edge.test.mjs`, `tests/password-checks.cjs`(브라우저), `tests/sql/password-recovery.test.cjs`(PostgreSQL, CI sql 작업).
+
+## v0.6.78 비밀번호 복구 요청 (회원 ↔ 운영자 한 흐름)
+1. 회원: 로그인 화면 › 비밀번호를 잊으셨나요? › **🙋 운영자 요청** — 가입한 휴대폰 번호(또는 이메일)와 남길 말(선택). 가입 여부와 관계없이 같은 "요청을 보냈어요" 화면.
+2. 서버: 일치하는 회원이면 요청을 기록(회원당 1건, 중복은 합침)하고 운영자 기기로 **푸시**(앱을 닫아도 옴, 내용엔 요청 번호만).
+3. 운영자: 알림을 누르면 `operator.html?request=…` → 로그인·운영자 확인 → 그 요청이 열림. 알림을 놓쳐도 **마이 › 🙋 비밀번호 복구 요청(미처리 N건)**, 운영 화면 맨 위 요청함에서 확인.
+4. 운영자: 요청 카드에서 등록 정보 확인(📞 전화 걸기) → 본인 확인 방법 체크 → **복구 코드 발급**(재검색 없음) → **💬 문자 보내기**(등록 번호·안내 문구가 채워진 문자 앱) / **📤 공유하기**(카카오톡 등) / **📋 복사**. 문자 앱을 연 사실만 기록(실제 발송 여부는 앱이 알 수 없음).
+5. 회원: 로그인 화면의 "받은 복구 코드 입력하기"(또는 문자 속 링크) → 코드 + 새 비밀번호 → 저장 성공 시에만 서버가 요청을 **복구 완료**로 기록 → 운영자 화면 자동 갱신·완료 알림. 같은 계정·여행 기록 그대로 새 비밀번호로 로그인.
+- 운영자 기기 알림 켜기: 운영 화면 › 복구 요청함 › 🔔 이 기기에서 요청 알림 받기 → 시험 알림 보내기. 아이폰은 홈 화면에 추가한 앱에서만.
+- 이메일 재설정은 그대로(✉️ 이메일 탭). SMTP·Redirect URL·메일 템플릿 설정이 필요(WORK-HANDOFF-0.6.78.md).
+- 서버: `db-drafts/password-recovery.sql`(v0.6.77 포함), Edge Function `travel-password`(+ `webpush.js`), 비밀 값 VAPID 키. **운영 미적용**.
+- 검사: `tests/recovery-edge.test.mjs`, `tests/sql/recovery-requests.test.cjs`, `tests/recovery-e2e.cjs`(회원·운영자 두 기기 통합, CI recovery-e2e 작업), `tests/password-checks.cjs` 10·11절.
