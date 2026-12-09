@@ -128,3 +128,5 @@
 
 
 | v0.6.69 | 서버 변경 없음. 지난 여행(`past-trips.js`)은 기존 조회 함수 `travel_shared_action`(list), `travel_trip_completion`(list), `travel_group_action`(list), `travel_group_completion`(list)만 읽는다. 다시 시작·휴지통 이동은 기존 `travel_trip_completion`·`travel_group_completion`(reopen), `travel_collection_action`(move)을 기존 권한(여행장·모임장, 서버가 확인) 그대로 부른다. |
+
+| v0.6.71 | 서버 변경 없음. 가입 시 Supabase Auth `signUp` 메타데이터에 `travel_terms_version`, `travel_terms_agreed_at`을 추가하고, 기존 회원은 `auth.updateUser`로 본인 메타데이터에 같은 값을 저장한다(SQL·함수 변경 없음). 탈퇴는 기존 `travel-self-delete` 그대로. |

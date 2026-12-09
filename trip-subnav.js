@@ -3,7 +3,7 @@
 (()=>{'use strict';
   const main=document.querySelector('main');
   if(!main||main.querySelector('.trip-subnav'))return;
-  const V='0.6.70';
+  const V='0.6.71';
   const query=new URLSearchParams(location.search);
   // 기존 친구여행 목록(shared.html?friends=1)은 v0.6.70부터 지난 여행 › 길동무에서 연다.
   const here=query.has('friends')?'past':/groups\.html$/.test(location.pathname)?'groups':'shared';

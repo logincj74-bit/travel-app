@@ -1,17 +1,17 @@
 // 오프라인에서도 열리도록 앱 파일을 저장해 둬요.
 // 앱 파일을 고쳐서 다시 올릴 때는 VERSION 숫자를 하나 올리세요.
-const VERSION = 'v0.6.70';
+const VERSION = 'v0.6.71';
 const CACHE = 'travel-' + VERSION;
 const FILES = [
-  'menu-swipe.js?v=0.6.70', 'travel-history.js?v=0.6.70', 'account-swipe.js?v=0.6.70', 'past-trips.js?v=0.6.70',
-  'invite-copy.js?v=0.6.70', 'member-invite.js?v=0.6.70', 'bulk-invite.js?v=0.6.70',
-  'diary-camera.jpg?v=0.6.70',
-  'journey-icons.svg?v=0.6.70', 'journey-scene.svg',
-  'welcome-brand.svg?v=0.6.70',
-  'welcome-photos.js?v=0.6.70', 'welcome-manager.js?v=0.6.70', 'welcome-settings.json', 'premium.css?v=0.6.70', 'premium-landscape.svg',
-  './', 'index.html', 'app.css?v=0.4.1', 'app.css?v=0.6.1', 'data.js?v=0.6.70', 'diary.js?v=0.6.70', 'app.js?v=0.6.70', 'manifest.webmanifest?v=0.6.70',
-  'account.html', 'account.css?v=0.6.70', 'account-native.js?v=0.6.70', 'auth-client.js?v=0.5.1', 'auth-client.js?v=0.6.7', 'operator.html', 'operator.js?v=0.6.70', 'page-nav.js?v=0.6.70', 'trip-subnav.js?v=0.6.70', 'page-theme.js?v=0.6.70', 'settlement-sms.js?v=0.6.70', 'shared.html', 'shared.css?v=0.6.70', 'shared.js?v=0.6.70', 'shared-expenses.js?v=0.6.70', 'shared-report.js?v=0.6.70', 'travel-pdf.js?v=0.6.70', 'place-links.js?v=0.6.9', 'supabase-2.120.0.js',
-  'groups.html', 'groups.css?v=0.6.70', 'groups.js?v=0.6.70', 'group-notifications.js?v=0.6.70',
+  'menu-swipe.js?v=0.6.71', 'travel-history.js?v=0.6.71', 'account-swipe.js?v=0.6.71', 'past-trips.js?v=0.6.71',
+  'invite-copy.js?v=0.6.71', 'member-invite.js?v=0.6.71', 'bulk-invite.js?v=0.6.71',
+  'diary-camera.jpg?v=0.6.71',
+  'journey-icons.svg?v=0.6.71', 'journey-scene.svg',
+  'welcome-brand.svg?v=0.6.71',
+  'welcome-photos.js?v=0.6.71', 'welcome-manager.js?v=0.6.71', 'welcome-settings.json', 'premium.css?v=0.6.71', 'premium-landscape.svg',
+  './', 'index.html', 'app.css?v=0.4.1', 'app.css?v=0.6.1', 'data.js?v=0.6.71', 'diary.js?v=0.6.71', 'app.js?v=0.6.71', 'manifest.webmanifest?v=0.6.71',
+  'account.html', 'privacy.html', 'terms.html', 'account.css?v=0.6.71', 'account-native.js?v=0.6.71', 'auth-client.js?v=0.5.1', 'auth-client.js?v=0.6.7', 'operator.html', 'operator.js?v=0.6.71', 'page-nav.js?v=0.6.71', 'trip-subnav.js?v=0.6.71', 'page-theme.js?v=0.6.71', 'settlement-sms.js?v=0.6.71', 'shared.html', 'shared.css?v=0.6.71', 'shared.js?v=0.6.71', 'shared-expenses.js?v=0.6.71', 'shared-report.js?v=0.6.71', 'travel-pdf.js?v=0.6.71', 'place-links.js?v=0.6.9', 'supabase-2.120.0.js',
+  'groups.html', 'groups.css?v=0.6.71', 'groups.js?v=0.6.71', 'group-notifications.js?v=0.6.71',
   'collection-manager.js?v=0.6.2', 'collection-manager.css?v=0.6.2',
   'icon-192.png?v=0.6.47', 'icon-512.png?v=0.6.47', 'icon-maskable-512.png?v=0.6.47', 'apple-touch-icon.png?v=0.6.47'
 ];
