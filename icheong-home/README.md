@@ -26,4 +26,4 @@ index.html, 404.html, CNAME(`icheong.com`), brand.svg, icon-192.png, icon-512.pn
 5. 계정 Settings › Pages › Verified domains에 icheong.com 추가(TXT)
 
 ## 이청 Trip 주소 전환 후
-`data-trip-link`가 붙은 링크 4곳(github.io/travel-app/…)을 `https://trip.icheong.com/…`으로 바꾼다. 바꾸지 않아도 GitHub 자동 이동으로 열린다.
+`data-trip-link`가 붙은 링크 4곳은 `https://trip.icheong.com/…`으로 바꿔 두었다(PR trip-domain-cutover). **이청 Trip 새 주소가 열리는 것을 확인한 뒤에** icheong-home 저장소에 복사한다. 먼저 복사하면 버튼이 열리지 않는다.
