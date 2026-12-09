@@ -1,4 +1,4 @@
--- v0.6.72 개인 여행·세줄일기 서버 백업 (작성만 함. 운영 Supabase에 아직 적용하지 않음)
+-- v0.6.72 개인 여행·세줄일기 서버 백업 (운영 Supabase 적용 완료: personal_backup_v0672 (2026-12-09 KST))
 -- 적용 대상: 프로젝트 ID uuyqhqeautyfveprfjxb (eodikkaji-travel). 청라학원 등 다른 프로젝트와 혼동하지 말 것.
 -- migration 이름 예: personal_backup_v0672
 --
@@ -58,6 +58,11 @@ begin
     where s.user_id = me and not u.is_anonymous and s.id::text = auth.jwt()->>'session_id'
   ) then raise exception 'access denied' using errcode = '42501'; end if;
 
+  -- Optional client account binding: reject a stale request sent with another account's JWT.
+  if input ? 'expected_owner' and input->>'expected_owner' is distinct from me::text then
+    raise exception 'access denied' using errcode = '42501';
+  end if;
+
   if act = 'status' then
     select jsonb_build_object('rev', rev, 'updated_at', updated_at) into result
       from travel_shared.personal_backups where owner = me and kind = 'trips' and item = 'store';
@@ -84,6 +89,8 @@ begin
   end if;
 
   if act in ('put_trips', 'put_diary') then
+    -- Serialize per-account writes, including the first insert when no row exists yet.
+    perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('travel_personal_backup:' || me::text, 0));
     select count(*) into recent from travel_shared.personal_backups
      where owner = me and updated_at > now() - interval '1 hour';
     -- 행 수가 아니라 최근 변경 행 수로 대략 제한한다(같은 행 반복 저장은 1행으로 셈). 비정상 대량 저장만 막는다.

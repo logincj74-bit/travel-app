@@ -77,8 +77,11 @@
       onChange?.({ kind: 'state' });
     };
     async function rpc(input) {
+      if (stopped) throw { code: '42501' };
       const client = await getClient();
-      const { data, error } = await client.rpc('travel_personal_backup', { input });
+      if (stopped) throw { code: '42501' };
+      const { data, error } = await client.rpc('travel_personal_backup', { input: { ...input, expected_owner: accountId } });
+      if (stopped) throw { code: '42501' };
       if (error) throw error;
       return data;
     }
