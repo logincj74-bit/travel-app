@@ -1,6 +1,6 @@
 # v0.6.74 새 주소 trip.icheong.com 이사 준비
 
-기준: premium-v0.6.73(PR #54) 위에 쌓음. 브랜치 premium-v0.6.74. **#54 → 이 PR 순서로 병합.** 서버 SQL 없음.
+기준: premium-v0.6.73(PR #54) 위에 쌓음. 브랜치 premium-v0.6.74. PR #55 https://github.com/logincj74-bit/travel-app/pull/55. **#54 → 이 PR 순서로 병합.** 서버 SQL 없음.
 도메인: 운영자가 `icheong.com` 구입 완료. 이청 Trip은 하위 주소 `trip.icheong.com`을 쓴다(`edu.icheong.com` 등은 나중에 교육용).
 
 ## 이 PR (지금 배포해도 안전, 주소는 바뀌지 않음)
