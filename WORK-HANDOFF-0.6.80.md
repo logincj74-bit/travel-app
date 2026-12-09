@@ -1,6 +1,6 @@
 # WORK-HANDOFF 0.6.80 — 복구 요청 푸시 알림 정상화 · 기존 VAPID 키 연결 · 검사 간헐 실패 수정
 
-- 기준: main 195dddede4bc507dee9b31cc23ff3e0a175bd11c (v0.6.79) / 브랜치 `premium-v0.6.80` / PR: (PR 생성 후 기입)
+- 기준: main 195dddede4bc507dee9b31cc23ff3e0a175bd11c (v0.6.79) / 브랜치 `premium-v0.6.80` / PR #64 https://github.com/logincj74-bit/travel-app/pull/64
 - **운영 DB·Edge Function은 바꾸지 않았다.** SQL 1개 적용 + Edge Function 재배포는 ChatGPT가 한다. **Edge Function Secrets 등록 필요 없음.**
 - 기존 VAPID 키 쌍·push_devices·모임 알림 함수는 건드리지 않는다. 새 키 쌍을 만들지 않는다.
 
