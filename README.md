@@ -4,7 +4,7 @@
 
 - 운영 주소: https://logincj74-bit.github.io/travel-app/
 - 저장소: logincj74-bit/travel-app, 운영 브랜치 main
-- 이 문서 갱신 버전: v0.6.78 (개발 브랜치; 정식 배포는 Actions에서 확인)
+- 이 문서 갱신 버전: v0.6.79 (개발 브랜치; 정식 배포는 Actions에서 확인)
 
 ## 화면과 저장 구조
 
@@ -161,3 +161,10 @@
 - 이메일 재설정은 그대로(✉️ 이메일 탭). SMTP·Redirect URL·메일 템플릿 설정이 필요(WORK-HANDOFF-0.6.78.md).
 - 서버: `db-drafts/password-recovery.sql`(v0.6.77 포함), Edge Function `travel-password`(+ `webpush.js`), 비밀 값 VAPID 키. **운영 미적용**.
 - 검사: `tests/recovery-edge.test.mjs`, `tests/sql/recovery-requests.test.cjs`, `tests/recovery-e2e.cjs`(회원·운영자 두 기기 통합, CI recovery-e2e 작업), `tests/password-checks.cjs` 10·11절.
+
+## v0.6.79 공동 일기 대표 사진 관리
+- 함께 여행·길동무 여행의 공동 일기: 사진 아래 **사진 촬영 · 사진 변경 · 사진 삭제**(여행 대표 사진과 같은 버튼). 서버 저장 성공 뒤에만 교체, 실패·취소 시 기존 사진 유지, 삭제는 확인 후 그 날짜 사진만.
+- 권한: 사진이 없으면 참여자 누구나 추가, 있으면 올린 사람·여행장만 변경·삭제(서버 확인). 다른 참여자 화면은 15초 자동 새로 고침으로 반영.
+- 서버: `db-drafts/diary-photo.sql`(새 함수 `travel_diary_photo`, **운영 미적용**). 없으면 삭제 버튼만 숨김.
+- 날짜·시간 입력이 카드 밖으로 나가지 않게(shared.css, 함께 여행·길동무 공통).
+- 검사: `tests/diary-photo-checks.cjs`, `tests/sql/diary-photo.test.cjs`.

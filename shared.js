@@ -130,6 +130,61 @@
     hero.onclick=e=>{const b=e.target.closest('[data-cover]');if(!b||pending)return;const action=b.dataset.cover;if(action==='delete'){if(confirm('대표 사진을 삭제할까요? 기존 일기 사진은 유지됩니다.'))void change('delete');}else hero.querySelector('[data-cover-input="'+action+'"]')?.click();};
     hero.onchange=e=>{if(e.target.matches('[data-cover-input]')&&e.target.files?.[0]){const file=e.target.files[0];e.target.value='';void change('save',file);}};
   }
+  // v0.6.79 공동 일기 대표 사진: 촬영·변경·삭제. 저장·변경은 기존 travel_shared_action('photo'),
+  // 상태 확인·삭제는 travel_diary_photo(db-drafts/diary-photo.sql). 함수가 없으면(null) 삭제 버튼만 숨긴다.
+  let diaryPhoto=null;
+  async function diaryPhotoRpc(action){
+    const {data,error}=await app.rpc('travel_diary_photo',{input:{action,trip:active,day}});
+    if(error)throw error;return data;
+  }
+  function diaryPhotoMarkup(photo){
+    const state=diaryPhoto&&diaryPhoto.day===day?diaryPhoto:null;
+    const canChange=!photo||!state||state.can_change;
+    const canDelete=!!photo&&!!state?.can_delete;
+    return (photo?'<img class="shared-photo" alt="'+escape(day)+' 공동 일기 대표 사진" src="'+photo+'">':'<p class="diary-photo-empty">오늘의 대표 사진을 남겨보세요.</p>')+
+      (canChange||canDelete?'<div class="trip-cover-controls diary-photo-controls">'+
+        (canChange?'<button type="button" data-diary-photo="camera">사진 촬영</button><button type="button" data-diary-photo="library">'+(photo?'사진 변경':'사진 추가')+'</button>':'')+
+        (canDelete?'<button type="button" data-diary-photo="delete">사진 삭제</button>':'')+'</div>'+
+        '<input hidden type="file" accept="image/*" capture="environment" data-diary-photo-input="camera"><input hidden type="file" accept="image/*" data-diary-photo-input="library">'
+        :'<p class="diary-photo-note">사진을 올린 사람과 여행장만 바꾸거나 지울 수 있어요.</p>')+
+      '<p class="trip-cover-status diary-photo-status" role="status" aria-live="polite"></p>';
+  }
+  function bindDiaryPhoto(){
+    const box=content.querySelector('[data-diary-photo-box]');if(!box)return;
+    const done=async text=>{await refresh(true);const status=content.querySelector('.diary-photo-status');if(status)status.textContent=text;};
+    async function change(action,file){
+      if(pending)return;pending=true;
+      const status=box.querySelector('.diary-photo-status');
+      box.querySelectorAll('button').forEach(b=>b.disabled=true);
+      status.textContent=action==='delete'?'삭제하는 중…':'사진을 저장하는 중…';
+      let result='';
+      try{
+        if(action==='delete'){
+          const r=await diaryPhotoRpc('delete');
+          result=r?.deleted?'이 날짜의 대표 사진을 삭제했어요. 일기 글은 그대로예요.':'이미 삭제된 사진이에요.';
+        }else{
+          // 새 사진을 서버에 저장한 뒤에만 화면의 사진을 바꾼다. 실패하면 기존 사진이 그대로 남는다.
+          const photo=await compressPhoto(file);
+          if(photo.length>1000000)throw Error('photo too large');
+          await rpc('photo',{day,photo});
+          result='대표 사진을 저장했어요.';
+        }
+      }catch(error){
+        const text=String(error?.message||'');
+        status.textContent=/photo already set|access denied/.test(text)?'사진을 올린 사람과 여행장만 바꾸거나 지울 수 있어요. 기존 사진은 그대로예요.'
+          :/too large/.test(text)?'사진이 너무 커요. 다른 사진을 골라 주세요. 기존 사진은 그대로예요.'
+          :'사진을 '+(action==='delete'?'삭제':'저장')+'하지 못했어요. 기존 사진은 그대로예요. 다시 시도해 주세요.';
+        box.querySelectorAll('button').forEach(b=>b.disabled=false);
+        pending=false;return;
+      }
+      pending=false;
+      await done(result);
+    }
+    box.onclick=e=>{const b=e.target.closest('[data-diary-photo]');if(!b||pending)return;const action=b.dataset.diaryPhoto;
+      if(action==='delete'){if(confirm(day+' 공동 일기의 대표 사진을 삭제할까요?\n이 날짜의 사진만 지워지고, 일기 글과 다른 날짜 사진은 그대로예요.'))void change('delete');}
+      else box.querySelector('[data-diary-photo-input="'+action+'"]')?.click();};
+    box.onchange=e=>{if(e.target.matches('[data-diary-photo-input]')&&e.target.files?.[0]){const file=e.target.files[0];e.target.value='';void change('save',file);}};
+  }
   let tripPeriod=null;
   async function periodRpc(action,fields={},trip=active){
     const {data,error}=await app.rpc('travel_trip_period',{input:{action,trip,...fields}});
@@ -202,11 +257,11 @@
       (expenseData ? window.travelExpenseMarkup(expenseData,memberId,view.owner) : section('공동 경비','<p>경비를 불러올 수 없어요. 새로고침해 주세요.</p>','view-expenses')) +
       (view.room && expenseData ? '<section><button type="button" class="btn line" id="settlement-sms">정산 문자 보내기 · 모임장 전용</button></section>' : '') +
       section('함께 쓰는 세줄일기',byDay + '<article>' +
-        (safePhoto ? '<img class="shared-photo" alt="이날의 대표 사진" src="' + safePhoto + '">' : '<p>오늘의 대표 사진을 남겨보세요.</p>') +
+        '<div class="diary-photo" data-diary-photo-box>' + diaryPhotoMarkup(safePhoto) + '</div>' +
         lines + '</article>' +
-        form('photo',field('대표 사진',input('photo','','file','accept="image/*" required')) + button('사진 저장')) +
         (ownLine || view.lines.length < 3 ? form('line',field('내 한 줄',input('line',ownLine?.line,'text','maxlength="120" required')) + button('한 줄 저장')) : '<p>오늘의 세 줄이 모두 채워졌어요.</p>'),'view-diary');
     bindCover();
+    bindDiaryPhoto();
     participantSignature=participantMarkup(view);
     const refreshButton=content.querySelector('#refresh-participants');if(refreshButton)refreshButton.onclick=()=>void refreshParticipants();
     content.querySelectorAll('[data-completion]').forEach(b=>b.onclick=async()=>{const action=b.dataset.completion;if(action!=='end-date'&&!confirm(action==='finish'?'공동 여행을 마무리하고 보관할까요? 정산과 기록 편집은 계속 가능합니다.':'공동 여행을 다시 시작할까요? 기존 종료일 설정은 해제됩니다.'))return;b.disabled=true;try{await completionRpc(action,action==='end-date'?{end:content.querySelector('#completion-date').value}:{});await refresh(true);say('여행 상태를 저장했어요.');}catch{say('여행 상태를 저장하지 못했어요.');}finally{b.disabled=false;}});
@@ -264,13 +319,14 @@
     const sequence=++refreshSequence;refreshReading=true;
     try {
       const view = await rpc('get',{day});
-      const [expensesResult,completionResult,coverResult,periodResult]=await Promise.all([
-        rpc('expenses').catch(()=>null),completionRpc('get').catch(()=>null),coverRpc('get').catch(()=>null),periodRpc('get').catch(()=>null)
+      const [expensesResult,completionResult,coverResult,periodResult,diaryPhotoResult]=await Promise.all([
+        rpc('expenses').catch(()=>null),completionRpc('get').catch(()=>null),coverRpc('get').catch(()=>null),periodRpc('get').catch(()=>null),
+        diaryPhotoRpc('state').catch(()=>null)
       ]);
       if(sequence!==refreshSequence)return;
       if(!force&&(window.travelMenuSwipe?.dragging?.()||pending||unsaved||document.hidden||document.querySelector('dialog[open]')||content.contains(document.activeElement)||content.querySelector('#invite-link input, details[open], .member-invite[data-active]'))){void refreshParticipants(view);return;}
-      expenseData=expensesResult;completion=completionResult;cover=coverResult;tripPeriod=periodResult;
-      const signature = JSON.stringify([view,expenseData,completion,cover,tripPeriod]);
+      expenseData=expensesResult;completion=completionResult;cover=coverResult;tripPeriod=periodResult;diaryPhoto=diaryPhotoResult;
+      const signature = JSON.stringify([view,expenseData,completion,cover,tripPeriod,diaryPhoto]);
       if (force || signature !== lastView) { lastView = signature; renderTrip(view); }
     } catch {
       if(sequence===refreshSequence&&(force||!lastView))content.textContent='공유 여행을 볼 수 없어요. 여행 접근 권한과 인터넷 연결을 확인해 주세요.';
@@ -487,7 +543,6 @@
       if (action === 'join') fields.token = inviteToken;
       if (action === 'edit') fields.done = fields.done === 'on';
       if (action === 'line' || action === 'photo') fields.day = day;
-      if (action === 'photo') fields.photo = await compressPhoto(fields.photo);
       if (['expense-trash','item-trash','claim-trash'].includes(action) && !confirm('이 기록을 휴지통으로 이동할까요?')) return;
       if (action === 'expense-claim' && !confirm('이 회원에게 정산 내역을 청구할까요?')) return;
       if (action === 'expense-claim' || (action === 'expense-save' && !fields.id)) {
