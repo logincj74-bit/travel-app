@@ -114,6 +114,8 @@ const admin = async sql => { const c = await db(); try { return (await c.query(s
   const all = await Promise.all(Array.from({ length: 8 }, (_, i) => svc({ action: 'redeem', identity: '01099998888', code: g1.code, ip: 'race' + i })));
   assert.equal(all.filter(x => x.ok).length, 1); pass('동시 요청 8건 중 1건만 성공');
 
+  assert.equal((await svc({action:'check-session',account:M1,session:S_M1})).active,true);
+  assert.equal((await svc({action:'check-session',account:M2,session:S_M1})).active,false); pass('live session belongs to correct account');
   // 비밀번호 변경 실패 제한·세션 종료
   for (let i = 0; i < 5; i++) await svc({ action: 'record', bucket: 'change:' + M1, ok: false });
   assert.equal((await svc({ action: 'rate', bucket: 'change:' + M1 })).allowed, false); pass('현재 비밀번호 5번 틀리면 잠시 제한');

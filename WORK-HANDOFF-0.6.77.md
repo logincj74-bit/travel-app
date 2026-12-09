@@ -65,3 +65,10 @@
 - 기능만 끄기: `revoke execute on function public.travel_password_recovery(jsonb) from authenticated; revoke execute on function public.travel_password_service(jsonb) from service_role;` + `supabase functions delete travel-password`
 - 완전 제거: SQL 파일 끝 주석의 drop 문(복구 코드·시도 기록만 삭제, 회원·여행 데이터 영향 없음)
 - Auth 이메일 템플릿은 원래 문구로 되돌리면 됨
+
+## 최종 보안 검토 추가
+- 비밀번호 변경 시 service_role 전용 RPC로 현재 세션 소유권과 존재 확인.
+- 복구 시도 버킷별 advisory lock, 요청 길이 제한, SDK 버전 고정.
+- 저장 결과가 불명확할 때 복구 코드 재활성화 금지(명확한 약한 비밀번호 거절에만 허용).
+- 이메일 token_hash 검증 실패 시 기존 로그인 세션을 재설정에 사용하지 않음.
+- 운영 메일·실기기 검증 별도.

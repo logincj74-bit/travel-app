@@ -1,6 +1,6 @@
 // v0.6.77 travel-password Edge Function (Deno). 배포: --no-verify-jwt (로그인 전 복구 코드 사용, 공개 키가 JWT가 아님)
 // 로그인 회원 확인은 handler가 Authorization 토큰으로 auth.getUser를 불러 직접 한다.
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import { createHandler } from './handler.js';
 
 const url = Deno.env.get('SUPABASE_URL')!;

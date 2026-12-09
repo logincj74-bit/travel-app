@@ -237,6 +237,9 @@ begin
     given := upper(regexp_replace(coalesce(input->>'code', ''), '[^0-9A-Za-z]', '', 'g'));
     ip_bucket := 'redeem-ip:' || left(coalesce(input->>'ip', 'unknown'), 64);
     id_bucket := 'redeem-id:' || encode(sha256(convert_to(ident, 'UTF8')), 'hex');
+    -- Serialize rate checks and failure writes for each bucket.
+    perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(ip_bucket, 0));
+    perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(id_bucket, 0));
     if (select count(*) from travel_shared.password_attempts
         where bucket = ip_bucket and not ok and at > now() - interval '15 minutes') >= 20
       or (select count(*) from travel_shared.password_attempts
@@ -285,6 +288,9 @@ begin
     update travel_shared.password_recovery_codes set used_at = null
       where id = (input->>'id')::uuid and used_at > now() - interval '2 minutes' and expires_at > now() and revoked_at is null;
     return jsonb_build_object('released', found);
+
+  elsif act = 'check-session' then
+    return jsonb_build_object('active', exists(select 1 from auth.sessions s join auth.users u on u.id=s.user_id where s.id=(input->>'session')::uuid and u.id=(input->>'account')::uuid and not u.is_anonymous));
 
   elsif act = 'rate' then
     bkt := input->>'bucket';

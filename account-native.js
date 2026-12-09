@@ -50,7 +50,7 @@
   function recoverySession(session) {
     try {
       const part = session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-      const claims = JSON.parse(atob(part));
+      const claims = JSON.parse(atob(part + '='.repeat((4 - part.length % 4) % 4)));
       const recent = Date.now() / 1000 - 3600;
       return (claims.amr || []).some(item => ['recovery', 'otp'].includes(item.method) && item.timestamp >= recent);
     } catch { return false; }
@@ -207,7 +207,11 @@
   async function startRecovery() {
     const tokenHash = params.get('token_hash');
     if (tokenHash && params.get('type') === 'recovery') {
-      await client.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' }).catch(() => null);
+      const verified = await client.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' }).catch(() => null);
+      if (!verified || verified.error || !verified.data?.session) {
+        history.replaceState(history.state, '', location.pathname + '?recovery=email');
+        mode = 'recovery-failed'; render(); return;
+      }
     }
     const { data } = await client.auth.getSession();
     // 주소창에서 일회용 코드·토큰을 지운다.

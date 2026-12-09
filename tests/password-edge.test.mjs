@@ -16,6 +16,7 @@ function fake(over = {}) {
     calls, state,
     async service(input) {
       calls.push(['service', input]);
+      if (input.action === 'check-session') return { active: state.sessionActive !== false };
       if (input.action === 'rate') return { allowed: state.fails < 5 };
       if (input.action === 'record') { if (!input.ok) state.fails++; return { recorded: true }; }
       if (input.action === 'end-sessions') return { ended: input.keep ? 1 : 2 };
@@ -79,6 +80,9 @@ assert.equal(passwordProblem('1234567'), 'weak_password'); assert.equal(password
   const d2 = fake(); d2.state.fails = 5;
   r = await run(d2, { action: 'change', current: 'old-pass-1', password: 'new-pass-22' }, { token: TOKEN });
   assert.equal(r.status, 429); assert.ok(!d2.calls.some(c => c[0] === 'verify')); pass('5번 틀리면 잠시 제한(확인 시도 안 함)');
+  const expired = fake(); expired.state.sessionActive = false;
+  r = await run(expired, { action: 'change', current: 'old-pass-1', password: 'new-pass-22' }, { token: TOKEN });
+  assert.equal(r.status, 401); assert.ok(!expired.calls.some(c => c[0] === 'verify')); pass('revoked session cannot change password');
   const d3 = fake({ verifyPassword: async () => 'rate' });
   r = await run(d3, { action: 'change', current: 'old-pass-1', password: 'new-pass-22' }, { token: TOKEN });
   assert.equal(r.status, 429); pass('Auth 서버 제한도 안내');
@@ -106,6 +110,13 @@ assert.equal(passwordProblem('1234567'), 'weak_password'); assert.equal(password
   d.state.rate = true;
   r = await run(d, { action: 'redeem', identity: 'kim@example.com', code: 'ABCDE-FGHJK', password: 'new-pass-55' });
   assert.equal(r.status, 429); assert.equal(r.body.error, 'rate_limited'); pass('반복 실패 제한');
+}
+
+// Ambiguous failure must not reopen a code that might already have changed the password.
+{
+ const d = fake({setPassword:async()=>{throw Error('timeout');}});
+ const r = await run(d,{action:'redeem',identity:'kim@example.com',code:'ABCDE-FGHJK',password:'new-pass-33'});
+ assert.equal(r.status,500); assert.equal(d.state.codes.get('kim@example.com').used,true); pass('ambiguous save failure consumes code');
 }
 
 // 내부 오류는 감춘다

@@ -43,7 +43,7 @@ export function createHandler({ service, getUser, verifyPassword, setPassword, o
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     if (req.method !== 'POST') return fail(405, 'bad_request');
     let body;
-    try { body = await req.json(); } catch { return fail(400, 'bad_request'); }
+    try { const raw = await req.text(); if (raw.length > 4096) return fail(400, 'bad_request'); body = JSON.parse(raw); } catch { return fail(400, 'bad_request'); }
     if (!body || typeof body !== 'object') return fail(400, 'bad_request');
 
     try {
@@ -51,7 +51,9 @@ export function createHandler({ service, getUser, verifyPassword, setPassword, o
         const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
         const user = token.split('.').length === 3 ? await getUser(token) : null;
         if (!user || user.is_anonymous || !user.email) return fail(401, 'login_required');
-        if (typeof body.current !== 'string' || !body.current) return fail(400, 'invalid_current');
+        const sid = sessionIdOf(token);
+        if (!sid || !(await service({ action: 'check-session', account: user.id, session: sid }))?.active) return fail(401, 'login_required');
+        if (typeof body.current !== 'string' || !body.current || body.current.length > 512) return fail(400, 'invalid_current');
         if (passwordProblem(body.password)) return fail(400, 'weak_password');
         if (body.password === body.current) return fail(400, 'same_password');
         const bucket = 'change:' + user.id;
@@ -64,7 +66,7 @@ export function createHandler({ service, getUser, verifyPassword, setPassword, o
         const saved = await setPassword(user.id, body.password);
         if (!saved.ok) return fail(400, saved.weak ? 'weak_password' : 'server_error');
         // 지금 기기의 세션만 남기고, 다른 기기와 확인용으로 만들어진 세션은 끝낸다.
-        const ended = await service({ action: 'end-sessions', account: user.id, keep: sessionIdOf(token) });
+        const ended = await service({ action: 'end-sessions', account: user.id, keep: sid });
         log('change ok');
         return reply(200, { ok: true, signed_out_others: ended?.ended ?? 0 });
       }
@@ -79,9 +81,10 @@ export function createHandler({ service, getUser, verifyPassword, setPassword, o
         if (!found?.ok) return fail(400, 'invalid_code');
         let saved;
         try { saved = await setPassword(found.account, body.password); }
-        catch (error) { saved = { ok: false }; }
+        catch (error) { return fail(500, 'server_error'); }
         if (!saved.ok) {
-          await service({ action: 'release', id: found.id }).catch(() => {});
+          // Only reopen when Auth definitively rejected the new password; ambiguous failures consume the code.
+          if (saved.weak) await service({ action: 'release', id: found.id }).catch(() => {});
           return fail(saved.weak ? 400 : 500, saved.weak ? 'weak_password' : 'server_error');
         }
         await service({ action: 'end-sessions', account: found.account });
