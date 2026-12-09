@@ -11,4 +11,5 @@ grant execute on function auth.uid(), auth.jwt() to anon, authenticated, service
 create table travel_shared.app_operator(account uuid primary key references auth.users(id));
 create table travel_shared.directory(account uuid primary key references auth.users(id) on delete cascade, real_name text, nickname text, phone text, searchable boolean default false);
 -- v0.6.78: 기존 모임 알림 설정 표(공개 VAPID 키). 운영에는 이미 있다.
-create table travel_shared.push_settings(singleton boolean primary key default true check (singleton), public_key text not null);
+create table travel_shared.push_settings(singleton boolean primary key default true check (singleton), worker_token text, public_key text not null, private_key text);
+revoke all on travel_shared.push_settings from public, anon, authenticated;  -- v0.6.80: 운영과 같은 열(worker_token, private_key)

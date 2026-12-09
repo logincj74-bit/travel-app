@@ -30,6 +30,7 @@
 | `travel_password_recovery` | password-admin.js·recovery-inbox.js(operator.html), app.js(마이 건수), account-native.js(로그아웃 시 알림 해제) | `password-recovery.sql` | v0.6.77·v0.6.78, **작성만 함, 운영 미적용**. 운영자 전용 회원 찾기·복구 코드 발급·취소·이력 + (v0.6.78) 복구 요청 목록·미처리 건수·문자/공유/복사 기록·요청 종료·이 기기 알림 등록/해제. 표 `password_recovery_codes`, `password_attempts`, `password_recovery_requests`, `recovery_alert_devices` |
 | `travel_password_service` | Edge Function `travel-password`(service_role 전용) | `password-recovery.sql` | v0.6.77·v0.6.78, **작성만 함, 운영 미적용**. 복구 코드 확인·사용, 실패 횟수 제한, 세션 종료 + (v0.6.78) 복구 요청 접수(request), 알림 대상(alert-targets)·결과(alert-result), 완료 기록(finish), 운영자 확인(operator-check). 앱(authenticated·anon)은 호출 불가 |
 | `travel_diary_photo` | shared.js(함께 여행·길동무 여행 공동 일기) | `diary-photo.sql` | v0.6.79, **작성만 함, 운영 미적용**. 공동 일기 대표 사진 상태(state: 바꿀·지울 수 있는지)와 그 날짜 사진 1장 삭제(delete). 권한: 사진 올린 사람 또는 여행장(기존 `travel_shared_action('photo')` 교체 규칙과 같음). 사진 저장·변경은 기존 `photo` 동작 사용 |
+| `travel_recovery_push_settings` | Edge Function `travel-password`(service_role 전용) | `recovery-push-keys.sql` | v0.6.80, **작성만 함, 운영 미적용**. 기존 모임 알림 VAPID 키 쌍(`travel_shared.push_settings`의 public_key·private_key)을 읽기만. worker_token 제외. 앱(anon·authenticated, 운영자 포함) 실행 불가. Edge Function Secrets(VAPID_*) 대체 |
 
 앱에서 직접 부르지 않지만 저장소에 SQL이 있는 것:
 - `travel_record_trash` (`record-trash.sql`, `claim-trash.sql`): 기록 휴지통.
@@ -140,6 +141,7 @@
 | v0.6.77 | **작성만 함, 운영 미적용**. 비밀번호 변경·분실 복구. SQL `password-recovery.sql`(새 표 2개 + 함수 `travel_password_recovery`·`travel_password_service`, 기존 객체 변경 없음), 새 Edge Function `supabase/functions/travel-password`(--no-verify-jwt). 이메일 재설정은 Supabase Auth `resetPasswordForEmail`(Redirect URL·메일 템플릿·SMTP 설정 확인 필요, WORK-HANDOFF-0.6.77.md). |
 | v0.6.78 | **작성만 함, 운영 미적용**. 비밀번호 복구 요청 → 운영자 푸시 → 요청에서 바로 발급 → 완료 기록. 같은 `password-recovery.sql`에 추가(새 표 2개 `password_recovery_requests`·`recovery_alert_devices`, 열 1개 `password_recovery_codes.password_set_at`, 내부 함수 `travel_shared.recovery_phone`, 두 함수 교체). v0.6.77을 이미 적용했어도 파일 전체를 다시 실행하면 된다. Edge Function `travel-password` 재배포 + 비밀 값 `VAPID_PUBLIC_KEY`·`VAPID_PRIVATE_KEY`(기존 `push_settings.public_key`와 짝). WORK-HANDOFF-0.6.78.md |
 | v0.6.79 | **작성만 함, 운영 미적용**. 공동 일기 대표 사진 삭제·권한 상태. 새 함수 `public.travel_diary_photo(jsonb)` 1개(`diary-photo.sql`), 기존 표·함수 변경 없음. 함수가 없으면 앱은 삭제 버튼만 숨김. WORK-HANDOFF-0.6.79.md |
+| v0.6.80 | **작성만 함, 운영 미적용**. 복구 요청 알림 키 연결. 새 함수 `public.travel_recovery_push_settings()` 1개(`recovery-push-keys.sql`, service_role 전용, 읽기만). push_settings·push_devices 변경 없음, 새 키 쌍 없음. Edge Function `travel-password` 재배포(Secrets 불필요). WORK-HANDOFF-0.6.80.md |
 
 
 ### v0.6.72 운영 검증

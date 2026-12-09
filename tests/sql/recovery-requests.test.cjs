@@ -34,7 +34,7 @@ const count = async (table, where = 'true') => (await admin(`select count(*)::in
   await admin(`insert into auth.users(id,email) values ('${OP}','op@example.com'),('${OP2}','op2@example.com'),('${M1}','kim@example.com'),('${M2}','lee@example.com'),('${PH}','821099998888@phone.travel-app.invalid');
     insert into auth.sessions values ('${S_OP}','${OP}'),('${S_OP2}','${OP2}'),('${S_M1}','${M1}');
     insert into travel_shared.app_operator values ('${OP}'),('${OP2}');
-    insert into travel_shared.push_settings values (true,'${KEY}');
+    insert into travel_shared.push_settings(singleton, public_key) values (true,'${KEY}');
     insert into travel_shared.directory values ('${OP}','운영자','op','821011112222'),('${OP2}','부운영자','op2',null),('${M1}','김여행','kimtrip','821012345678'),('${M2}','이동무','lee','821022223333'),('${PH}','박휴대','park',null);`);
   const usersBefore = await count('auth.users');
 

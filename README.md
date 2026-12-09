@@ -4,7 +4,7 @@
 
 - 운영 주소: https://logincj74-bit.github.io/travel-app/
 - 저장소: logincj74-bit/travel-app, 운영 브랜치 main
-- 이 문서 갱신 버전: v0.6.79 (개발 브랜치; 정식 배포는 Actions에서 확인)
+- 이 문서 갱신 버전: v0.6.80 (개발 브랜치; 정식 배포는 Actions에서 확인)
 
 ## 화면과 저장 구조
 
@@ -168,3 +168,10 @@
 - 서버: `db-drafts/diary-photo.sql`(새 함수 `travel_diary_photo`, **운영 미적용**). 없으면 삭제 버튼만 숨김.
 - 날짜·시간 입력이 카드 밖으로 나가지 않게(shared.css, 함께 여행·길동무 공통).
 - 검사: `tests/diary-photo-checks.cjs`, `tests/sql/diary-photo.test.cjs`.
+
+## v0.6.80 복구 요청 알림 키 연결
+- 복구 요청·완료·시험 알림이 **기존 모임 알림 VAPID 키 쌍**(travel_shared.push_settings)을 서버 안에서 그대로 쓴다. Edge Function Secrets 등록 불필요, 새 키 쌍 없음, 기존 구독 그대로.
+- 서버: `db-drafts/recovery-push-keys.sql`(service_role 전용 `travel_recovery_push_settings`, **운영 미적용**) + Edge Function `travel-password` 재배포.
+- 비공개키 앞자리 0 바이트가 빠진 31바이트 표기도 처리(v0.6.79 main 검사 간헐 실패 원인), 공개·비공개 짝 확인.
+- 시험 알림 결과: 접수 / 만료(구독 삭제 후 다시 켜기) / 키 없음 / 짝 불일치 / 키 형식 오류 / 푸시 서비스 거부 / 발송 실패 / 기기 없음 / 기기 알림 권한 미허용. "접수"는 휴대폰 수신 보장이 아님을 함께 표시.
+- 검사: `tests/recovery-edge.test.mjs`(CI 5회 반복), `tests/sql/recovery-push-keys.test.cjs`, `tests/recovery-e2e.cjs`(31바이트 키로 매번).

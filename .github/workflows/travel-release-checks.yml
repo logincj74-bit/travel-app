@@ -16,7 +16,7 @@ jobs:
           node-version: '22'
       - run: node tests/release-0.6.13.mjs
       - run: node tests/password-edge.test.mjs
-      - run: node tests/recovery-edge.test.mjs
+      - run: for i in 1 2 3 4 5; do node tests/recovery-edge.test.mjs || exit 1; done
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -49,11 +49,15 @@ jobs:
       - run: psql -h localhost -U postgres -c 'create database pr'
       - run: psql -h localhost -U postgres -d pr -v ON_ERROR_STOP=1 -f tests/sql/password-recovery-mock.sql
       - run: psql -h localhost -U postgres -d pr -v ON_ERROR_STOP=1 -f db-drafts/password-recovery.sql
+      - run: psql -h localhost -U postgres -d pr -v ON_ERROR_STOP=1 -f db-drafts/recovery-push-keys.sql
       - run: npm install --no-save --no-package-lock pg@8
       - run: node tests/sql/password-recovery.test.cjs
         env:
           PGURL: postgres://postgres@localhost:5432/pr
       - run: node tests/sql/recovery-requests.test.cjs
+        env:
+          PGURL: postgres://postgres@localhost:5432/pr
+      - run: node tests/sql/recovery-push-keys.test.cjs
         env:
           PGURL: postgres://postgres@localhost:5432/pr
       - run: psql -h localhost -U postgres -d pr -v ON_ERROR_STOP=1 -f tests/sql/diary-photo-mock.sql
@@ -81,6 +85,7 @@ jobs:
       - run: psql -h localhost -U postgres -c 'create database e2e'
       - run: psql -h localhost -U postgres -d e2e -v ON_ERROR_STOP=1 -f tests/sql/password-recovery-mock.sql
       - run: psql -h localhost -U postgres -d e2e -v ON_ERROR_STOP=1 -f db-drafts/password-recovery.sql
+      - run: psql -h localhost -U postgres -d e2e -v ON_ERROR_STOP=1 -f db-drafts/recovery-push-keys.sql
       - run: npm install --no-save --no-package-lock pg@8 playwright@1.63.0
       - run: npx playwright install --with-deps chromium
       - run: node tests/recovery-e2e.cjs

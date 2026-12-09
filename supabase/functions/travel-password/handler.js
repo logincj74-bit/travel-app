@@ -1,8 +1,13 @@
 // v0.6.77 travel-password: 비밀번호 변경(로그인 회원)과 운영자 복구 코드 사용(로그인 전)
 // v0.6.78: 복구 요청 접수(로그인 전) → 운영자 기기 푸시, 운영자 시험 알림, 새 비밀번호 저장 성공 시 완료 기록
+// v0.6.80: 알림 키는 기존 모임 알림 키 쌍(travel_shared.push_settings)을 서버 함수로 읽어 쓴다(별도 Secrets 불필요).
+//          키 형식 정리·짝 검증, 시험 알림 결과를 접수·만료·거부·실패로 구분.
 // 순수 처리 로직. 실제 Supabase 연결은 index.ts가 넣어 준다(테스트에서는 가짜를 넣는다).
 // 보안: service_role 키는 이 함수 안에서만 쓰고 응답에 넣지 않는다. 오류 응답은 정해진 코드만 돌려준다(개인정보·내부 오류 없음).
 
+import { checkVapidPair, normalizePublicKey } from './webpush.js';
+
+export const VAPID_SUBJECT = 'mailto:logincj74@gmail.com';
 export const ALLOWED_ORIGINS = ['https://logincj74-bit.github.io', 'https://trip.icheong.com'];
 const ERRORS = new Set(['origin', 'bad_request', 'login_required', 'invalid_current', 'same_password', 'weak_password', 'invalid_code', 'invalid_identity', 'forbidden', 'rate_limited', 'server_error']);
 
@@ -37,31 +42,60 @@ function sessionIdOf(token) {
 /**
  * @param {{ service: (input: any) => Promise<any>, getUser: (token: string) => Promise<any>, verifyPassword: (email: string, password: string) => Promise<any>,
  *   setPassword: (id: string, password: string) => Promise<any>, sendPush?: ((device: any, payload: any, vapid: any) => Promise<number>) | null,
- *   vapid?: { publicKey: string, privateKey: string, subject: string } | null, background?: (work: Promise<any>) => any,
+ *   vapid?: { publicKey: string, privateKey: string, subject: string } | null, pushSettings?: (() => Promise<any>) | null,
+ *   background?: (work: Promise<any>) => any, now?: () => number,
  *   origins?: string[], log?: (message: string) => void }} deps
  */
-export function createHandler({ service, getUser, verifyPassword, setPassword, sendPush = null, vapid = null, background = p => p, origins = ALLOWED_ORIGINS, log = () => {} }) {
+export function createHandler({ service, getUser, verifyPassword, setPassword, sendPush = null, vapid = null, pushSettings = null, background = p => p, now = () => Date.now(), origins = ALLOWED_ORIGINS, log = () => {} }) {
   const allowed = new Set(origins);
 
+  // 알림 키: pushSettings()로 기존 키 쌍을 읽고(5분 보관), 형식 정리 + 짝 검증. 실패 이유만 남기고 키 값은 어디에도 내보내지 않는다.
+  let keyCache = null;
+  let keyCachedAt = 0;
+  async function loadVapid() {
+    if (keyCache && now() - keyCachedAt < 300000) return keyCache;
+    let result;
+    let row = null;
+    if (vapid) row = { public_key: vapid.publicKey, private_key: vapid.privateKey };
+    else if (pushSettings) { try { row = await pushSettings(); } catch { row = null; } }
+    if (!row?.public_key || !row?.private_key) result = { reason: 'vapid_missing' };
+    else {
+      const keys = { publicKey: String(row.public_key), privateKey: String(row.private_key), subject: vapid?.subject || VAPID_SUBJECT };
+      const pair = await checkVapidPair(keys);
+      result = pair.ok ? { keys } : { reason: pair.reason };
+    }
+    keyCache = result;
+    keyCachedAt = now();
+    return result;
+  }
+  const sameKey = (a, b) => { try { return normalizePublicKey(a) === normalizePublicKey(b); } catch { return false; } };
+
   // 운영자 기기로 알림. 내용에는 요청 번호만 넣는다(이름·연락처 없음). 결과는 기기별로 기록하고 끝난 구독은 지운다.
+  // accepted = 푸시 서비스(FCM·Apple 등)가 받았다는 뜻이지 휴대폰에 표시됐다는 뜻은 아니다.
   async function notifyOperators(payload, account) {
     const targets = await service({ action: 'alert-targets', ...(account ? { account } : {}) });
     const devices = Array.isArray(targets?.devices) ? targets.devices : [];
-    if (!sendPush || !vapid?.publicKey || !vapid?.privateKey) return { sent: 0, failed: 0, devices: devices.length, reason: 'vapid_missing' };
-    if (targets?.key && targets.key !== vapid.publicKey) return { sent: 0, failed: 0, devices: devices.length, reason: 'vapid_mismatch' };
-    if (!devices.length) return { sent: 0, failed: 0, devices: 0, reason: 'no_devices' };
-    let sent = 0;
-    let failed = 0;
+    const base = { sent: 0, accepted: 0, expired: 0, rejected: 0, failed: 0, devices: devices.length };
+    if (!devices.length) return { ...base, reason: 'no_devices' };
+    const { keys, reason } = await loadVapid();
+    if (!sendPush || !keys) return { ...base, reason: reason || 'vapid_missing' };
+    if (targets?.key && !sameKey(targets.key, keys.publicKey)) return { ...base, reason: 'vapid_mismatch' };
+    const out = { ...base };
     for (const device of devices.slice(0, 20)) {
       let status = 0;
-      try { status = await sendPush(device, payload, vapid); } catch { status = 0; }
-      if (status >= 200 && status < 300) sent++; else failed++;
+      try { status = await sendPush(device, payload, keys); } catch { status = 0; }
+      if (status >= 200 && status < 300) out.accepted++;
+      else if (status === 404 || status === 410) out.expired++;
+      else if (status === 401 || status === 403) out.rejected++;
+      else out.failed++;
       await service({ action: 'alert-result', endpoint: device.endpoint, status }).catch(() => {});
     }
-    return { sent, failed, devices: devices.length, reason: sent ? null : 'send_failed' };
+    out.sent = out.accepted;
+    out.reason = out.accepted ? null : out.expired === devices.length ? 'expired' : out.rejected ? 'push_rejected' : 'send_failed';
+    return out;
   }
   const later = (work, label) => {
-    try { background(work().then(r => log(label + ' sent ' + r.sent + '/' + r.devices + (r.reason ? ' ' + r.reason : '')), () => log(label + ' error'))); } catch { log(label + ' error'); }
+    try { background(work().then(r => log(label + ' accepted ' + r.accepted + '/' + r.devices + (r.expired ? ' expired ' + r.expired : '') + (r.reason ? ' ' + r.reason : '')), () => log(label + ' error'))); } catch { log(label + ' error'); }
   };
   return async function handle(req) {
     const origin = req.headers.get('origin') || '';

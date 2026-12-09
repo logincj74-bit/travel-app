@@ -50,8 +50,11 @@ async function as(role, claims, sql, args = []) {
   ORIGIN = 'http://localhost:' + server.address().port; B = ORIGIN + '/travel-app/';
 
   // ---------- 서버 준비 (로컬 DB) ----------
-  const vapidEcdh = crypto.createECDH('prime256v1'); vapidEcdh.generateKeys();
+  // v0.6.80: 기존 모임 알림 키 쌍을 push_settings에 두고, Edge Function 코드는 그 키를 서버 함수(travel_recovery_push_settings)로 읽는다.
+  // 비공개키는 일부러 앞자리 0이 빠진 31바이트 표기(Node ECDH 출력 그대로)를 고른다 — v0.6.79 main 검사 실패 원인과 같은 경우를 매번 검사.
+  let vapidEcdh; do { vapidEcdh = crypto.createECDH('prime256v1'); vapidEcdh.generateKeys(); } while (vapidEcdh.getPrivateKey().length !== 31);
   const vapid = { publicKey: bytesToB64url(vapidEcdh.getPublicKey()), privateKey: bytesToB64url(vapidEcdh.getPrivateKey()), subject: 'mailto:logincj74@gmail.com' };
+  let pushStatus = 201; // 가짜 푸시 서비스 응답(410 = 구독 만료 재현)
   await q(`create table if not exists auth.e2e_passwords(user_id uuid primary key references auth.users(id) on delete cascade, password text not null)`);
   await q(`create table if not exists travel_shared.e2e_trips(id serial primary key, owner uuid, title text)`);
   await q(`truncate travel_shared.recovery_alert_devices, travel_shared.password_recovery_requests, travel_shared.password_attempts, travel_shared.password_recovery_codes, travel_shared.app_operator, travel_shared.directory, travel_shared.push_settings, travel_shared.e2e_trips, auth.e2e_passwords, auth.refresh_tokens, auth.sessions, auth.users cascade`);
@@ -59,8 +62,8 @@ async function as(role, claims, sql, args = []) {
     insert into auth.e2e_passwords values ('${OP}','op-pass-1234'),('${KIM}','old-pass-1234'),('${LEE}','lee-pass-1234');
     insert into travel_shared.app_operator values ('${OP}');
     insert into travel_shared.directory values ('${OP}','운영자','oper','821011112222'),('${KIM}','김여행','kimtrip','821012345678'),('${LEE}','이동무','lee','821022223333');
-    insert into travel_shared.push_settings values (true,$1);
-    insert into travel_shared.e2e_trips(owner,title) values ('${KIM}','공동 여행 기록 1'),('${KIM}','공동 여행 기록 2');`.replace('$1', "'" + vapid.publicKey + "'"));
+    insert into travel_shared.push_settings(singleton, worker_token, public_key, private_key) values (true,'e2e-worker',$1,$2);
+    insert into travel_shared.e2e_trips(owner,title) values ('${KIM}','공동 여행 기록 1'),('${KIM}','공동 여행 기록 2');`.replace('$1', "'" + vapid.publicKey + "'").replace('$2', "'" + vapid.privateKey + "'"));
   const usersBefore = (await q('select id, email from auth.users order by id')).map(r => r.id + r.email).join();
 
   // ---------- 가짜 Auth(GoTrue) ----------
@@ -78,8 +81,8 @@ async function as(role, claims, sql, args = []) {
     getUser: liveUser,
     verifyPassword: async (email, password) => !!(await checkPassword('lower(u.email)=$1', [email], password)),
     setPassword: async (id, password) => { if ([...password].length < 8) return { ok: false, weak: true }; await q('update auth.e2e_passwords set password=$2 where user_id=$1', [id, password]); return { ok: true }; },
-    sendPush: (device, payload, keys) => sendWebPush(device, payload, keys, { fetch: async (to, init) => { outbox.push({ to, init }); return new Response(null, { status: 201 }); } }),
-    vapid,
+    sendPush: (device, payload, keys) => sendWebPush(device, payload, keys, { fetch: async (to, init) => { outbox.push({ to, init }); return new Response(null, { status: pushStatus }); } }),
+    pushSettings: async () => { const r = await as('service_role', null, 'select public.travel_recovery_push_settings()'); if (r.error) throw new Error('rpc'); return r.data; },
     background: p => { pending.push(p); },
     origins: [ORIGIN],
   });
@@ -136,7 +139,8 @@ async function as(role, claims, sql, args = []) {
       try { if (!localStorage.getItem('travel-domain-move-old-v1')) localStorage.setItem('travel-domain-move-old-v1', 'seen'); } catch {}
       if (sub && window.PushManager) {
         const key = n => Uint8Array.from(atob(sub[n].replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - sub[n].length % 4) % 4)), ch => ch.charCodeAt(0)).buffer;
-        const made = () => ({ endpoint: sub.endpoint, expirationTime: null, options: { userVisibleOnly: true }, getKey: n => key(n), toJSON: () => ({ endpoint: sub.endpoint, expirationTime: null, keys: { p256dh: sub.p256dh, auth: sub.auth } }), unsubscribe: async () => { localStorage.removeItem('e2e-sub'); return true; } });
+        const ep = () => sub.endpoint + (localStorage.getItem('e2e-sub-gen') || '');
+        const made = () => ({ endpoint: ep(), expirationTime: null, options: { userVisibleOnly: true }, getKey: n => key(n), toJSON: () => ({ endpoint: ep(), expirationTime: null, keys: { p256dh: sub.p256dh, auth: sub.auth } }), unsubscribe: async () => { localStorage.removeItem('e2e-sub'); localStorage.setItem('e2e-sub-gen', '-' + Date.now()); return true; } });
         // 헤드리스 Chromium은 FCM에 구독할 수 없어 구독 객체만 바꾼다(키는 테스트가 만든 실제 P-256 키).
         PushManager.prototype.subscribe = async function () { localStorage.setItem('e2e-sub', '1'); return made(); };
         PushManager.prototype.getSubscription = async function () { return localStorage.getItem('e2e-sub') ? made() : null; };
@@ -215,13 +219,40 @@ async function as(role, claims, sql, args = []) {
     ok('알림 켜기: 서버에 이 기기 등록(운영자 계정)', devRows.length === 1 && devRows[0].operator === OP && devRows[0].endpoint === opSub.endpoint, JSON.stringify(devRows));
     ok('알림 켜기: 상태 문구', (await text(op, '[data-alert-status]')).includes('앱을 닫아도'));
     await op.locator('[data-alert="test"]').click(); await op.waitForTimeout(800);
-    ok('시험 알림: 안내', (await text(op, '[data-inbox-note]')).includes('시험 알림을 보냈어요'), await text(op, '[data-inbox-note]'));
+    ok('시험 알림: "접수" 안내(수신 보장 아님을 함께 표시)', (await text(op, '[data-inbox-note]')).includes('접수했어요') && (await text(op, '[data-inbox-note]')).includes('실제 수신을 보장하지 않아요'), await text(op, '[data-inbox-note]'));
+    ok('시험 알림: 키는 Secrets 없이 push_settings에서(서버 함수)', !opCtx.log.some(x => JSON.stringify(x).includes(vapid.privateKey)));
     ok('시험 알림: 푸시 서비스로 1건', outbox.length === 1 && outbox[0].to === opSub.endpoint);
     ok('시험 알림: VAPID·암호화 헤더', /^vapid t=.+, k=/.test(outbox[0].init.headers.Authorization) && outbox[0].init.headers['Content-Encoding'] === 'aes128gcm');
     await deliver(outbox[0]);
     let shown = await notifications();
     ok('시험 알림: 운영자 기기에 표시', shown.some(n => n.body.includes('시험 알림')), JSON.stringify(shown));
     ok('운영 화면: 가로 넘침 없음', (await overflow(op)) <= 0);
+
+    // v0.6.80 구독 만료: 푸시 서비스가 410 → 서버가 기기 삭제 → 화면에 만료 안내 → 다시 켜면 새 구독으로 등록
+    pushStatus = 410;
+    await op.locator('[data-alert="test"]').click(); await op.waitForTimeout(900);
+    ok('구독 만료: 원인 안내', (await text(op, '[data-inbox-note]')).includes('구독이 만료돼 지웠어요'), await text(op, '[data-inbox-note]'));
+    ok('구독 만료: 서버에서 그 기기 삭제', (await q('select count(*)::int n from travel_shared.recovery_alert_devices'))[0].n === 0);
+    pushStatus = 201;
+    await op.waitForFunction(() => !document.querySelector('[data-alert="on"]').hidden, null, { timeout: 5000 });
+    await op.locator('[data-alert="on"]').click(); await op.waitForTimeout(800);
+    const reg2 = await q('select endpoint from travel_shared.recovery_alert_devices');
+    ok('구독 만료 후 다시 켜기: 새 구독으로 등록', reg2.length === 1 && reg2[0].endpoint !== opSub.endpoint && reg2[0].endpoint.startsWith(opSub.endpoint), JSON.stringify(reg2));
+    opSub.endpoint = reg2[0].endpoint;
+    await op.locator('[data-alert="test"]').click(); await op.waitForTimeout(800);
+    ok('다시 켠 뒤 시험 알림 접수', (await text(op, '[data-inbox-note]')).includes('접수했어요') && outbox[outbox.length - 1].to === opSub.endpoint);
+    await deliver(outbox[outbox.length - 1]);
+
+    // v0.6.80 모임 알림 회귀: 같은 서비스 워커에서 모임 채팅·초대 알림은 길동무 화면으로 간다
+    await cdp.send('ServiceWorker.deliverPushMessage', { origin: ORIGIN, registrationId: swRegistration, data: JSON.stringify({ room: '44444444-0000-4000-8000-000000000001', chat: true }) }); await wait(700);
+    await cdp.send('ServiceWorker.deliverPushMessage', { origin: ORIGIN, registrationId: swRegistration, data: JSON.stringify({ room: '44444444-0000-4000-8000-000000000002', invite: true }) }); await wait(700);
+    shown = await notifications();
+    const chatN = shown.find(n => n.tag === 'travel-room-44444444-0000-4000-8000-000000000001'), inviteN = shown.find(n => n.tag === 'travel-invite-44444444-0000-4000-8000-000000000002');
+    ok('모임 알림 회귀: 채팅·초대 알림 문구 그대로', chatN?.title === '이청 Trip' && chatN.body === '모임에 새 메시지가 도착했어요.' && inviteN?.body === '새 모임 초대가 도착했어요.', JSON.stringify(shown));
+    const chatOpen = await clickNotification(chatN.tag), inviteOpen = await clickNotification(inviteN.tag);
+    ok('모임 알림 회귀: 채팅 → 길동무 모임 채팅, 초대 → 받은 초대', chatOpen.opened[0] === B + 'groups.html?room=44444444-0000-4000-8000-000000000001&chat=1' && inviteOpen.opened[0] === B + 'groups.html?inbox=1', JSON.stringify([chatOpen, inviteOpen]));
+
+    const sentBefore = outbox.length; // 여기까지 보낸 시험 알림 수
 
     // 운영자는 앱을 닫는다(앱 화면 없음). 로그인도 만료된 상태로 만든다(서버에서 세션 삭제).
     await op.close();
@@ -257,10 +288,10 @@ async function as(role, claims, sql, args = []) {
     await s.locator('form[data-action="recovery-request"] button[type=submit]').click(); await s.waitForTimeout(800);
     ok('가입 여부 비노출: 없는 번호도 같은 "요청을 보냈어요" 화면', (await text(s, '[data-request-sent]')) === (await text(m, '[data-request-sent]')));
     await settle();
-    ok('가입 여부 비노출: 없는 번호는 기록·알림 없음', (await q('select count(*)::int n from travel_shared.password_recovery_requests'))[0].n === 1 && outbox.length === 2, 'outbox ' + outbox.length);
+    ok('가입 여부 비노출: 없는 번호는 기록·알림 없음', (await q('select count(*)::int n from travel_shared.password_recovery_requests'))[0].n === 1 && outbox.length === sentBefore + 1, 'outbox ' + outbox.length);
 
     // ===== 2. 운영자 기기: 앱이 닫힌 상태에서 푸시 수신 =====
-    const alertPush = outbox[1];
+    const alertPush = outbox[sentBefore];
     ok('푸시: 운영자 기기 주소로 전송', alertPush.to === opSub.endpoint);
     const payload = JSON.parse(await deliver(alertPush));
     ok('푸시 내용: 요청 번호만(이름·번호·메모 없음)', payload.type === 'recovery' && payload.request === req.id && Object.keys(payload).length === 2);
@@ -298,7 +329,7 @@ async function as(role, claims, sql, args = []) {
     ok('회원: 이미 요청했다는 안내·번호 채움', (await text(m, '#panel')).includes('이미 요청했어요') && await m.locator('form[data-action="recovery-request"] input[name=identity]').inputValue() === '010-1234-5678');
     await m.locator('form[data-action="recovery-request"] button[type=submit]').click(); await m.waitForTimeout(700); await settle();
     const dup = await q('select count(*)::int n, max(request_count) c from travel_shared.password_recovery_requests');
-    ok('중복 요청 제한: 한 건으로 합침·재알림 없음', dup[0].n === 1 && dup[0].c === 2 && outbox.length === 2, JSON.stringify(dup) + ' outbox ' + outbox.length);
+    ok('중복 요청 제한: 한 건으로 합침·재알림 없음', dup[0].n === 1 && dup[0].c === 2 && outbox.length === sentBefore + 1, JSON.stringify(dup) + ' outbox ' + outbox.length);
 
     // ===== 4. 본인 확인 후 재검색 없이 발급 → 문자·공유·복사 =====
     const issueForm = card.locator('form[data-inbox="issue"]');
