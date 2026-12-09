@@ -1,6 +1,6 @@
 # WORK-HANDOFF 0.6.79 — 공동 일기 대표 사진 촬영·변경·삭제, 날짜 입력 넘침
 
-- 기준: main 9e48e77 (v0.6.78) / 브랜치 `premium-v0.6.79` / PR: (PR 생성 후 기입)
+- 기준: main 9e48e77 (v0.6.78) / 브랜치 `premium-v0.6.79` / PR #63 https://github.com/logincj74-bit/travel-app/pull/63
 - **운영 DB는 바꾸지 않았다.** 새 SQL 1개(`db-drafts/diary-photo.sql`)만 ChatGPT가 적용한다. Edge Function·Auth 변경 없음.
 
 ## 1. 변경
