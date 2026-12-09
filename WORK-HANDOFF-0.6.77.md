@@ -1,6 +1,6 @@
 # WORK-HANDOFF 0.6.77 — 비밀번호 변경·분실 복구
 
-- 기준: main 7f2bfc2 (v0.6.76) / 브랜치 premium-v0.6.77 / PR: (작성 후 기입)
+- 기준: main 7f2bfc2 (v0.6.76) / 브랜치 premium-v0.6.77 / PR #61 https://github.com/logincj74-bit/travel-app/pull/61
 - 운영 주소 유지(logincj74-bit.github.io/travel-app). trip.icheong.com 이전과 무관(허용 목록에만 미리 포함).
 - **운영 DB·Edge Function·Auth 설정은 아직 아무것도 바꾸지 않음.** 아래 순서로 ChatGPT가 검토 후 적용.
 
