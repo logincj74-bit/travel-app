@@ -133,6 +133,7 @@
 | v0.6.71 | 서버 변경 없음. 가입 시 Supabase Auth `signUp` 메타데이터에 `travel_terms_version`, `travel_terms_agreed_at`을 추가하고, 기존 회원은 `auth.updateUser`로 본인 메타데이터에 같은 값을 저장한다(SQL·함수 변경 없음). 탈퇴는 기존 `travel-self-delete` 그대로. |
 | v0.6.72 | **운영 적용됨** (migration `personal_backup_v0672`). 개인 여행·세줄일기 서버 자동 백업: 표 `travel_shared.personal_backups`(owner, kind 'trips'·'diary', item, body jsonb, rev, saved_at, updated_at; 기본키 (owner, kind, item); RLS, 직접 권한 없음; auth.users 삭제 시 cascade) + 함수 `public.travel_personal_backup(input jsonb)`(status/get_trips/put_trips/get_diary/put_diary, 본인 기록만, authenticated만). 기존 표·함수·데이터·권한 변경 없음. 미적용이어도 앱은 기기 저장만 계속(오류 없음). 파일: `personal-backup.sql`, migration 이름 예 `personal_backup_v0672`. 로컬 PostgreSQL 16에서 권한·충돌(rev)·오래된 일기 덮어쓰기 방지·다른 회원 조회 차단·탈퇴 cascade 확인. |
 | v0.6.73 | 서버 변경 없음. 생존 키트 나라 데이터(data.js), 메뉴 안내(menu-guide.js, 이 기기 localStorage `travel-menu-guide-v1`), 화면 이동 검사만 추가. |
+| v0.6.74 | 서버 SQL 없음. 새 주소 `trip.icheong.com` 이사 안내만 추가. 전환 시 Supabase Auth URL Configuration(Site URL·Redirect URLs)에 `https://trip.icheong.com` 추가 필요(설정 변경, SQL 아님). |
 
 
 ### v0.6.72 운영 검증
