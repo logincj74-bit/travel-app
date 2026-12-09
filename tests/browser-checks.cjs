@@ -69,4 +69,39 @@ const status=async p=>{await p.evaluate(()=>{location.hash='#/my'});await p.wait
  for(const [dev,hour] of [['iPhone SE',14],['Pixel 7',22]])for(const url of ['#/home','#/trip','#/past','#/kit','#/money','#/diary','#/my','shared.html','groups.html','account.html','privacy.html','terms.html']){
   const p=await open(b,dev,hour,{url});const tag=dev+' '+(hour===14?'light':'dark')+' '+url;ok(tag+' theme',(await p.evaluate(()=>document.documentElement.dataset.theme))===(hour===14?'light':'dark'));
   ok(tag+' no overflow',(await overflow(p))<=0);ok(tag+' no errors',!p.errs.length,p.errs.join('|'));await p.context().close();}
+ // 6) v0.6.73 이동: 방문 기록 기준 오른쪽 스와이프=뒤로, 왼쪽=앞으로 (옛 '옆 메뉴로 이동' 검사를 대신함)
+ {const p=await open(b,'iPhone 15 Pro',14);const cdp=await p.context().newCDPSession(p);
+  const swipe=async dir=>{const y=420,x0=dir==='right'?60:330,dx=dir==='right'?24:-24;await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x0,y}]});for(let i=1;i<=10;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x0+dx*i,y:y+1}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await p.waitForTimeout(1300);};
+  const where=()=>p.evaluate(()=>location.pathname.split('/').pop()+location.hash);
+  await p.locator('nav.tabs a[href="#/trip"]').click();await p.waitForTimeout(600);ok('nav: tab moves to 내 여행',(await where()).endsWith('#/trip'),await where());
+  await swipe('right');ok('nav: right swipe goes back to home',(await where()).endsWith('#/home'),await where());
+  await swipe('left');ok('nav: left swipe goes forward to 내 여행',(await where()).endsWith('#/trip'),await where());
+  await swipe('left');ok('nav: left swipe with no forward history stays',(await where()).endsWith('#/trip'),await where());
+  await p.locator('.trip-subnav a[href="shared.html"]').first().click();await p.waitForURL(/shared\.html/);await p.waitForTimeout(1500);ok('nav: sub menu opens 함께 여행 page',(await where()).startsWith('shared.html'),await where());
+  ok('nav: 함께 여행 highlights its sub menu',(await p.locator('.trip-subnav a[aria-current="page"]').textContent()).includes('함께 여행'));
+  await swipe('right');await p.waitForURL(/index\.html|travel-app\/#|#\/trip/,{timeout:5000}).catch(()=>{});await p.waitForTimeout(1500);ok('nav: right swipe on 함께 여행 returns to 나의 여행 (other page)',(await where()).endsWith('#/trip'),await where());
+  await swipe('left');await p.waitForTimeout(1500);ok('nav: left swipe returns to 함께 여행',(await where()).startsWith('shared.html'),await where());
+  await p.goBack();await p.waitForTimeout(1500);await p.locator('nav.tabs a[href="#/kit"]').click();await p.waitForTimeout(800);
+  await swipe('left');ok('nav: new visit after going back clears forward history',(await where()).endsWith('#/kit'),await where());
+  await swipe('right');ok('nav: right swipe after branch returns to 내 여행',(await where()).endsWith('#/trip'),await where());
+  ok('nav: no errors',!p.errs.length,p.errs.join('|'));await p.context().close();}
+ {const p=await open(b,'Pixel 7',14,{url:'#/home'});const cdp=await p.context().newCDPSession(p);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:60,y:420}]});for(let i=1;i<=10;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:60+24*i,y:421}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await p.waitForTimeout(1200);
+  ok('nav: first screen right swipe does not leave the app',(await p.evaluate(()=>location.hash))==='#/home');await p.context().close();}
+ // 7) v0.6.73 메뉴 안내: 내 여행 4개 화면에 한 번 보이고, '알겠어요' 뒤에는 어느 화면에도 안 보이며, 마이에서 다시 볼 수 있음
+ for(const [dev,hour] of [['iPhone SE',14],['Pixel 7',22]]){const tag=dev+' '+(hour===14?'light':'dark');const p=await open(b,dev,hour,{url:'#/trip'});
+  ok(tag+' guide: shown under sub menu',await p.locator('.trip-subnav + .menu-guide').count()===1);ok(tag+' guide: current menu highlighted',(await p.locator('.menu-guide .here dt').textContent())==='나의 여행');
+  ok(tag+' guide: no overflow',(await overflow(p))<=0);
+  await p.evaluate(()=>{location.hash='#/past'});await p.waitForTimeout(600);ok(tag+' guide: also on 지난 여행',(await p.locator('.menu-guide .here dt').textContent())==='지난 여행');
+  await p.goto(B+'groups.html',{waitUntil:'networkidle'});await p.waitForTimeout(800);ok(tag+' guide: also on 길동무 page',(await p.locator('.menu-guide .here dt').textContent())==='길동무');
+  await p.locator('[data-menu-guide-close]').click();ok(tag+' guide: closes',await p.locator('.menu-guide').count()===0);
+  await p.goto(B+'#/trip',{waitUntil:'networkidle'});await p.waitForTimeout(800);ok(tag+' guide: stays closed',await p.locator('.menu-guide').count()===0);
+  await p.evaluate(()=>{location.hash='#/my'});await p.waitForTimeout(500);await p.locator('[data-act=menuGuide]').click();await p.waitForTimeout(600);ok(tag+' guide: 마이 shows it again',(await p.evaluate(()=>location.hash))==='#/trip'&&await p.locator('.menu-guide').count()===1);
+  ok(tag+' guide: no errors',!p.errs.length,p.errs.join('|'));await p.context().close();}
+ // 8) v0.6.73 생존 키트: 직접 입력한 해외 여행지 이름으로 나라 인식, 전화 연결
+ for(const [dest,label,num] of [['바르셀로나','유럽(유로 사용국)','112'],['하와이 호놀룰루','미국','911'],['세부 막탄','필리핀','911'],['런던','영국','999'],['아이슬란드','해외','']]){
+  const p=await open(b,'iPhone SE',14,{url:'#/start/place'});await p.fill('#destInput',dest);await p.locator('[data-act=toWhen]').click();await p.waitForTimeout(400);
+  const t=await p.evaluate(d=>{const k='travel-app-v1:'+JSON.parse(localStorage.getItem('travel-account-v3')).user.id;const s=JSON.parse(localStorage.getItem(k));s.trips.push({id:'n',dest:d,country:'other',kind:'abroad',start:'2026-12-20',end:'2026-12-24',people:2,who:{},members:['나'],todosDone:{},plan:{},packDone:{},packExtra:[],expenses:[]});s.currentId='n';localStorage.setItem(k,JSON.stringify(s));location.hash='#/kit';location.reload();},dest);
+  await p.waitForTimeout(1800);const txt=await p.locator('#app').innerText();ok('kit: '+dest+' → '+label,txt.includes('· '+label+'에서'),txt.slice(0,160));
+  if(num)ok('kit: '+dest+' emergency call link',await p.locator('a.contact-card[href="tel:'+num+'"]').count()>=1);ok('kit: '+dest+' no overflow',(await overflow(p))<=0);ok('kit: '+dest+' no errors',!p.errs.length,p.errs.join('|'));await p.context().close();}
  await b.close();for(const r of results)if(r[0]==='FAIL')console.log(r.join(' | '));const failed=results.filter(r=>r[0]==='FAIL').length;console.log((failed?'FAIL':'PASS')+': browser checks',results.length-failed+'/'+results.length);process.exit(failed?1:0);})().catch(e=>{console.error(e);process.exit(1);});
