@@ -398,3 +398,15 @@ html[data-theme="dark"] .member-invite .mi-sent{background:#21402E;color:#CDEFD7
 .menu-guide .btn{align-self:flex-end;min-height:40px;padding:0 18px}
 .feature-kit .contact-card b{word-break:keep-all;overflow-wrap:anywhere}
 .domain-move-bg{z-index:60}.domain-move-sheet h2{margin:0;font-size:19px}.domain-move-sheet b{color:var(--accent,#234B37)}
+
+/* v0.6.75: general emergency contacts, matching the existing journey art. */
+.general-kit .emergency-grid{gap:8px;align-items:stretch}
+.general-kit .emergency-card{display:flex;flex-direction:row;align-items:center;gap:9px;padding:12px 10px;min-width:0;min-height:90px}
+.general-kit .emergency-card>.journey-art{flex:0 0 40px;width:40px;height:40px}
+.general-kit .emergency-copy{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.general-kit .emergency-copy .sub{font-size:12px;line-height:1.35;word-break:keep-all}
+.general-kit .emergency-copy b{font-size:21px;white-space:nowrap;overflow-wrap:normal;word-break:normal;line-height:1.25;font-variant-numeric:tabular-nums}
+.general-kit .emergency-wide{grid-column:1/-1;padding:14px 12px;gap:12px}
+.general-kit .emergency-wide>.journey-art{width:48px;height:48px;flex-basis:48px}
+.general-kit .emergency-wide .emergency-copy b{font-size:clamp(14px,4.5vw,23px)}
+@media(max-width:360px){.general-kit .emergency-card{gap:5px;padding:10px 7px}.general-kit .emergency-card>.journey-art{width:30px;height:30px;flex-basis:30px}.general-kit .emergency-wide>.journey-art{width:40px;height:40px;flex-basis:40px}.general-kit .emergency-copy b{font-size:19px}}
