@@ -71,7 +71,49 @@
     try { localStorage.setItem(accountKey(), JSON.stringify(next)); }
     catch (e) { toast('저장 공간이 부족해요'); return false; }
     store = next;
+    sync?.tripsChanged();
     return true;
+  }
+  // v0.6.72: 개인 여행·세줄일기 서버 자동 백업(personal-sync.js). 로그인이 서버에서 확인된 계정만 켠다.
+  let sync = null, syncId = null;
+  function startSync(id) {
+    sync?.stop(); sync = null; syncId = id;
+    if (!id || !window.travelPersonalSync) return;
+    sync = window.travelPersonalSync.create({
+      accountId: id,
+      getClient: loadAccountClient,
+      readStore: () => store,
+      // 서버(다른 기기)에서 받은 내용은 이 기기에 저장만 하고 다시 올릴 대상으로 표시하지 않는다.
+      writeStore: doc => { if (accountId !== id || !memberSession) return; store = doc; try { localStorage.setItem(accountKey(), JSON.stringify(doc)); } catch {} },
+      diary: { list: () => diary.list(), get: date => diary.get(date), put: entry => diary.put(entry) },
+      onChange: syncChanged
+    });
+  }
+  function stopSync() { sync?.stop(); sync = null; syncId = null; }
+  const SYNC_TEXT = {
+    idle: '서버 백업을 확인하고 있어요', syncing: '서버에 백업하는 중이에요',
+    off: '서버 백업 준비 중 · 지금은 이 기기에만 저장돼요', offline: '오프라인 · 연결되면 자동으로 백업해요',
+    login: '로그인을 다시 확인한 뒤 백업해요', limit: '잠시 뒤 이어서 백업해요',
+    size: '기록이 너무 커서 서버에 올리지 못했어요 · 데이터 내보내기로 보관해 주세요', error: '백업하지 못했어요 · 눌러서 다시 시도'
+  };
+  function syncText() {
+    const st = sync?.state;
+    if (!st) return SYNC_TEXT.idle;
+    if (st.status === 'ok') { const d = new Date(st.at); return '자동 백업 켜짐 · 마지막 ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+    return SYNC_TEXT[st.status] || SYNC_TEXT.idle;
+  }
+  const syncFooter = () => sync?.state.status === 'ok' || (sync?.state.at && sync.state.status !== 'off') ? '개인 여행·세줄일기는 이 기기와 내 계정 서버 백업에 저장돼요' : '개인 여행 데이터는 이 기기에 저장돼요';
+  const diaryNote = () => sync?.state.status === 'ok' ? '일기와 사진은 이 기기에 저장되고 내 계정으로 서버에 자동 백업돼요.' : '일기와 사진은 이 기기의 브라우저에 저장돼요.';
+  function syncChanged({ kind }) {
+    if (kind === 'state') {
+      for (const node of $app.querySelectorAll('[data-sync-status]')) node.textContent = syncText();
+      for (const node of $app.querySelectorAll('[data-sync-footer]')) node.textContent = syncFooter();
+      diary.note?.();
+      return;
+    }
+    if (kind === 'diary') { diary.refresh?.(); return; }
+    // 다른 기기에서 바뀐 개인 여행: 입력 중이 아니면 지금 화면을 다시 그린다(입력 중이면 다음 화면 전환 때 반영).
+    if (kind === 'trips' && !draft && !document.activeElement?.matches?.('input,textarea,select')) render();
   }
   const trashedTrips = (data = store) => Array.isArray(data.trash) ? data.trash : [];
   let viewingArchive=null;
@@ -199,7 +241,7 @@
     plane: '<path d="M2 16l20-8-8 14-2-6z"/><path d="M12 16l10-8"/>'
   };
   const svg = (k, s) => `<svg width="${s || 24}" height="${s || 24}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[k]}</svg>`;
-  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.71#${k}"></use></svg>`;
+  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.72#${k}"></use></svg>`;
   const menus = [['home', '홈'], ['trip', '내 여행'], ['kit', '생존 키트'], ['money', '경비'], ['diary', '세줄일기'], ['my', '마이']];
   function tabs(active) {
     return `<nav class="tabs" aria-label="메뉴">${menus.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}" ${k === active ? 'aria-current="page"' : ''}><span class="tab-art">${art(k,29)}</span><span class="tab-label">${l}</span></a>`).join('')}</nav>`;
@@ -258,7 +300,7 @@
   function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
   function vWelcome() {
     return `<div class="welcome"><div class="photo-stage welcome-stage" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div>
-      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.71" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}<p class="welcome-policy"><a href="terms.html">이용약관</a> · <a href="privacy.html"><b>개인정보 처리방침</b></a></p></div></section></div></div>`;
+      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.72" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}<p class="welcome-policy"><a href="terms.html">이용약관</a> · <a href="privacy.html"><b>개인정보 처리방침</b></a></p></div></section></div></div>`;
   }
 
   function stepHead(step, back) {
@@ -653,13 +695,14 @@
       <section class="col"><h2>설정</h2>
         <div class="list">
           <div class="item"><span class="grow"><span class="title">화면 색상</span><span class="sub" data-theme-status>${themeStatus()}</span><span class="sub small" data-theme-hours>${esc(theme.hours)}</span></span><span data-theme-icon aria-hidden="true">${themeIcon()}</span></div>
-          <button class="item" data-act="backup"><span class="grow"><span class="title">데이터 내보내기</span><span class="sub" style="font-size:12px">휴대폰을 바꿀 때 쓰는 백업 파일</span></span></button>
+          <button class="item" data-act="syncNow"><span class="grow"><span class="title">서버 자동 백업</span><span class="sub" style="font-size:12px" data-sync-status>${esc(syncText())}</span></span></button>
+          <button class="item" data-act="backup"><span class="grow"><span class="title">데이터 내보내기</span><span class="sub" style="font-size:12px">개인 여행을 백업 파일로 따로 보관</span></span></button>
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
           <a class="item" href="terms.html"><span class="grow"><span class="title">이용약관</span></span></a>
-          <a class="item" href="privacy.html"><span class="grow"><span class="title">개인정보 처리방침</span><span class="sub" style="font-size:12px">수집 항목 · 보관 기간 · 이 기기에만 저장되는 기록</span></span></a>
+          <a class="item" href="privacy.html"><span class="grow"><span class="title">개인정보 처리방침</span><span class="sub" style="font-size:12px">수집 항목 · 보관 기간 · 서버 백업과 기기 저장</span></span></a>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.71 · 개인 여행 데이터는 이 기기에 저장돼요</p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.72 · <span data-sync-footer>${esc(syncFooter())}</span></p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -835,6 +878,7 @@
 
   function clearMember() {
     authEpoch++;
+    stopSync();
     const changed=memberSession || !authReady;
     diary.mount(null);
     memberSession=false; authReady=true; accountId=null; operatorAccess=false; inviteCount=0; tripInviteCount=0; operatorCheckedAt=0; inviteConsentAsked=false; termsAsked=false;
@@ -859,6 +903,7 @@
       const changed=!memberSession || accountId!==user.id;
       const firstSession=!memberSession && accountId===null;
       if(changed){
+        stopSync();
         accountId=user.id; memberSession=true; authReady=true; operatorAccess=false; termsAsked=false;
         store=load(); viewingArchive=null; draft=null;
         diary=makeDiary(accountId);
@@ -889,6 +934,7 @@
         tripInviteCount=!tripResult.error&&Array.isArray(tripResult.data)?tripResult.data.length:0;showInviteCount();showMemberSession();void refreshSharedNow(client,epoch,user.id);}
       if(epoch===authEpoch && accountId===user.id)void askInviteConsent(client,epoch,user.id);
       if(epoch===authEpoch && accountId===user.id)askTerms(client,epoch,user);
+      if(epoch===authEpoch && accountId===user.id){if(syncId!==user.id)startSync(user.id);void sync?.tick();}
     }catch{clearMember();}
     finally{inviteRequest=false;}
   }
@@ -970,7 +1016,8 @@
   window.addEventListener('online',checkAuth);
   window.addEventListener('focus',checkAuth);
   window.addEventListener('storage',event=>{if(event.key==='travel-account-v3'||event.key===null){clearMember();checkAuth();}});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkAuth();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkAuth();else void sync?.flush();});
+  window.addEventListener('pagehide',()=>{void sync?.flush();});
   setInterval(checkAuth,15000);
 
   // ---------- 동작 ----------
@@ -1273,6 +1320,10 @@
       render();
       toast('여행을 복원했어요');
     },
+    syncNow() {
+      if (!sync) { toast('로그인을 확인한 뒤 백업해요'); return; }
+      void sync.retry().then(() => { const st = sync?.state.status; toast(st === 'ok' ? '서버에 백업했어요' : st === 'off' ? '서버 백업이 아직 준비되지 않았어요. 기록은 이 기기에 안전하게 있어요' : syncText()); });
+    },
     backup() {
       const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'travel-backup.json'; a.click();
@@ -1291,7 +1342,7 @@
       inp.click();
     },
     reset() {
-      if (!confirm('휴지통을 포함한 모든 여행과 경비 기록을 지울까요? 되돌릴 수 없어요.')) return;
+      if (!confirm('휴지통을 포함한 모든 개인 여행과 경비 기록을 지울까요? 서버 백업에서도 지워지며 되돌릴 수 없어요. (세줄일기는 그대로 남아요)')) return;
       store = { trips: [], currentId: null }; save(); go('#/welcome');
     }
   };
@@ -1381,7 +1432,7 @@
   });
 
   // ---------- 화면 전환 ----------
-  const makeDiary = id => window.createDiary({ esc, notify: toast, icon: (size) => svg('camera', size), accountId:id });
+  const makeDiary = id => window.createDiary({ esc, notify: toast, icon: (size) => svg('camera', size), accountId:id, onSaved: date => sync?.diaryChanged(date), storageNote: diaryNote });
   let diary=makeDiary(null);
   const vDiary = () => `<div class="screen diary-screen journal-edition">
     ${brand()}

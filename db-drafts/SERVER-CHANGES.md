@@ -26,6 +26,7 @@
 | `travel_invite_member_prepare_sms` | member-invite.js | `invite-member-sms.sql` | v0.6.55, **운영 적용됨** (migration `invite_member_sms_v0655`) |
 | `travel_invite_contact_consent` | account-native.js | `invite-member-sms.sql` | v0.6.55, **운영 적용됨** (migration `invite_member_sms_v0655`) |
 | `travel_trip_direct_invite` | member-invite.js(shared.js 경유), shared.js, app.js | `trip-direct-invite.sql` | v0.6.60, **작성만 함, 운영 미적용**. 함께 여행 앱 내부 초대. 테이블 `travel_shared.direct_trip_invites` |
+| `travel_personal_backup` | personal-sync.js(app.js 경유) | `personal-backup.sql` | v0.6.72, **작성만 함, 운영 미적용 (ChatGPT 적용 대상)**. 개인 여행·세줄일기 서버 자동 백업. 표 `travel_shared.personal_backups` |
 
 앱에서 직접 부르지 않지만 저장소에 SQL이 있는 것:
 - `travel_record_trash` (`record-trash.sql`, `claim-trash.sql`): 기록 휴지통.
@@ -130,3 +131,4 @@
 | v0.6.69 | 서버 변경 없음. 지난 여행(`past-trips.js`)은 기존 조회 함수 `travel_shared_action`(list), `travel_trip_completion`(list), `travel_group_action`(list), `travel_group_completion`(list)만 읽는다. 다시 시작·휴지통 이동은 기존 `travel_trip_completion`·`travel_group_completion`(reopen), `travel_collection_action`(move)을 기존 권한(여행장·모임장, 서버가 확인) 그대로 부른다. |
 
 | v0.6.71 | 서버 변경 없음. 가입 시 Supabase Auth `signUp` 메타데이터에 `travel_terms_version`, `travel_terms_agreed_at`을 추가하고, 기존 회원은 `auth.updateUser`로 본인 메타데이터에 같은 값을 저장한다(SQL·함수 변경 없음). 탈퇴는 기존 `travel-self-delete` 그대로. |
+| v0.6.72 | **작성만 함, 운영 미적용 (ChatGPT 적용 대상).** 개인 여행·세줄일기 서버 자동 백업: 표 `travel_shared.personal_backups`(owner, kind 'trips'·'diary', item, body jsonb, rev, saved_at, updated_at; 기본키 (owner, kind, item); RLS, 직접 권한 없음; auth.users 삭제 시 cascade) + 함수 `public.travel_personal_backup(input jsonb)`(status/get_trips/put_trips/get_diary/put_diary, 본인 기록만, authenticated만). 기존 표·함수·데이터·권한 변경 없음. 미적용이어도 앱은 기기 저장만 계속(오류 없음). 파일: `personal-backup.sql`, migration 이름 예 `personal_backup_v0672`. 로컬 PostgreSQL 16에서 권한·충돌(rev)·오래된 일기 덮어쓰기 방지·다른 회원 조회 차단·탈퇴 cascade 확인. |
