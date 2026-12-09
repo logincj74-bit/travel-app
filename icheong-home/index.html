@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>이청(以聽) · 들음으로써</title>
+<meta name="description" content="이청(以聽)은 먼저 듣는 데서 시작합니다. 가족·친구와 함께하는 여행 기록 이청 Trip, 그리고 배움의 자리를 준비하고 있습니다.">
+<meta name="theme-color" content="#F3F1E9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#18201B" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="website">
+<meta property="og:title" content="이청(以聽) · 들음으로써">
+<meta property="og:description" content="함께 떠나고, 함께 배우고, 오래 남깁니다.">
+<meta property="og:url" content="https://icheong.com/">
+<meta property="og:image" content="https://icheong.com/og.jpg">
+<meta property="og:locale" content="ko_KR">
+<link rel="canonical" href="https://icheong.com/">
+<link rel="icon" href="brand.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--page:#F3F1E9;--card:#FFFCF6;--text:#1F2A22;--muted:#58675C;--line:#E1DDD1;--accent:#234B37;--on-accent:#FFFDF8;--soft:#E7EFE8;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--page:#18201B;--card:#202A23;--text:#EEF1EA;--muted:#B5C0B5;--line:#334036;--accent:#B9D3BF;--on-accent:#18201B;--soft:#26332A}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;line-height:1.65;word-break:keep-all;overflow-wrap:anywhere}
+a{color:inherit}
+.wrap{width:min(100% - 40px,960px);margin:0 auto}
+.hero{position:relative;min-height:min(92vh,760px);display:flex;align-items:flex-end;color:#fff;background:#2b2b25 url(hero-720.jpg) center/cover no-repeat}
+@media (min-width:721px){.hero{background-image:url(hero.jpg)}}
+.hero::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0000 20%,#000a 100%)}
+.hero .wrap{position:relative;padding:0 0 max(56px,env(safe-area-inset-bottom))}
+.brand{display:flex;align-items:center;gap:12px;margin:0 0 18px}
+.brand img{width:52px;height:52px;border-radius:14px;box-shadow:0 4px 18px #0005}
+.brand span{font-size:15px;font-weight:700;letter-spacing:.08em;opacity:.92}
+h1{margin:0;font-size:clamp(40px,11vw,76px);line-height:1.08;font-weight:800;letter-spacing:-.02em}
+h1 small{display:block;margin-top:10px;font-size:clamp(17px,4.4vw,22px);font-weight:500;letter-spacing:0;opacity:.95}
+.lead{max-width:34em;margin:18px 0 26px;font-size:clamp(16px,4vw,18px);opacity:.95}
+.actions{display:flex;flex-wrap:wrap;gap:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 22px;border-radius:14px;font-size:16px;font-weight:700;text-decoration:none}
+.btn.primary{background:#FFFDF8;color:#1F2A22}
+.btn.ghost{border:1.5px solid #fffc;color:#fff}
+.btn:focus-visible{outline:3px solid #F2C14E;outline-offset:3px}
+section{padding:64px 0}
+h2{margin:0 0 18px;font-size:clamp(24px,6vw,32px);line-height:1.3;letter-spacing:-.01em}
+.meaning{display:grid;gap:22px;align-items:center}
+@media (min-width:720px){.meaning{grid-template-columns:auto 1fr;gap:40px}}
+.hanja{display:flex;gap:14px}
+.hanja div{width:112px;padding:16px 0;border:1px solid var(--line);border-radius:18px;background:var(--card);text-align:center}
+.hanja b{display:block;font-size:52px;line-height:1.1;font-family:"Noto Serif KR","Apple SD Gothic Neo",serif}
+.hanja span{font-size:14px;color:var(--muted)}
+.meaning p{margin:0 0 10px;font-size:17px}
+.muted{color:var(--muted)}
+.cards{display:grid;gap:16px}
+@media (min-width:720px){.cards{grid-template-columns:1fr 1fr}}
+.card{display:flex;flex-direction:column;gap:12px;padding:24px;border:1px solid var(--line);border-radius:20px;background:var(--card)}
+.card h3{margin:0;font-size:22px}
+.card p{margin:0}
+.card ul{margin:0;padding-left:1.1em;color:var(--muted)}
+.tag{align-self:flex-start;padding:3px 10px;border-radius:999px;background:var(--soft);font-size:13px;font-weight:700;color:var(--muted)}
+.card .btn{align-self:flex-start;margin-top:auto;background:var(--accent);color:var(--on-accent)}
+.soon{margin-top:auto;font-weight:700;color:var(--muted)}
+.contact{border-top:1px solid var(--line)}
+.contact p{margin:0 0 8px}
+footer{padding:28px 0 max(36px,env(safe-area-inset-bottom));border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between}
+footer a{color:var(--muted)}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <p class="brand"><img src="brand.svg" alt="" width="52" height="52"><span>ICHEONG</span></p>
+    <h1>이청(以聽)<small>들음으로써, 함께</small></h1>
+    <p class="lead">먼저 듣는 데서 시작합니다. 가족과 친구가 함께 떠나는 여행을 기록하고, 함께 배우는 자리를 준비합니다.</p>
+    <div class="actions">
+      <a class="btn primary" href="https://logincj74-bit.github.io/travel-app/" data-trip-link>이청 Trip 열기</a>
+      <a class="btn ghost" href="#about">이청이란</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="about">
+    <div class="wrap meaning">
+      <div class="hanja" aria-label="한자 풀이">
+        <div><b lang="zh-Hant">以</b><span>써 이 · ~으로써</span></div>
+        <div><b lang="zh-Hant">聽</b><span>들을 청 · 듣다</span></div>
+      </div>
+      <div>
+        <h2>듣는 것으로써</h2>
+        <p>이청은 ‘듣는 것으로써’라는 뜻입니다.</p>
+        <p class="muted">함께 떠날 사람의 마음을 먼저 듣고, 배우는 사람의 질문을 먼저 듣습니다. 그렇게 들은 것을 차곡차곡 기록해 오래 남깁니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="services">
+    <div class="wrap">
+      <h2>이청이 하는 일</h2>
+      <div class="cards">
+        <article class="card">
+          <span class="tag">여행</span>
+          <h3>이청 Trip</h3>
+          <p>함께 떠나고, 오래 남기는 여행 기록.</p>
+          <ul>
+            <li>나의 여행 · 함께 여행(가족) · 길동무(친구 모임)</li>
+            <li>일정 · 준비물 · 경비 정산 · 생존 키트</li>
+            <li>사진 한 장과 세 줄로 남기는 세줄일기</li>
+          </ul>
+          <a class="btn" href="https://logincj74-bit.github.io/travel-app/" data-trip-link>이청 Trip 열기 ›</a>
+        </article>
+        <article class="card">
+          <span class="tag">교육</span>
+          <h3>이청 교육</h3>
+          <p>배움의 과정을 듣고, 기록하고, 함께 나누는 공간을 준비하고 있습니다.</p>
+          <ul>
+            <li>수업과 활동 기록</li>
+            <li>배우는 사람과 가르치는 사람의 소통</li>
+          </ul>
+          <p class="soon">준비 중 · 곧 소개해 드릴게요</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="contact" id="contact">
+    <div class="wrap">
+      <h2>문의</h2>
+      <p>서비스 이용, 제휴, 개인정보 관련 문의는 이메일로 보내 주세요.</p>
+      <p><a href="mailto:logincj74@gmail.com">logincj74@gmail.com</a></p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 이청(以聽) · Photography by 이청(以聽)</span>
+    <span><a href="https://logincj74-bit.github.io/travel-app/privacy.html" data-trip-link>개인정보 처리방침</a> · <a href="https://logincj74-bit.github.io/travel-app/terms.html" data-trip-link>이용약관</a></span>
+  </div>
+</footer>
+</body>
+</html>
