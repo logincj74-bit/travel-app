@@ -223,8 +223,13 @@ const fnCalls=p=>p.log.filter(x=>x[1].startsWith('/functions/v1/travel-password'
  {const p=await open(b,'Pixel 7',14,{url:'operator.html',who:'operator',operator:true,requests:sampleRequests(fixed(14))});await p.waitForTimeout(600);
   const card=p.locator('article[data-request="'+REQ+'"]');await card.locator('.recovery-close summary').click();await card.locator('select[name=reason]').selectOption('not_verified');await card.locator('.recovery-close button[type=submit]').click();await p.waitForTimeout(600);
   ok('inbox: close request with reason',p.state.requests[0].status==='closed'&&p.state.requests[0].closed_reason==='not_verified');
+  await p.locator('[data-alert="test"]').evaluate(b=>{b.hidden=false;});
+  // 헤드리스 셸은 알림 권한이 늘 'denied' → 먼저 권한 미허용 안내(서버 호출 없음)를 확인하고, 허용 상태로 바꿔 서버 결과를 확인한다.
+  const calls=fnCalls(p).length;await p.locator('[data-alert="test"]').click();await p.waitForTimeout(400);
+  ok('inbox: test alert with notifications denied explained, no server call',(await p.locator('[data-inbox-note]').innerText()).includes('기기 알림 권한 미허용')&&fnCalls(p).length===calls);
+  await p.evaluate(()=>Object.defineProperty(Notification,'permission',{configurable:true,get:()=>'granted'}));
   await p.locator('[data-alert="test"]').evaluate(b=>{b.hidden=false;});await p.locator('[data-alert="test"]').click();await p.waitForTimeout(500);
-  ok('inbox: test alert without VAPID keys explained',(await p.locator('[data-inbox-note]').innerText()).includes('알림 서버 키 설정'));await p.context().close();}
+  ok('inbox: test alert without VAPID keys explained',(await p.locator('[data-inbox-note]').innerText()).includes('알림 서버 키를 찾지 못했어요'));await p.context().close();}
  for(const [dev,hour] of [['iPhone 15 Pro',14],['Pixel 7',22]]){const p=await open(b,dev,hour,{url:'#/my',who:'operator',operator:true,requests:sampleRequests(fixed(hour)),seed:{}});await p.waitForTimeout(1500);
   const link=p.locator('[data-recovery-link]');ok(dev+' my: recovery requests with count',await link.isVisible()&&(await link.innerText()).includes('미처리 1건')&&(await link.locator('[data-recovery-badge]').innerText())==='1');
   if(shots)await p.screenshot({path:shots+'/my-operator-'+dev.replace(/ /g,'_')+'-'+hour+'.png'});

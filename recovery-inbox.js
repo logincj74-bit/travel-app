@@ -37,6 +37,7 @@
     let registration = null;
     let subscription = null;
     let alertState = null;
+    let subscriptionExpired = false; // 시험 알림에서 이 기기 구독이 만료(404/410)로 확인됐을 때만 새 구독을 만든다
 
     const note = (text, error = false) => { const el = $('[data-inbox-note]'); el.textContent = text; el.toggleAttribute('data-error', error); };
     async function call(input) {
@@ -284,26 +285,47 @@
       if (kind === 'on') {
         if (!registration || !alertState?.key) throw new Error('알림을 준비하지 못했어요. 화면을 새로 고쳐 주세요.');
         if (Notification.permission !== 'granted' && await Notification.requestPermission() !== 'granted') throw new Error('알림이 허용되지 않았어요. 기기 설정에서 이청 Trip 알림을 허용해 주세요.');
-        // 모임 알림과 같은 구독을 함께 쓴다(같은 서버 키). 없을 때만 새로 만든다.
+        // 모임 알림과 같은 구독을 함께 쓴다(같은 서버 키). 없을 때만 새로 만든다. 푸시 서비스가 만료를 알린 구독만 바꾼다.
+        if (subscriptionExpired && subscription) { await subscription.unsubscribe().catch(() => {}); subscription = null; }
         subscription ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(alertState.key) });
         const info = subscription.toJSON();
         await call({ action: 'alert-register', endpoint: info.endpoint, auth: info.keys.auth, p256dh: info.keys.p256dh });
         alertState = { ...alertState, enabled: true };
-        note('이 기기에서 복구 요청 알림을 켰어요. ‘시험 알림 보내기’로 실제로 오는지 확인해 보세요.');
+        note('이 기기에서 복구 요청 알림을 켰어요. ‘시험 알림 보내기’로 실제로 오는지 확인해 보세요.' +
+          (subscriptionExpired ? ' 만료된 구독을 새로 만들었어요. 모임 알림도 쓰신다면 길동무 › 알림 설정에서 다시 켜 주세요.' : ''));
+        subscriptionExpired = false;
       } else if (kind === 'off') {
         await call({ action: 'alert-unregister', endpoint: subscription?.endpoint || '' });
         alertState = { ...alertState, enabled: false };
         note('이 기기의 복구 요청 알림을 껐어요. 모임 알림은 그대로예요.');
       } else if (kind === 'test') {
+        if ('Notification' in window && Notification.permission === 'denied') throw new Error('이 기기에서 이청 Trip 알림이 꺼져 있어요(기기 알림 권한 미허용). 기기 설정에서 알림을 허용해 주세요.');
         const result = await app.functions.invoke('travel-password', { body: { action: 'alert-test' } });
         const status = result.error?.context?.status;
         if (status === 404 || (!result.data && !status)) throw new Error(status === 404 ? '알림 서버 기능이 아직 준비되지 않았어요. (Edge Function 배포 전)' : '서버에 연결하지 못했어요.');
         if (status === 401 || status === 403) throw new Error('운영자 로그인을 확인하지 못했어요. 다시 로그인해 주세요.');
         const r = result.data || {};
-        if (r.sent) note('시험 알림을 보냈어요(' + r.sent + '대). 몇 초 안에 이 기기에 알림이 뜨는지 확인하세요. 안 오면 기기 알림 설정을 확인해 주세요.');
-        else if (r.reason === 'vapid_missing' || r.reason === 'vapid_mismatch') throw new Error('알림 서버 키 설정이 아직 안 됐어요(운영 설정 필요). 그동안은 마이 메뉴의 미처리 건수로 확인해 주세요.');
-        else if (r.reason === 'no_devices') throw new Error('알림 받을 기기가 등록돼 있지 않아요. ‘이 기기에서 요청 알림 받기’를 눌러 주세요.');
-        else throw new Error('푸시 서비스로 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+        // 결과를 그대로 구분해서 보여 준다. '접수'는 푸시 서비스가 받았다는 뜻이고, 휴대폰 표시는 운영자가 확인해야 한다.
+        if (r.expired) {
+          try { alertState = await call({ action: 'alert-state', endpoint: subscription?.endpoint || null }); } catch {}
+          if (!alertState?.enabled) subscriptionExpired = true;
+        }
+        const expiredNote = r.expired ? ' 만료된 구독 ' + r.expired + '개는 지웠어요.' : '';
+        if (r.accepted || r.sent) {
+          note('푸시 서비스가 시험 알림을 접수했어요(기기 ' + (r.accepted || r.sent) + '대).' + expiredNote +
+            ' 접수는 실제 수신을 보장하지 않아요. 몇 초 안에 이 기기에 알림이 뜨는지 확인하고, 안 뜨면 기기 알림 설정·방해 금지 모드를 확인해 주세요.');
+          return;
+        }
+        const reasons = {
+          no_devices: '알림 받을 기기가 등록돼 있지 않아요. ‘이 기기에서 요청 알림 받기’를 눌러 주세요.',
+          expired: '이 기기의 알림 구독이 만료돼 지웠어요. ‘이 기기에서 요청 알림 받기’를 다시 눌러 새로 등록해 주세요.',
+          vapid_missing: '알림 서버 키를 찾지 못했어요(운영 설정 필요). 그동안은 마이 메뉴의 미처리 건수로 확인해 주세요.',
+          vapid_mismatch: '알림 서버의 공개키와 비공개키가 짝이 맞지 않아요(운영 설정 확인 필요). 그동안은 마이 메뉴의 미처리 건수로 확인해 주세요.',
+          vapid_key: '알림 서버 키 형식이 올바르지 않아요(운영 설정 확인 필요).',
+          push_rejected: '푸시 서비스가 서버 키를 거부했어요(운영 설정 확인 필요).',
+          send_failed: '푸시 서비스로 보내지 못했어요(네트워크 또는 푸시 서비스 오류). 잠시 뒤 다시 시도해 주세요.',
+        };
+        throw new Error((reasons[r.reason] || reasons.send_failed) + (r.reason === 'expired' ? '' : expiredNote));
       }
     }
 

@@ -28,13 +28,52 @@ async function hkdf(salt, ikm, info, length) {
   return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, key, length * 8));
 }
 
-// 공개키 65바이트(0x04||x||y)와 비공개키 32바이트(d)를 ES256 서명 키로 바꾼다.
-async function signingKey(publicKey, privateKey) {
-  const pub = b64urlToBytes(publicKey);
-  if (pub.length !== 65 || pub[0] !== 4 || b64urlToBytes(privateKey).length !== 32) throw Object.assign(new Error('vapid key'), { code: 'vapid_key' });
+const keyError = (code) => Object.assign(new Error(code), { code });
+
+// v0.6.80 VAPID 키 정리.
+// 공개키: P-256 비압축 65바이트(0x04||x||y)만 받는다.
+// 비공개키: 32바이트 스칼라 d. 일부 도구(Node의 ECDH.getPrivateKey 등)는 앞자리 0x00을 빼고 31바이트(드물게 더 짧게)로 내보내므로
+//   앞을 0으로 채워 32바이트로 맞춘다(같은 수). 부호 바이트가 붙은 33바이트(0x00로 시작)는 그 바이트를 뗀다.
+//   JWK JSON({"d":…}) 문자열도 받는다. 0이거나 32바이트를 넘는 값은 거부한다(code 'vapid_key').
+export function normalizePublicKey(value) {
+  let pub;
+  try { pub = b64urlToBytes(String(value || '').trim()); } catch { throw keyError('vapid_key'); }
+  if (pub.length !== 65 || pub[0] !== 4) throw keyError('vapid_key');
+  return bytesToB64url(pub);
+}
+export function normalizePrivateKey(value) {
+  let text = String(value || '').trim();
+  if (text.startsWith('{')) { try { text = String(JSON.parse(text).d || ''); } catch { throw keyError('vapid_key'); } }
+  let d;
+  try { d = b64urlToBytes(text); } catch { throw keyError('vapid_key'); }
+  if (d.length === 33 && d[0] === 0) d = d.slice(1);
+  if (d.length < 1 || d.length > 32 || d.every(b => b === 0)) throw keyError('vapid_key');
+  if (d.length < 32) { const full = new Uint8Array(32); full.set(d, 32 - d.length); d = full; }
+  return bytesToB64url(d);
+}
+
+async function signingKey(publicKey, privateKey, onImportError = 'vapid_key') {
+  const pub = b64urlToBytes(normalizePublicKey(publicKey));
+  const d = normalizePrivateKey(privateKey);
   return crypto.subtle.importKey('jwk', {
-    kty: 'EC', crv: 'P-256', x: bytesToB64url(pub.slice(1, 33)), y: bytesToB64url(pub.slice(33, 65)), d: privateKey, ext: true,
-  }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+    kty: 'EC', crv: 'P-256', x: bytesToB64url(pub.slice(1, 33)), y: bytesToB64url(pub.slice(33, 65)), d, ext: true,
+  }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']).catch(() => { throw keyError(onImportError); });
+}
+
+// 두 키가 실제 짝인지: 형식을 먼저 확인하고(vapid_key), 비공개키로 서명해 공개키로 검증한다(아니면 vapid_mismatch).
+// 런타임에 따라 짝이 아닌 JWK는 가져오기 단계에서 거부되기도 하므로 그 경우도 vapid_mismatch로 본다. 키 값은 돌려주지 않는다.
+export async function checkVapidPair(vapid) {
+  try { normalizePublicKey(vapid?.publicKey); normalizePrivateKey(vapid?.privateKey); } catch { return { ok: false, reason: 'vapid_key' }; }
+  try {
+    const key = await signingKey(vapid.publicKey, vapid.privateKey, 'vapid_mismatch');
+    const verifier = await crypto.subtle.importKey('raw', b64urlToBytes(normalizePublicKey(vapid.publicKey)), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify'])
+      .catch(() => { throw keyError('vapid_key'); });
+    const probe = enc.encode('travel-vapid-pair-check');
+    const signature = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, probe);
+    return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, verifier, signature, probe) ? { ok: true, reason: null } : { ok: false, reason: 'vapid_mismatch' };
+  } catch (error) {
+    return { ok: false, reason: error?.code === 'vapid_key' ? 'vapid_key' : 'vapid_mismatch' };
+  }
 }
 
 export async function vapidHeader(endpoint, vapid, now = Date.now()) {
@@ -43,7 +82,7 @@ export async function vapidHeader(endpoint, vapid, now = Date.now()) {
   const body = bytesToB64url(enc.encode(JSON.stringify({ aud: audience, exp: Math.floor(now / 1000) + 12 * 3600, sub: vapid.subject })));
   const key = await signingKey(vapid.publicKey, vapid.privateKey);
   const signature = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(head + '.' + body));
-  return 'vapid t=' + head + '.' + body + '.' + bytesToB64url(signature) + ', k=' + vapid.publicKey;
+  return 'vapid t=' + head + '.' + body + '.' + bytesToB64url(signature) + ', k=' + normalizePublicKey(vapid.publicKey);
 }
 
 // RFC 8291: 받는 기기의 p256dh·auth 키로 내용을 암호화한다. 결과는 aes128gcm 본문(머리 86바이트 + 암호문).
