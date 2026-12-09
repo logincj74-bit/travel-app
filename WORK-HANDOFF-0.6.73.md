@@ -1,6 +1,6 @@
 # v0.6.73 생존 키트 13개국 · 내 여행 메뉴 안내 · 이동 동작 자동 검사 (개선 3단계, 약점 3개)
 
-기준: premium-v0.6.72(PR #53, 미병합) 위에 쌓음. 브랜치 premium-v0.6.73. PR #54 https://github.com/logincj74-bit/travel-app/pull/54. **#52 → #53 → 이 PR 순서로 병합할 것.** 서버 SQL 없음.
+기준: main 21ee654(v0.6.72 배포 반영)를 병합함. 브랜치 premium-v0.6.73. PR #54 https://github.com/logincj74-bit/travel-app/pull/54. 서버 SQL 없음.
 
 ## 보완한 약점
 1. 콘텐츠 깊이(생존 키트 4개국) → 13개국 + 직접 입력 여행지 자동 인식 + 맞춤 준비물·통화 기호
