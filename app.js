@@ -257,7 +257,7 @@
     plane: '<path d="M2 16l20-8-8 14-2-6z"/><path d="M12 16l10-8"/>'
   };
   const svg = (k, s) => `<svg width="${s || 24}" height="${s || 24}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[k]}</svg>`;
-  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.77#${k}"></use></svg>`;
+  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.78#${k}"></use></svg>`;
   const menus = [['home', '홈'], ['trip', '내 여행'], ['kit', '생존 키트'], ['money', '경비'], ['diary', '세줄일기'], ['my', '마이']];
   function tabs(active) {
     return `<nav class="tabs" aria-label="메뉴">${menus.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}" ${k === active ? 'aria-current="page"' : ''}><span class="tab-art">${art(k,29)}</span><span class="tab-label">${l}</span></a>`).join('')}</nav>`;
@@ -280,6 +280,16 @@
   let operatorCheckedAt = 0;
   let authEpoch = 0;
   let operatorAccess = false;
+  // v0.6.78: 운영자에게만 마이 메뉴에 비밀번호 복구 요청 미처리 건수를 보여 준다(null = 아직 모름·서버 기능 없음).
+  let recoveryCount = null;
+  const recoveryText = () => recoveryCount === null ? '회원이 보낸 요청 확인·처리' : recoveryCount ? '미처리 ' + recoveryCount + '건 · 눌러서 처리하기' : '미처리 요청 없음';
+  function showRecoveryCount() {
+    const link=$app.querySelector('[data-recovery-link]');if(!link)return;
+    link.hidden=!operatorAccess;
+    link.querySelector('[data-recovery-count]').textContent=recoveryText();
+    const badge=link.querySelector('[data-recovery-badge]');badge.hidden=!recoveryCount;badge.textContent=recoveryCount>99?'99+':String(recoveryCount||'');
+    link.setAttribute('aria-label','비밀번호 복구 요청, '+recoveryText());
+  }
   // v0.6.54: 내 여행 하위 메뉴. v0.6.70: 지난 여행을 네 번째로 추가 (나의 여행 · 함께 여행 · 길동무 · 지난 여행).
   // 이 화면(index.html)에서는 나의 여행과 지난 여행만 현재 메뉴가 된다. 함께 여행·길동무는 trip-subnav.js가 표시한다.
   const tripNav = (active='mine') => { const cur = key => key === active ? ' aria-current="page"' : ''; return `<nav class="trip-subnav" aria-label="내 여행 메뉴"><a href="#/trip"${cur('mine')}>나의 여행</a><a href="shared.html">함께 여행<span class="trip-subnav-dot" data-trip-invite-dot hidden></span></a><a href="groups.html">길동무<span class="trip-subnav-dot" data-invite-dot hidden></span></a><a href="#/past"${cur('past')}>지난 여행</a></nav>`; };
@@ -316,7 +326,7 @@
   function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
   function vWelcome() {
     return `<div class="welcome"><div class="photo-stage welcome-stage" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div>
-      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.77" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}<p class="welcome-policy"><a href="terms.html">이용약관</a> · <a href="privacy.html"><b>개인정보 처리방침</b></a></p></div></section></div></div>`;
+      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.78" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}<p class="welcome-policy"><a href="terms.html">이용약관</a> · <a href="privacy.html"><b>개인정보 처리방침</b></a></p></div></section></div></div>`;
   }
 
   function stepHead(step, back) {
@@ -696,6 +706,7 @@
         <a class="item my-link" href="account.html">${art("my",36)}<span class="title" data-account-link>로그인 · 내 계정</span></a>
         <a class="item" data-signup-link href="account.html?view=signup"><span class="title">회원가입</span></a>
         <a class="item" data-operator-link href="operator.html" ${operatorAccess?'':'hidden'}><span class="title">앱 운영 · 회원 권한</span></a>
+        <a class="item recovery-my-link" data-recovery-link href="operator.html?requests=1" ${operatorAccess?'':'hidden'}><span class="grow"><span class="title">🙋 비밀번호 복구 요청</span><span class="sub" style="font-size:12px" data-recovery-count>${esc(recoveryText())}</span></span><span class="recovery-my-badge" data-recovery-badge ${recoveryCount?'':'hidden'}>${recoveryCount>99?'99+':recoveryCount||''}</span></a>
       </div></section>
       <section class="col"><h2>내 여행 목록</h2>
         <a class="btn line my-link" href="groups.html?alerts=1">${art("bell",36)}<span>모임 초대 알림 설정</span></a>
@@ -719,7 +730,7 @@
           <a class="item" href="terms.html"><span class="grow"><span class="title">이용약관</span></span></a>
           <a class="item" href="privacy.html"><span class="grow"><span class="title">개인정보 처리방침</span><span class="sub" style="font-size:12px">수집 항목 · 보관 기간 · 서버 백업과 기기 저장</span></span></a>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.77 · <span data-sync-footer>${esc(syncFooter())}</span></p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.78 · <span data-sync-footer>${esc(syncFooter())}</span></p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -898,7 +909,7 @@
     stopSync();
     const changed=memberSession || !authReady;
     diary.mount(null);
-    memberSession=false; authReady=true; accountId=null; operatorAccess=false; inviteCount=0; tripInviteCount=0; operatorCheckedAt=0; inviteConsentAsked=false; termsAsked=false;
+    memberSession=false; authReady=true; accountId=null; operatorAccess=false; recoveryCount=null; inviteCount=0; tripInviteCount=0; operatorCheckedAt=0; inviteConsentAsked=false; termsAsked=false;
     sharedNow=null; sharedNowAt=0; sharedNowOwner=null; pastServer=null; pastOwner=null; pastAt=0; pastEpoch++;
     store={trips:[],currentId:null}; viewingArchive=null; draft=null;
     document.querySelector('.sheet-bg')?.remove();
@@ -921,7 +932,7 @@
       const firstSession=!memberSession && accountId===null;
       if(changed){
         stopSync();
-        accountId=user.id; memberSession=true; authReady=true; operatorAccess=false; termsAsked=false;
+        accountId=user.id; memberSession=true; authReady=true; operatorAccess=false; recoveryCount=null; termsAsked=false;
         store=load(); viewingArchive=null; draft=null;
         diary=makeDiary(accountId);
         const requested=location.hash.slice(1);
@@ -937,6 +948,10 @@
         operatorAccess=!status.error && status.data?.operator===true;operatorCheckedAt=Date.now();
       }
       const operatorLink=$app.querySelector('[data-operator-link]');if(operatorLink)operatorLink.hidden=!operatorAccess;
+      if(operatorAccess){const pending=await client.rpc('travel_password_recovery',{input:{action:'pending'}}).then(r=>r,()=>({error:true}));
+        if(epoch!==authEpoch || accountId!==user.id)return;recoveryCount=!pending.error&&Number.isInteger(pending.data?.count)?pending.data.count:null;}
+      else recoveryCount=null;
+      showRecoveryCount();
       // Legacy records lack an owner. Only the verified operator may explicitly claim them.
       if(operatorAccess && !localStorage.getItem(accountKey()) && !localStorage.getItem(LEGACY_KEY+':migration-reviewed:'+accountId) && localStorage.getItem(LEGACY_KEY)){
         localStorage.setItem(LEGACY_KEY+':migration-reviewed:'+accountId,'yes');

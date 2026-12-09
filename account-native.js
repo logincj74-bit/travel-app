@@ -7,7 +7,10 @@
   const panel = document.querySelector('#panel');
   const status = document.querySelector('#message');
   const params = new URLSearchParams(location.search);
-  const appEntry = params.get('return') === 'groups' ? '<a class="account-return" href="groups.html">내 모임으로 돌아가기</a>' :
+  // v0.6.78: 운영자가 알림을 눌렀는데 로그인이 끝나 있으면, 로그인 뒤 그 복구 요청 화면으로 돌아간다.
+  const returnRequest = /^[0-9a-f-]{36}$/i.test(params.get('request') || '') ? params.get('request') : '';
+  const operatorReturn = params.get('return') === 'operator' ? 'operator.html' + (returnRequest ? '?request=' + returnRequest : '?requests=1') : '';
+  const appEntry = operatorReturn ? '<a class="account-return" href="' + operatorReturn + '">운영 화면으로 돌아가기</a>' : params.get('return') === 'groups' ? '<a class="account-return" href="groups.html">내 모임으로 돌아가기</a>' :
     (returnToSharing ? '<a href="shared.html">여행 공유로 돌아가기</a>' : '<a href="./#/home">여행앱 열기</a>');
   const emailField = '<label>이메일<input name="email" type="email" autocomplete="username" required></label>';
   function passwordField(isSignup) {
@@ -30,17 +33,31 @@
     invalid_code: '복구 코드가 맞지 않거나 만료됐어요. 이메일·휴대폰 번호와 코드를 확인하거나 운영자에게 새 코드를 받아 주세요.',
     rate_limited: '시도가 많아 잠시 막혔어요. 15분 뒤 다시 시도해 주세요.',
     login_required: '로그인이 끝났어요. 다시 로그인한 뒤 바꿔 주세요.',
+    invalid_identity: '가입한 이메일 주소 또는 010으로 시작하는 휴대폰 번호를 정확히 입력해 주세요.',
   };
+  // v0.6.78 운영자에게 복구 요청: 이 기기에만 요청한 사실을 남겨 로그인 화면에서 '코드 입력'으로 바로 이어 준다(72시간).
+  const PENDING_KEY = 'travel-recovery-request';
+  function pendingRequest() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null');
+      if (saved && typeof saved.identity === 'string' && Date.now() - saved.at < 72 * 3600000) return saved;
+      localStorage.removeItem(PENDING_KEY);
+    } catch {}
+    return null;
+  }
+  const setPending = value => { try { value ? localStorage.setItem(PENDING_KEY, JSON.stringify(value)) : localStorage.removeItem(PENDING_KEY); } catch {} };
+  const shortTime = at => new Date(at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   function checkNewPassword(next, again, current) {
     if ([...next].length < 8) throw new Error('새 비밀번호를 8자 이상 입력해 주세요.');
     if (next !== again) throw new Error('새 비밀번호가 서로 달라요. 확인란에 같은 비밀번호를 입력해 주세요.');
     if (current !== undefined && next === current) throw new Error(PASSWORD_ERRORS.same_password);
   }
-  async function passwordCall(body) {
+  async function passwordCall(body, messages = {}) {
     const result = await client.functions.invoke('travel-password', { body });
     if (!result.error && result.data?.ok) return result.data;
     const status = result.error?.context?.status;
     const detail = await result.error?.context?.json?.().catch(() => null);
+    if (messages[detail?.error]) throw new Error(messages[detail.error]);
     if (PASSWORD_ERRORS[detail?.error]) throw new Error(PASSWORD_ERRORS[detail.error]);
     if (status === 404) throw new Error('비밀번호 서버가 아직 준비되지 않았어요. 잠시 뒤 다시 시도하거나 운영자에게 알려 주세요.');
     if (!status) throw new Error('서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');
@@ -61,8 +78,10 @@
   const recoveryLink = params.get('recovery') === 'email';
   let mode = recoveryLink ? 'recovery-check' : params.get('view') === 'forgot' ? 'forgot' :
     params.get('code') ? 'login' : (params.get('view') === 'signup' ? 'signup' : 'login');
-  let recoverBy = params.get('by') === 'code' ? 'code' : 'email';
+  const recoverFrom = value => ['email', 'request', 'code'].includes(value) ? value : (pendingRequest() ? 'code' : 'request');
+  let recoverBy = recoverFrom(params.get('by'));
   let sentTo = '';
+  let requestSent = false;
   let changeOpen = false;
   let busy = false;
   let profile = null;
@@ -94,7 +113,7 @@
     if(search==='no'&&sms==='yes')throw new Error('문자 초대를 허용하려면 회원 검색도 허용해야 해요. 또는 문자 초대에 동의하지 않음을 선택해 주세요.');
     return {action:'set',allow:sms==='yes',searchable:search==='yes'};
   }
-  const returnURL=()=>returnToSharing?'shared.html':params.get('return')==='groups'?'groups.html':'./#/home';
+  const returnURL=()=>operatorReturn||(returnToSharing?'shared.html':params.get('return')==='groups'?'groups.html':'./#/home');
   let operatorAccess = false;
   let method = 'email';
   const phoneAliasDomain = 'phone.travel-app.invalid';
@@ -138,7 +157,7 @@
           form('reset-new', newPasswordPair('reset'), '새 비밀번호 저장'))
         : mode === 'recovery-failed'
           ? section('🔑 링크를 열 수 없어요', '<p class="account-hint">재설정 링크가 만료됐거나 이미 사용됐어요. 메일을 요청한 브라우저와 다른 곳에서 열었을 수도 있어요.</p>' +
-            '<button type="button" data-forgot="email">재설정 메일 다시 받기</button><button type="button" data-forgot="code">운영자 복구 코드 사용</button>')
+            '<button type="button" data-forgot="email">재설정 메일 다시 받기</button><button type="button" data-forgot="request">운영자에게 복구 요청</button>')
           : section('🔑 비밀번호 재설정', '<p class="account-hint">링크를 확인하고 있어요.</p>');
       return;
     }
@@ -180,26 +199,48 @@
           '<p class="account-hint">가입 후 이메일 또는 휴대폰 번호와 같은 비밀번호로 로그인할 수 있어요.</p>', '가입하기'))
         : section('로그인', '<p class="account-hint">이메일 또는 휴대폰 번호를 선택하고 비밀번호를 입력하세요.</p>' +
           selector + form('login', identity + passwordField(false), '로그인') +
-          '<button type="button" class="account-forgot" data-forgot="email"><span class="account-icon" aria-hidden="true">🔑</span>비밀번호를 잊으셨나요?</button>');
+          (pendingRequest() ? '<div class="recovery-pending"><p><strong>복구 요청을 보냈어요</strong> · ' + escape(shortTime(pendingRequest().at)) + '</p>' +
+            '<p class="account-hint">운영자에게 문자로 복구 코드를 받으면 여기서 새 비밀번호를 정하세요.</p>' +
+            '<button type="button" data-forgot="code">🔐 받은 복구 코드 입력하기</button></div>' : '') +
+          '<button type="button" class="account-forgot" data-forgot="auto"><span class="account-icon" aria-hidden="true">🔑</span>비밀번호를 잊으셨나요?</button>');
     }
   }
 
   function forgotView() {
-    const tabs = '<div class="account-method" role="group" aria-label="복구 방법">' +
-      [['email', '✉️ 이메일로 재설정'], ['code', '🔐 운영자 복구 코드']].map(([value, label]) =>
+    const tabs = '<div class="account-method recovery-tabs" role="group" aria-label="복구 방법">' +
+      [['request', '🙋 운영자 요청'], ['code', '🔐 코드 입력'], ['email', '✉️ 이메일']].map(([value, label]) =>
         '<button type="button" data-recover="' + value + '" aria-pressed="' + (value === recoverBy) + '">' + label + '</button>').join('') + '</div>';
-    const body = recoverBy === 'email'
-      ? (sentTo
+    const pending = pendingRequest();
+    const identityInput = (value = '') => '<label>가입한 휴대폰 번호 또는 이메일<input name="identity" autocomplete="username" placeholder="010-1234-5678 또는 이메일" value="' + escape(value) + '" required></label>';
+    let body;
+    if (recoverBy === 'email') {
+      body = sentTo
         ? '<div class="recovery-sent"><p><span class="account-icon" aria-hidden="true">📬</span><strong>메일을 확인해 주세요</strong></p>' +
           '<p class="account-hint">입력한 주소가 가입된 이메일이면 비밀번호 재설정 링크를 보냈어요. 링크는 1시간 안에 한 번만 쓸 수 있어요. 메일이 없으면 스팸함을 보거나 몇 분 뒤 다시 요청해 주세요.</p>' +
-          '<p class="account-hint">링크는 이 화면을 연 브라우저에서 열어 주세요. 열리지 않으면 운영자 복구 코드를 이용하세요.</p>' +
+          '<p class="account-hint">메일이 오지 않으면 <button type="button" class="account-inline" data-recover="request">운영자에게 복구 요청</button>을 이용하세요.</p>' +
           '<button type="button" data-resend>다른 이메일로 다시 요청</button></div>'
-        : form('reset-email', '<p class="account-hint">가입할 때 쓴 이메일로 비밀번호 재설정 링크를 보내 드려요.</p>' +
-          emailField.replace('autocomplete="username"', 'autocomplete="email"'), '재설정 메일 받기'))
-      : form('reset-code', '<p class="account-hint">운영자에게 본인 확인을 받은 뒤 받은 복구 코드를 입력하세요. 코드는 15분 동안 한 번만 쓸 수 있어요. 휴대폰 번호로 가입했거나 메일을 받을 수 없을 때 쓰세요.</p>' +
-        '<label>가입한 이메일 또는 휴대폰 번호<input name="identity" autocomplete="username" required></label>' +
+        : form('reset-email', '<p class="account-hint">이메일로 가입했고 그 메일을 받을 수 있을 때 쓰세요. 재설정 링크를 보내 드려요.</p>' +
+          emailField.replace('autocomplete="username"', 'autocomplete="email"'), '재설정 메일 받기');
+    } else if (recoverBy === 'request') {
+      body = requestSent
+        ? '<div class="recovery-sent" data-request-sent><p><span class="account-icon" aria-hidden="true">📨</span><strong>요청을 보냈어요</strong></p>' +
+          '<p class="account-hint">입력한 정보가 가입된 계정과 맞으면 운영자에게 바로 알림이 가요. 운영자가 <strong>가입할 때 등록한 휴대폰 번호</strong>로 본인 확인 연락을 드린 뒤 복구 코드를 문자로 보내 드려요.</p>' +
+          '<p class="account-hint">코드는 받은 뒤 15분 동안 한 번만 쓸 수 있어요. 문자를 받으면 바로 입력해 주세요.</p>' +
+          '<button type="button" data-recover="code">🔐 복구 코드 받았어요 · 입력하기</button></div>'
+        : form('recovery-request',
+          '<ol class="recovery-steps"><li><strong>요청 보내기</strong> · 지금 이 화면</li><li><strong>본인 확인</strong> · 운영자가 등록된 휴대폰으로 연락</li>' +
+          '<li><strong>코드 받기</strong> · 문자로 복구 코드 도착</li><li><strong>새 비밀번호</strong> · 코드 입력 후 바로 로그인</li></ol>' +
+          (pending ? '<p class="recovery-note" role="status">' + escape(shortTime(pending.at)) + '에 이미 요청했어요. 운영자 연락을 기다리거나, 코드를 받았으면 ‘코드 입력’을 누르세요.</p>' : '') +
+          identityInput(pending?.identity || '') +
+          '<label>운영자에게 남길 말 (선택)<input name="memo" maxlength="100" autocomplete="off" placeholder="예: 저녁 7시 이후 통화 가능해요"></label>' +
+          '<p class="account-hint">휴대폰 번호로 가입했거나 이메일을 받을 수 없을 때 쓰세요. 가입 정보와 맞지 않으면 연락이 가지 않아요.</p>',
+          pending ? '다시 요청 보내기' : '운영자에게 복구 요청 보내기');
+    } else {
+      body = form('reset-code', '<p class="account-hint">운영자에게 문자로 받은 <strong>복구 코드</strong>(예: ABCDE-FGHJK)를 입력하고 새 비밀번호를 정하세요. 코드는 15분 동안 한 번만 쓸 수 있어요.</p>' +
+        identityInput(pending?.identity || '') +
         '<label>복구 코드<input name="code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK" maxlength="16" required></label>' +
-        newPasswordPair('code'), '새 비밀번호 저장');
+        newPasswordPair('code') + (pending ? '' : '<p class="account-hint">아직 코드가 없나요? <button type="button" class="account-inline" data-recover="request">운영자에게 복구 요청</button></p>'), '새 비밀번호 저장');
+    }
     return section('<span class="account-icon" aria-hidden="true">🔑</span>비밀번호 찾기', tabs + body +
       '<button type="button" class="account-forgot" data-login>‹ 로그인으로 돌아가기</button>');
   }
@@ -317,7 +358,7 @@
     async 'reset-email'(data) {
       const email = data.get('email').trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('가입한 이메일 주소를 정확히 입력해 주세요.');
-      if (email.endsWith('@' + phoneAliasDomain)) throw new Error('휴대폰 번호로 가입한 계정은 운영자 복구 코드를 이용해 주세요.');
+      if (email.endsWith('@' + phoneAliasDomain)) throw new Error('휴대폰 번호로 가입한 계정은 ‘운영자 요청’으로 복구해 주세요.');
       const redirectTo = location.href.replace(/[?#].*$/, '') + '?recovery=email';
       const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo });
       if (error?.status === 429) throw new Error('메일 요청이 많아요. 몇 분 뒤 다시 시도해 주세요.');
@@ -325,6 +366,17 @@
       if (error && !(error.status >= 400 && error.status < 500)) throw new Error('메일을 보내지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');
       sentTo = email;
       render();
+    },
+    async 'recovery-request'(data) {
+      const raw = data.get('identity').trim();
+      const identity = raw.includes('@') ? raw.toLowerCase() : '0' + phoneNumber(raw).slice(3);
+      if (raw.includes('@') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identity)) throw new Error(PASSWORD_ERRORS.invalid_identity);
+      const memo = String(data.get('memo') || '').trim().slice(0, 100);
+      await passwordCall({ action: 'request', identity, memo }, { rate_limited: '요청이 많아 잠시 막혔어요. 1시간 뒤 다시 시도해 주세요.' });
+      setPending({ identity: raw, at: Date.now() });
+      requestSent = true;
+      render();
+      say('');
     },
     async 'reset-code'(data) {
       const raw = data.get('identity').trim();
@@ -334,6 +386,7 @@
       const next = data.get('password');
       checkNewPassword(next, data.get('confirm'));
       await passwordCall({ action: 'redeem', identity, code, password: next });
+      setPending(null);
       method = raw.includes('@') ? 'email' : 'phone';
       mode = 'login';
       history.replaceState(history.state, '', location.pathname);
@@ -398,6 +451,7 @@
           const subscription = await reg?.pushManager.getSubscription();
           if (subscription) {
             await client.rpc('travel_group_notifications', {input:{action:'unregister',endpoint:subscription.endpoint}});
+            if (operatorAccess) { try { await client.rpc('travel_password_recovery', {input:{action:'alert-unregister',endpoint:subscription.endpoint}}); } catch {} }
             await subscription.unsubscribe();
           }
         } catch {}
@@ -472,8 +526,9 @@
     if (loggedIn || busy || mode.startsWith('recovery')) return;
     const next = new URLSearchParams(location.search);
     mode = next.get('view') === 'forgot' ? 'forgot' : next.get('view') === 'signup' ? 'signup' : 'login';
-    recoverBy = next.get('by') === 'code' ? 'code' : 'email';
+    recoverBy = recoverFrom(next.get('by'));
     sentTo = '';
+    requestSent = false;
     say('');
     render();
   });
@@ -493,18 +548,20 @@
     }
     const forgot = event.target.closest('[data-forgot]');
     if (forgot && !busy) {
-      recoverBy = forgot.dataset.forgot === 'code' ? 'code' : 'email';
+      recoverBy = recoverFrom(forgot.dataset.forgot);
       sentTo = '';
+      requestSent = false;
       mode = 'forgot';
-      window.travelHistory.push('account.html?view=forgot' + (recoverBy === 'code' ? '&by=code' : ''));
+      window.travelHistory.push('account.html?view=forgot&by=' + recoverBy);
       say('');
       render();
       return;
     }
     const recover = event.target.closest('[data-recover]');
     if (recover && !busy) {
-      recoverBy = recover.dataset.recover;
-      history.replaceState(history.state, '', 'account.html?view=forgot' + (recoverBy === 'code' ? '&by=code' : ''));
+      recoverBy = recoverFrom(recover.dataset.recover);
+      requestSent = false;
+      history.replaceState(history.state, '', 'account.html?view=forgot&by=' + recoverBy);
       say('');
       render();
       return;

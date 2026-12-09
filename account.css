@@ -130,3 +130,84 @@ section h2{display:flex;align-items:center}
 :root[data-theme="dark"] .recovery-badge.open{background:#284a33;color:#bfe8c8}
 :root[data-theme="dark"] .recovery-badge.used{background:#26384f;color:#bcd4f2}
 :root[data-theme="dark"] .recovery-badge.bad{background:#4d2a2a;color:#ffc4bb}
+/* v0.6.78 비밀번호 찾기: 운영자 요청 · 코드 입력 · 이메일 */
+.recovery-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}
+.recovery-tabs button{padding:.55rem .3rem;font-size:.92rem;white-space:nowrap}
+.recovery-steps{margin:0;padding:.7rem .8rem .7rem 2rem;display:grid;gap:.3rem;border-radius:.8rem;background:#f1f4ee;font-size:.93rem;line-height:1.5}
+.recovery-pending{display:grid;gap:.45rem;padding:.8rem .9rem;border-radius:.8rem;background:#fff6e3;border:1px solid #e0b75c}
+.recovery-pending p{margin:0}
+button.account-inline{display:inline;min-height:0;padding:0;border:0;background:none;color:#315949;text-decoration:underline;text-underline-offset:3px;font:inherit;font-weight:700}
+:root[data-theme="dark"] .recovery-steps{background:#1F2823}
+:root[data-theme="dark"] .recovery-pending{background:#3a3220;border-color:#8a7034}
+:root[data-theme="dark"] button.account-inline{color:#B5CBB8;background:none}
+/* v0.6.78 운영자 · 비밀번호 복구 요청함 */
+.recovery-inbox{scroll-margin-top:4.5rem}
+.recovery-count{margin-left:.45rem;padding:.1rem .55rem;border-radius:999px;background:#b3392b;color:#fff;font-size:.82rem}
+.recovery-alerts{display:grid;gap:.5rem;padding:.75rem .85rem;border-radius:.8rem;background:#f1f4ee;font-size:.93rem}
+.recovery-alerts p{margin:0}
+.recovery-request-list{display:grid;gap:.8rem}
+.recovery-request{display:grid;gap:.6rem;padding:.85rem;border:1px solid #d6dcd1;border-radius:.9rem;background:#fff;scroll-margin-top:4.5rem;min-width:0}
+.recovery-request[data-focus]{border:2px solid #c9862c;box-shadow:0 0 0 4px rgba(224,183,92,.25)}
+.recovery-request header{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .45rem}
+.recovery-request header small{flex-basis:100%;color:#58675c}
+.recovery-sub{color:#58675c}
+.recovery-memo{margin:0;padding:.5rem .65rem;border-radius:.6rem;background:#f7f2e6;overflow-wrap:anywhere}
+.recovery-flow{margin:0;padding:0;list-style:none;counter-reset:step;display:grid;gap:.55rem}
+.recovery-flow>li{counter-increment:step;display:grid;gap:.45rem;padding:.65rem .7rem .7rem 2.6rem;position:relative;border-radius:.7rem;background:#f6f7f3;min-width:0}
+.recovery-flow>li::before{content:counter(step);position:absolute;left:.65rem;top:.6rem;width:1.5rem;height:1.5rem;border-radius:50%;display:grid;place-items:center;background:#d9dfd4;color:#33443a;font-weight:700;font-size:.85rem}
+.recovery-flow>li.is-now{background:#fff6e3;outline:2px solid #e0b75c}
+.recovery-flow>li.is-now::before{background:#c9862c;color:#fff}
+.recovery-flow>li.is-done::before{content:'✓';background:#2f6b45;color:#fff}
+.recovery-flow h3{margin:0;font-size:1rem}
+.recovery-flow p{margin:0}
+.recovery-contact{margin:0;display:grid;gap:.25rem}
+.recovery-contact div{display:grid;grid-template-columns:4.2rem 1fr;gap:.4rem}
+.recovery-contact dt{color:#58675c}
+.recovery-contact dd{margin:0;overflow-wrap:anywhere;font-weight:600}
+.recovery-contact a{display:inline-block;min-height:44px;line-height:44px}
+.recovery-button{display:flex;align-items:center;justify-content:center;min-height:2.9rem;padding:.55rem .7rem;border-radius:.65rem;background:#315949;color:#fff;font-weight:700;text-decoration:none;text-align:center}
+.recovery-send{grid-template-columns:1fr}
+.recovery-preview pre{margin:.4rem 0 0;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;font:inherit;font-size:.88rem;padding:.6rem;border-radius:.6rem;background:#fff}
+.recovery-contacted{margin:0;padding:.5rem .65rem;border-radius:.6rem;background:#e7f1e6;font-size:.92rem}
+.recovery-contacted[data-error]{background:#f6e8e3;color:#803d33}
+.recovery-result{margin:0;color:#33443a}
+.recovery-request.is-closed{background:#f6f7f3}
+.recovery-close summary,.recovery-done-list summary{font-weight:700;min-height:44px;display:flex;align-items:center}
+.recovery-close form{display:grid;gap:.5rem}
+.recovery-close select{font:inherit;min-height:2.8rem;padding:.5rem .6rem;border:1px solid #a3b0a4;border-radius:.65rem;background:#fff;color:inherit;width:100%}
+.recovery-done-list{display:grid;gap:.6rem}
+.recovery-empty{margin:0;padding:1rem;text-align:center;border-radius:.8rem;background:#f1f4ee;color:#58675c}
+.recovery-badge.new{background:#fde3c3;color:#8a4b0b}
+.recovery-badge.done{background:#2f6b45;color:#fff}
+:root[data-theme="dark"] .recovery-alerts,:root[data-theme="dark"] .recovery-empty,:root[data-theme="dark"] .recovery-flow>li,:root[data-theme="dark"] .recovery-request.is-closed{background:#1F2823;color:#E2E6DD}
+:root[data-theme="dark"] .recovery-request{background:#222b26;border-color:#3B4940}
+:root[data-theme="dark"] .recovery-request header small,:root[data-theme="dark"] .recovery-sub,:root[data-theme="dark"] .recovery-contact dt,:root[data-theme="dark"] .recovery-empty{color:#B9C6BA}
+:root[data-theme="dark"] .recovery-memo{background:#3a3220}
+:root[data-theme="dark"] .recovery-flow>li::before{background:#3B4940;color:#E2E6DD}
+:root[data-theme="dark"] .recovery-flow>li.is-now{background:#3a3220;outline-color:#8a7034}
+:root[data-theme="dark"] .recovery-flow>li.is-done::before{background:#5f9c72;color:#10170f}
+:root[data-theme="dark"] .recovery-button{background:#B5CBB8;color:#1B231F}
+:root[data-theme="dark"] .recovery-preview pre{background:#1B231F;color:#E2E6DD}
+:root[data-theme="dark"] .recovery-contacted{background:#2c3b31}
+:root[data-theme="dark"] .recovery-contacted[data-error]{background:#492D32;color:#FFD4D2}
+:root[data-theme="dark"] .recovery-result{color:#E2E6DD}
+:root[data-theme="dark"] .recovery-close select{background:#1B231F;color:#E2E6DD;border-color:#65756A}
+:root[data-theme="dark"] .recovery-badge.new{background:#5a3c17;color:#ffd9a8}
+:root[data-theme="dark"] .recovery-badge.done{background:#5f9c72;color:#10170f}
+.recovery-subhead{margin:.4rem 0 0;font-size:.95rem;color:#58675c}
+:root[data-theme="dark"] .recovery-subhead{color:#B9C6BA}
+/* v0.6.78 좁은 화면(아이폰 SE 등) 정리 */
+.recovery-tabs button{white-space:normal;line-height:1.25;word-break:keep-all}
+.recovery-phone{display:block;white-space:nowrap}
+.recovery-contact a.recovery-call{display:inline-flex;align-items:center;min-height:44px;line-height:1.2;font-weight:700}
+@media (max-width:420px){
+  .recovery-tabs button{padding:.45rem .2rem;font-size:.86rem}
+  .recovery-request{padding:.6rem;gap:.5rem}
+  .recovery-flow>li{padding:.55rem .55rem .6rem 2.1rem}
+  .recovery-flow>li::before{left:.45rem;top:.55rem;width:1.35rem;height:1.35rem}
+  .recovery-contact div{grid-template-columns:1fr;gap:0}
+  .recovery-contact dt{font-size:.85rem}
+  .recovery-code{padding:.75rem .6rem}
+  .recovery-alerts{padding:.6rem}
+  section.recovery-inbox{padding:.75rem .65rem}
+}

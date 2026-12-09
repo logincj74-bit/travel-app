@@ -25,11 +25,19 @@
     return '82' + phone.slice(1) + phoneAlias;
   }
 
+  // v0.6.78: 복구 요청 알림을 누르면 operator.html?request=<요청 번호>로 열린다. 로그인과 운영자 권한을 확인한 뒤 그 요청을 보여 준다.
+  const params = new URLSearchParams(location.search);
+  const focusRequest = /^[0-9a-f-]{36}$/i.test(params.get('request') || '') ? params.get('request') : '';
+  const fromAlert = !!focusRequest || params.get('requests') === '1';
+
   async function start() {
     const { data } = await app.auth.getUser();
     if (!data.user || data.user.is_anonymous) {
       say('');
-      panel.innerHTML = '<section><p>로그인 후 다시 열어 주세요.</p><a href="account.html">로그인</a></section>';
+      const back = 'account.html?return=operator' + (focusRequest ? '&request=' + focusRequest : '');
+      panel.innerHTML = fromAlert
+        ? '<section><h2>🔐 운영자 로그인이 필요해요</h2><p>비밀번호 복구 요청을 보려면 운영자 계정으로 로그인해 주세요. 로그인하면 이 요청으로 바로 돌아와요.</p><a class="account-return" href="' + back + '">운영자 로그인</a></section>'
+        : '<section><p>로그인 후 다시 열어 주세요.</p><a href="' + back + '">로그인</a></section>';
       return;
     }
     const access = await rpc('status');
@@ -48,12 +56,13 @@
         '<label><span><input type="checkbox" name="stats" style="width:auto;min-height:0"> 운영 통계 보기</span></label>' +
         '<button type="submit">권한 저장</button></form></section>');
       window.mountPasswordAdmin?.(panel, app);
+      window.mountRecoveryInbox?.(panel, app, { focus: focusRequest });
     } else if (access.setup) {
       panel.innerHTML = '<section><h2>운영자 등록</h2><p>운영자 권한을 받을 계정으로 로그인했는지 확인해 주세요. 등록 코드는 15분 동안 한 번만 사용할 수 있어요.</p>' +
         '<form data-action="pair"><button type="submit">등록 코드 만들기</button></form>' +
         '<label id="pairing-result" hidden>운영자 등록 코드<input readonly aria-label="운영자 등록 코드"></label></section>';
     } else if (!access.stats) {
-      say('운영 화면을 볼 권한이 없어요.');
+      say(fromAlert ? '이 계정은 운영자가 아니에요. 복구 요청은 운영자 계정으로 로그인해야 볼 수 있어요.' : '운영 화면을 볼 권한이 없어요.');
     }
   }
 

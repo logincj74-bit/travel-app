@@ -10,3 +10,5 @@ create function auth.jwt() returns jsonb language sql stable as $$ select coales
 grant execute on function auth.uid(), auth.jwt() to anon, authenticated, service_role;
 create table travel_shared.app_operator(account uuid primary key references auth.users(id));
 create table travel_shared.directory(account uuid primary key references auth.users(id) on delete cascade, real_name text, nickname text, phone text, searchable boolean default false);
+-- v0.6.78: 기존 모임 알림 설정 표(공개 VAPID 키). 운영에는 이미 있다.
+create table travel_shared.push_settings(singleton boolean primary key default true check (singleton), public_key text not null);
