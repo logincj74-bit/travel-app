@@ -1,6 +1,6 @@
 # WORK-HANDOFF 0.6.78 — 비밀번호 복구 요청: 회원 ↔ 운영자 한 흐름
 
-- 기준: main 7f2bfc2 (v0.6.76) + PR #61(v0.6.77, 미병합) 위에 작업 / 브랜치 `premium-v0.6.78` / PR: (PR 생성 후 기입)
+- 기준: main 7f2bfc2 (v0.6.76) + PR #61(v0.6.77, 미병합) 위에 작업 / 브랜치 `premium-v0.6.78` / PR #62 https://github.com/logincj74-bit/travel-app/pull/62
 - **PR #61의 커밋을 모두 포함한다.** #61을 먼저 병합해도, #61을 닫고 이 PR만 병합해도 된다.
 - **운영 DB·Edge Function·Auth 설정은 아무것도 바꾸지 않았다.** 아래 순서로 ChatGPT가 적용한다.
 
@@ -81,7 +81,7 @@
 | `tests/sql/recovery-requests.test.cjs` (신규) | 47 passed |
 | v0.6.77 SQL 적용 후 v0.6.78 SQL 재적용(업그레이드 경로) | 두 SQL 검사 모두 통과 |
 | `node tests/recovery-e2e.cjs` (신규, 통합) | 70/70 |
-| `node tests/password-checks.cjs` | (최종 실행 결과 기입) |
+| `node tests/password-checks.cjs` | 246/246 (10·11절 신규: iPhone SE·iPhone 15 Pro·Pixel 7·Galaxy S9+·iPad Mini, 라이트·다크) |
 | `node tests/browser-checks.cjs` | 215/215 |
 | `deno check supabase/functions/travel-password/index.ts` | 오류 0 (v0.6.77에 있던 타입 오류 1건도 함께 고침) |
 - 별도 확인: 암호화 결과를 외부 라이브러리 `http_ece`로 복호화 성공(일회 교차 확인, 저장소에는 넣지 않음)
