@@ -67,3 +67,16 @@
 .record-trash-dialog button:disabled{opacity:.38;cursor:default}
 .record-trash-dialog .trash-warning{margin-top:10px;text-align:center}
 .record-trash-dialog .trash-status{font-size:.82rem;color:var(--danger,#a33a35);margin:8px 0}.record-trash-dialog .trash-status:empty{display:none}
+/* v0.6.79 공동 일기 대표 사진: 여행 대표 사진과 같은 버튼(촬영·변경·삭제)을 사진 아래에 */
+.shared-screen .diary-photo{display:grid;gap:.5rem;min-width:0}
+.shared-screen .diary-photo .trip-cover-controls{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;width:100%;min-width:0;margin:0;padding:0}
+.shared-screen .diary-photo .trip-cover-controls button{width:100%;min-width:0;max-width:none;min-height:44px;margin:0;padding:6px 4px;border:1px solid #ffffff90;border-radius:22px;background:#183d32;color:#fff;font:inherit;font-size:clamp(12px,3.4vw,14px);white-space:nowrap;overflow:hidden}
+.shared-screen .diary-photo .trip-cover-controls button:disabled{opacity:.55}
+.shared-screen .diary-photo-empty,.shared-screen .diary-photo-note{margin:0;color:var(--muted)}
+.shared-screen .diary-photo-status{margin:0}
+:root[data-theme="dark"] .shared-screen .diary-photo .trip-cover-controls button{background:#2f5a4a;border-color:#ffffff55}
+/* v0.6.79 날짜·시간 입력이 카드 오른쪽 밖으로 나가지 않게(아이폰 Safari의 기본 최소 너비 제거). 함께 여행·길동무 공통 */
+.shared-screen form>*,.shared-screen label,.shared-screen .field{min-width:0}
+.shared-screen input[type=date],.shared-screen input[type=time]{display:block;width:100%;min-width:0;max-width:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none;min-height:44px;text-align:left}
+.shared-screen input[type=date]::-webkit-date-and-time-value,.shared-screen input[type=time]::-webkit-date-and-time-value{min-width:0;text-align:left}
+.shared-screen dialog input[type=date],.shared-screen dialog input[type=time]{max-width:100%}
