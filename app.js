@@ -160,7 +160,22 @@
     if (b && today() <= b) return Math.round((today() - a) / DAY) + 1 + '일차';
     return '다녀옴';
   }
-  function kitOf(t) { return D.kits[t.country] || D.kits[t.kind === 'home' ? 'korea' : 'other']; }
+  // v0.6.73: 직접 입력한 해외 여행지('other')는 이름으로 나라를 찾는다(D.destinations). 기존 여행도 다시 저장하지 않고 바로 적용된다.
+  function matchCountry(name) {
+    const text = String(name || '').trim(); if (!text) return null;
+    const words = text.split(/[\s,·/()]+/); let best = null, size = 0;
+    for (const [key, list] of Object.entries(D.destinations || {})) for (const word of list) {
+      const hit = word.length < 2 ? words.includes(word) : text.includes(word);
+      if (hit && word.length > size) { best = key; size = word.length; }
+    }
+    return best;
+  }
+  function countryKey(t) {
+    if (t.kind === 'home') return 'korea';
+    if (t.country && t.country !== 'other' && D.kits[t.country]) return t.country;
+    return matchCountry(t.dest) || 'other';
+  }
+  function kitOf(t) { return D.kits[countryKey(t)]; }
   const mobileMaps = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
     || (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   function naverAppURL(query = '') {
@@ -241,7 +256,7 @@
     plane: '<path d="M2 16l20-8-8 14-2-6z"/><path d="M12 16l10-8"/>'
   };
   const svg = (k, s) => `<svg width="${s || 24}" height="${s || 24}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[k]}</svg>`;
-  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.72#${k}"></use></svg>`;
+  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.73#${k}"></use></svg>`;
   const menus = [['home', '홈'], ['trip', '내 여행'], ['kit', '생존 키트'], ['money', '경비'], ['diary', '세줄일기'], ['my', '마이']];
   function tabs(active) {
     return `<nav class="tabs" aria-label="메뉴">${menus.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}" ${k === active ? 'aria-current="page"' : ''}><span class="tab-art">${art(k,29)}</span><span class="tab-label">${l}</span></a>`).join('')}</nav>`;
@@ -300,7 +315,7 @@
   function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
   function vWelcome() {
     return `<div class="welcome"><div class="photo-stage welcome-stage" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div>
-      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.72" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}<p class="welcome-policy"><a href="terms.html">이용약관</a> · <a href="privacy.html"><b>개인정보 처리방침</b></a></p></div></section></div></div>`;
+      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.73" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}<p class="welcome-policy"><a href="terms.html">이용약관</a> · <a href="privacy.html"><b>개인정보 처리방침</b></a></p></div></section></div></div>`;
   }
 
   function stepHead(step, back) {
@@ -477,9 +492,9 @@
     if (Array.isArray(t.packList)) return t.packList.map((label) => [label, '']);
     const base = D.pack.base[t.kind === 'home' ? 'home' : 'abroad'].map((l) => [l, '']);
     const extra = Object.keys(t.who).filter((w) => t.who[w]).flatMap((w) => (D.pack[w] || []).map((l) => [l, w === '혼자 여행' ? '혼자' : w]));
-    const regional={japan:['일본 교통카드 준비'],vietnam:['모기 기피제'],thailand:['모기 기피제'],taiwan:['현지 교통카드 준비']};
-    const month=parseDate(t.start)?.getMonth();const seasonal=t.kind==='home'||t.country==='japan'? (month===11||month===0||month===1?['방한용품']:month>=5&&month<=7?['자외선 차단제']:[]):[];
-    const list=base.concat(extra,(regional[t.country]||[]).map(l=>[l,'여행지']),seasonal.map(l=>[l,'계절']),(t.packExtra||[]).map(l=>[l,'직접 추가']));return list.filter(([l],i)=>list.findIndex(([x])=>x===l)===i);
+    const regional={japan:['일본 교통카드 준비'],vietnam:['모기 기피제'],thailand:['모기 기피제'],taiwan:['현지 교통카드 준비'],usa:['ESTA 승인 확인','팁용 소액 달러'],guam:['자외선 차단제','입국 서류(무비자·ESTA) 확인'],china:['알리페이·위챗페이 등록','지도·번역 앱 미리 설치'],hongkong:['G타입 어댑터'],singapore:['G타입 어댑터'],philippines:['모기 기피제'],indonesia:['모기 기피제'],europe:['소매치기 방지 가방'],uk:['G타입 어댑터','영국 ETA 승인 확인'],australia:['I타입 어댑터','호주 ETA 승인 확인','자외선 차단제']};
+    const month=parseDate(t.start)?.getMonth();const seasonal=t.kind==='home'||countryKey(t)==='japan'? (month===11||month===0||month===1?['방한용품']:month>=5&&month<=7?['자외선 차단제']:[]):[];
+    const list=base.concat(extra,(regional[countryKey(t)]||[]).map(l=>[l,'여행지']),seasonal.map(l=>[l,'계절']),(t.packExtra||[]).map(l=>[l,'직접 추가']));return list.filter(([l],i)=>list.findIndex(([x])=>x===l)===i);
   }
   function vTrip() {
     const t = trip(); if (!t) return vNoTrip('trip');
@@ -619,7 +634,7 @@
     });
     return out;
   }
-  const curSym = (cur) => ({ KRW: '₩', JPY: '¥', USD: '$', EUR: '€', VND: '₫', THB: '฿', TWD: 'NT$' }[cur] || cur + ' ');
+  const curSym = (cur) => ({ KRW: '₩', JPY: '¥', USD: '$', EUR: '€', VND: '₫', THB: '฿', TWD: 'NT$', CNY: 'CN¥', HKD: 'HK$', SGD: 'S$', PHP: '₱', IDR: 'Rp ', GBP: '£', AUD: 'A$' }[cur] || cur + ' ');
   function vMoney() {
     const t = trip(); if (!t) return vNoTrip('money');
     const totals = {};
@@ -699,10 +714,11 @@
           <button class="item" data-act="backup"><span class="grow"><span class="title">데이터 내보내기</span><span class="sub" style="font-size:12px">개인 여행을 백업 파일로 따로 보관</span></span></button>
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
+          <button class="item" data-act="menuGuide"><span class="grow"><span class="title">내 여행 메뉴 안내</span><span class="sub" style="font-size:12px">나의 여행 · 함께 여행 · 길동무 · 지난 여행 차이</span></span></button>
           <a class="item" href="terms.html"><span class="grow"><span class="title">이용약관</span></span></a>
           <a class="item" href="privacy.html"><span class="grow"><span class="title">개인정보 처리방침</span><span class="sub" style="font-size:12px">수집 항목 · 보관 기간 · 서버 백업과 기기 저장</span></span></a>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.72 · <span data-sync-footer>${esc(syncFooter())}</span></p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.73 · <span data-sync-footer>${esc(syncFooter())}</span></p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -1188,7 +1204,7 @@
     pick(v) { const p = D.places[draft.kind].find((x) => x.name === v); draft.dest = p.name; draft.country = p.country; render(); },
     toWhen() {
       const typed = (document.getElementById('destInput') || {}).value;
-      if (typed && typed.trim()) { draft.dest = typed.trim(); draft.country = draft.kind === 'home' ? 'korea' : 'other'; }
+      if (typed && typed.trim()) { draft.dest = typed.trim(); draft.country = draft.kind === 'home' ? 'korea' : (matchCountry(draft.dest) || 'other'); }
       if (!draft.dest) return toast('여행지를 골라 주세요');
       go('#/start/when');
     },
@@ -1320,6 +1336,7 @@
       render();
       toast('여행을 복원했어요');
     },
+    menuGuide() { window.travelMenuGuide?.reset(); go('#/trip'); },
     syncNow() {
       if (!sync) { toast('로그인을 확인한 뒤 백업해요'); return; }
       void sync.retry().then(() => { const st = sync?.state.status; toast(st === 'ok' ? '서버에 백업했어요' : st === 'off' ? '서버 백업이 아직 준비되지 않았어요. 기록은 이 기기에 안전하게 있어요' : syncText()); });
