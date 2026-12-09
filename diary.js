@@ -24,7 +24,7 @@ window.scaleTravelPhoto = async function scaleTravelPhoto(file, maxEdge = 1600) 
     } finally { URL.revokeObjectURL(url); }
   };
 
-window.createDiary = function createDiary({ esc, notify, icon, accountId }) {
+window.createDiary = function createDiary({ esc, notify, icon, accountId, onSaved, storageNote }) {
   const dateKey = (date = new Date()) => [date.getFullYear(), date.getMonth() + 1, date.getDate()]
     .map((part, i) => String(part).padStart(i ? 2 : 4, '0')).join('-');
   const dateLabel = (date) => {
@@ -98,7 +98,7 @@ window.createDiary = function createDiary({ esc, notify, icon, accountId }) {
         ${entries.map(date => `<option value="${date}" ${date === selected ? 'selected' : ''}>${dateLabel(date)}</option>`).join('')}</select></label></div>` : ''}
       ${loading ? '<p class="card" role="status">일기를 불러오는 중이에요.</p>' : error ? `<p class="card" role="alert">${error}</p><button class="btn line" data-diary="retry">다시 불러오기</button>`
         : draft ? editor(draft) : saved ? reading() : ''}
-      <p class="small muted">일기와 사진은 이 기기의 브라우저에 저장돼요.</p>`;
+      <p class="small muted" data-diary-storage>${esc(storageNote ? storageNote() : '일기와 사진은 이 기기의 브라우저에 저장돼요.')}</p>`;
     const writing = target.querySelector('[name="writing"]');
     if (writing) fitPaper(writing);
   }
@@ -147,7 +147,7 @@ window.createDiary = function createDiary({ esc, notify, icon, accountId }) {
 
   function editor(draft) {
     return `<form class="diary-form col">
-      <div class="diary-photo-box">${draft.photo ? imageMarkup(draft.photo, 'diary-photo') : '<p class="diary-photo-prompt"><img class="diary-camera-photo" src="diary-camera.jpg?v=0.6.71" width="96" height="96" alt="이청의 카메라"><span>오늘을 기억할 사진 한 장</span></p>'}</div>
+      <div class="diary-photo-box">${draft.photo ? imageMarkup(draft.photo, 'diary-photo') : '<p class="diary-photo-prompt"><img class="diary-camera-photo" src="diary-camera.jpg?v=0.6.72" width="96" height="96" alt="이청의 카메라"><span>오늘을 기억할 사진 한 장</span></p>'}</div>
       ${draft.photo ? `<button class="btn line diary-remove-photo" type="button" data-diary="remove-photo" ${draft.busy ? 'disabled' : ''}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/></svg>사진 삭제</button>` : ''}
       <div class="grid2">
         <button class="btn line" type="button" data-diary="camera" ${draft.busy ? 'disabled' : ''}>${icon(19)} 사진 촬영</button>
@@ -292,7 +292,7 @@ window.createDiary = function createDiary({ esc, notify, icon, accountId }) {
       const lines = draft.lines.map(line => line.trim());
       if (!lines.some(Boolean)) { notify('오늘의 이야기를 한 줄 이상 적어 주세요'); return; }
       if (lines.length > 3) { notify('줄바꿈은 두 번까지 넣을 수 있어요'); return; }
-      const entry = { date, photo: draft.photo, lines, place: (draft.place || '').trim(), align: alignment(draft), font: font(draft) };
+      const entry = { date, photo: draft.photo, lines, place: (draft.place || '').trim(), align: alignment(draft), font: font(draft), savedAt: new Date().toISOString() };
       draft.saving = draft.busy = true;
       show();
       try {
@@ -301,6 +301,7 @@ window.createDiary = function createDiary({ esc, notify, icon, accountId }) {
         entries = Array.from(new Set([...entries, date])).sort().reverse();
         if (date === selected) saved = entry;
         notify('오늘의 기록을 저장했어요');
+        onSaved?.(date);
       } catch (failure) { notify('일기를 저장하지 못했어요. 기기의 저장 공간을 확인해 주세요.'); }
       finally { draft.saving = draft.busy = false; if (date === selected) show(); }
     });
@@ -308,5 +309,29 @@ window.createDiary = function createDiary({ esc, notify, icon, accountId }) {
     else show();
   }
 
-  return { mount, readReportEntry: async date => (await records(date)).entry };
+  // v0.6.72: 서버 백업(personal-sync.js)이 쓰는 목록·읽기·쓰기. 사진은 Blob 그대로 다룬다.
+  async function list() {
+    const connection = await db();
+    return new Promise((resolve, reject) => {
+      const tx = connection.transaction('entries', 'readonly');
+      const all = tx.objectStore('entries').getAll();
+      tx.oncomplete = () => resolve((all.result || []).map(entry => ({ date: entry.date, savedAt: entry.savedAt || '' })));
+      tx.onabort = () => reject(tx.error);
+    });
+  }
+  // 서버에서 받은 일기가 생기면 지금 보는 화면을 다시 읽는다. 쓰고 있는 글(사진·글자가 있는 초안)은 건드리지 않는다.
+  function refresh() {
+    if (!target?.isConnected) return;
+    const draft = drafts.get(selected);
+    if (draft && (draft.busy || draft.photo || draft.lines.some(line => line.trim()))) {
+      records(selected).then(result => { entries = result.keys.sort().reverse(); show(); }).catch(() => {});
+      return;
+    }
+    if (draft) drafts.delete(selected);
+    openDate(selected);
+  }
+  function note() { const node = target?.querySelector('[data-diary-storage]'); if (node && storageNote) node.textContent = storageNote(); }
+
+  return { mount, readReportEntry: async date => (await records(date)).entry,
+    list, get: async date => (await records(date)).entry, put: write, refresh, note };
 };

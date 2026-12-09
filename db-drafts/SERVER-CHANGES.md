@@ -14,24 +14,25 @@
 | `travel_group_workspace` | groups.js | `group-workspace.sql` | |
 | `travel_settlement_sms_allowed` | shared.js | `settlement-sms-phone.sql` | |
 | `travel_settlement_sms_phone` | settlement-sms.js | `settlement-sms-phone.sql` | |
-| `travel_trip_cover` | shared.js | **없음** | v0.6.37 운영 적용. 테이블 `travel_shared.trip_covers` |
-| `travel_trip_period` | shared.js | **없음** | v0.6.40 운영 적용. 테이블 `travel_shared.trip_periods` |
-| `travel_shared_action` | groups.js | **없음** | 공동 여행 생성·초대·승인 등 |
-| `travel_group_action` | groups.js | **없음** | 모임 생성·초대·승인 등 |
-| `travel_group_notifications` | group-notifications.js, account-native.js | **없음** | 알림·채팅 접속 상태 |
-| `travel_member_directory` | app.js, groups.js, account-native.js | **없음** | 회원 프로필·목록 |
-| `travel_operator` | app.js, operator.js, welcome-manager.js, account-native.js | **없음** | 운영자 권한 확인 |
-| `travel_collection_action` | collection-manager.js | **없음** | 보관함·휴지통 |
+| `travel_trip_cover` | shared.js | `server-definitions/travel_trip_cover.sql` | v0.6.37 운영 적용. 테이블 `travel_shared.trip_covers` |
+| `travel_trip_period` | shared.js | `server-definitions/travel_trip_period.sql` | v0.6.40 운영 적용. 테이블 `travel_shared.trip_periods` |
+| `travel_shared_action` | groups.js | `server-definitions/travel_shared_action.sql` | 공동 여행 생성·초대·승인 등 |
+| `travel_group_action` | groups.js | `server-definitions/travel_group_action.sql` | 모임 생성·초대·승인 등 |
+| `travel_group_notifications` | group-notifications.js, account-native.js | `server-definitions/travel_group_notifications.sql` | 알림·채팅 접속 상태 |
+| `travel_member_directory` | app.js, groups.js, account-native.js | `server-definitions/travel_member_directory.sql` | 회원 프로필·목록 |
+| `travel_operator` | app.js, operator.js, welcome-manager.js, account-native.js | `server-definitions/travel_operator.sql` | 운영자 권한 확인 |
+| `travel_collection_action` | collection-manager.js | `server-definitions/travel_collection_action.sql` | 보관함·휴지통 |
 | `travel_invite_member_search` | member-invite.js | `invite-member-sms.sql` | v0.6.55, **운영 적용됨** (migration `invite_member_sms_v0655`) |
 | `travel_invite_member_prepare_sms` | member-invite.js | `invite-member-sms.sql` | v0.6.55, **운영 적용됨** (migration `invite_member_sms_v0655`) |
 | `travel_invite_contact_consent` | account-native.js | `invite-member-sms.sql` | v0.6.55, **운영 적용됨** (migration `invite_member_sms_v0655`) |
 | `travel_trip_direct_invite` | member-invite.js(shared.js 경유), shared.js, app.js | `trip-direct-invite.sql` | v0.6.60, **작성만 함, 운영 미적용**. 함께 여행 앱 내부 초대. 테이블 `travel_shared.direct_trip_invites` |
+| `travel_personal_backup` | personal-sync.js(app.js 경유) | `personal-backup.sql` | v0.6.72, **운영 적용됨** (migration `personal_backup_v0672`, 2026-12-09 KST). 개인 여행·세줄일기 서버 자동 백업. 표 `travel_shared.personal_backups` |
 
 앱에서 직접 부르지 않지만 저장소에 SQL이 있는 것:
 - `travel_record_trash` (`record-trash.sql`, `claim-trash.sql`): 기록 휴지통.
 - `travel_shared.group_expenses_action` (`claim-sender-visibility.sql`): 모임 경비 청구 처리.
 
-**판정: 13개 중 8개 함수의 정의가 저장소에 없다.** 지금 상태로는 이 8개를 저장소만으로 복구하거나 다시 만들 수 없다.
+**2026-12-09 기록:** 누락 8개 중 8개 운영 함수 정의를 읽기 전용으로 기록했다. 스냅샷은 자동 재실행용 migration이 아니다. 8개 모두 기록 완료.
 
 ## 2. 저장소에 없는 서버 정의를 기록하는 방법 (읽기 전용)
 
@@ -130,3 +131,11 @@
 | v0.6.69 | 서버 변경 없음. 지난 여행(`past-trips.js`)은 기존 조회 함수 `travel_shared_action`(list), `travel_trip_completion`(list), `travel_group_action`(list), `travel_group_completion`(list)만 읽는다. 다시 시작·휴지통 이동은 기존 `travel_trip_completion`·`travel_group_completion`(reopen), `travel_collection_action`(move)을 기존 권한(여행장·모임장, 서버가 확인) 그대로 부른다. |
 
 | v0.6.71 | 서버 변경 없음. 가입 시 Supabase Auth `signUp` 메타데이터에 `travel_terms_version`, `travel_terms_agreed_at`을 추가하고, 기존 회원은 `auth.updateUser`로 본인 메타데이터에 같은 값을 저장한다(SQL·함수 변경 없음). 탈퇴는 기존 `travel-self-delete` 그대로. |
+| v0.6.72 | **운영 적용됨** (migration `personal_backup_v0672`). 개인 여행·세줄일기 서버 자동 백업: 표 `travel_shared.personal_backups`(owner, kind 'trips'·'diary', item, body jsonb, rev, saved_at, updated_at; 기본키 (owner, kind, item); RLS, 직접 권한 없음; auth.users 삭제 시 cascade) + 함수 `public.travel_personal_backup(input jsonb)`(status/get_trips/put_trips/get_diary/put_diary, 본인 기록만, authenticated만). 기존 표·함수·데이터·권한 변경 없음. 미적용이어도 앱은 기기 저장만 계속(오류 없음). 파일: `personal-backup.sql`, migration 이름 예 `personal_backup_v0672`. 로컬 PostgreSQL 16에서 권한·충돌(rev)·오래된 일기 덮어쓰기 방지·다른 회원 조회 차단·탈퇴 cascade 확인. |
+
+
+### v0.6.72 운영 검증
+- `personal_backup_v0672` 적용 성공. RLS true, authenticated 직접 SELECT false, anon EXECUTE false, authenticated EXECUTE true, FK confdeltype c. 신규 백업 행 0개(검증 시점).
+- `travel-self-delete`의 `/auth/v1/admin/users/{id}` DELETE 코드 확인. 실제 회원 삭제 테스트는 하지 않음.
+- 최초 저장 경쟁 조건을 계정별 advisory transaction lock으로 직렬화하고, 요청 expected_owner와 auth.uid 비교 및 클라이언트 중지 검사·일기 계정 고정 추가.
+- 기존 SQL 재적용 없음.
