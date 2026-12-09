@@ -16,3 +16,7 @@ index.html·shared.html·groups.html·sw.js(menu-guide.js), 버전 0.6.73, tests
 
 ## 미검증
 실기기(BETA-CHECKLIST.md 5·6절), iPhone 홈 화면 앱의 가장자리 뒤로 제스처와 앱 스와이프의 겹침.
+
+## 배포 전 공식 정보 보완 (2026-12-09 KST)
+- 괌·사이판 G-CNMI ETA, 미국 ESTA, 영국·호주 ETA 조건을 명확히 표시. 인도네시아 112 지역별 운영, 구급 118·119 안내. 짧고 중의적인 여행지 키워드는 단어 단위로 매칭.
+- 공식 근거: https://g-cnmi-eta.cbp.dhs.gov/ ; https://www.gov.uk/eta ; https://southkorea.embassy.gov.au/seol/ETA601.html ; https://www.indonesia.travel/id/en/general-information/staying-safe-in-indonesia ; https://www.0404.go.kr/ . 전체 국가의 실시간 입국 조건을 보장하지 않음.

@@ -166,7 +166,7 @@
     const text = String(name || '').trim(); if (!text) return null;
     const words = text.split(/[\s,·/()]+/); let best = null, size = 0;
     for (const [key, list] of Object.entries(D.destinations || {})) for (const word of list) {
-      const hit = word.length < 2 ? words.includes(word) : text.includes(word);
+      const hit = (word.length < 2 || word === '나라' || word === '니스' || word === '빈' || word === 'LA') ? words.some(part=>part.toUpperCase()===word.toUpperCase()) : text.includes(word);
       if (hit && word.length > size) { best = key; size = word.length; }
     }
     return best;
@@ -493,7 +493,7 @@
     if (Array.isArray(t.packList)) return t.packList.map((label) => [label, '']);
     const base = D.pack.base[t.kind === 'home' ? 'home' : 'abroad'].map((l) => [l, '']);
     const extra = Object.keys(t.who).filter((w) => t.who[w]).flatMap((w) => (D.pack[w] || []).map((l) => [l, w === '혼자 여행' ? '혼자' : w]));
-    const regional={japan:['일본 교통카드 준비'],vietnam:['모기 기피제'],thailand:['모기 기피제'],taiwan:['현지 교통카드 준비'],usa:['ESTA 승인 확인','팁용 소액 달러'],guam:['자외선 차단제','입국 서류(무비자·ESTA) 확인'],china:['알리페이·위챗페이 등록','지도·번역 앱 미리 설치'],hongkong:['G타입 어댑터'],singapore:['G타입 어댑터'],philippines:['모기 기피제'],indonesia:['모기 기피제'],europe:['소매치기 방지 가방'],uk:['G타입 어댑터','영국 ETA 승인 확인'],australia:['I타입 어댑터','호주 ETA 승인 확인','자외선 차단제']};
+    const regional={japan:['일본 교통카드 준비'],vietnam:['모기 기피제'],thailand:['모기 기피제'],taiwan:['현지 교통카드 준비'],usa:['ESTA 승인 확인','팁용 소액 달러'],guam:['자외선 차단제','입국 허가(G-CNMI ETA·ESTA·비자) 확인'],china:['알리페이·위챗페이 등록','지도·번역 앱 미리 설치'],hongkong:['G타입 어댑터'],singapore:['G타입 어댑터'],philippines:['모기 기피제'],indonesia:['모기 기피제'],europe:['소매치기 방지 가방'],uk:['G타입 어댑터','영국 ETA 승인 확인'],australia:['I타입 어댑터','호주 ETA 승인 확인','자외선 차단제']};
     const month=parseDate(t.start)?.getMonth();const seasonal=t.kind==='home'||countryKey(t)==='japan'? (month===11||month===0||month===1?['방한용품']:month>=5&&month<=7?['자외선 차단제']:[]):[];
     const list=base.concat(extra,(regional[countryKey(t)]||[]).map(l=>[l,'여행지']),seasonal.map(l=>[l,'계절']),(t.packExtra||[]).map(l=>[l,'직접 추가']));return list.filter(([l],i)=>list.findIndex(([x])=>x===l)===i);
   }
