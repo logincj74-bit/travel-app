@@ -15,6 +15,7 @@ jobs:
         with:
           node-version: '22'
       - run: node tests/release-0.6.13.mjs
+      - run: node tests/password-edge.test.mjs
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -26,3 +27,27 @@ jobs:
       - run: npm install --no-save --no-package-lock playwright@1.63.0
       - run: npx playwright install --with-deps chromium
       - run: node tests/browser-checks.cjs
+      - run: node tests/password-checks.cjs
+  sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: psql -h localhost -U postgres -c 'create database pr'
+      - run: psql -h localhost -U postgres -d pr -v ON_ERROR_STOP=1 -f tests/sql/password-recovery-mock.sql
+      - run: psql -h localhost -U postgres -d pr -v ON_ERROR_STOP=1 -f db-drafts/password-recovery.sql
+      - run: npm install --no-save --no-package-lock pg@8
+      - run: node tests/sql/password-recovery.test.cjs
+        env:
+          PGURL: postgres://postgres@localhost:5432/pr

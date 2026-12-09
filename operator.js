@@ -47,6 +47,7 @@
         '<label><span><input type="checkbox" name="create" style="width:auto;min-height:0"> 공유 여행 만들기</span></label>' +
         '<label><span><input type="checkbox" name="stats" style="width:auto;min-height:0"> 운영 통계 보기</span></label>' +
         '<button type="submit">권한 저장</button></form></section>');
+      window.mountPasswordAdmin?.(panel, app);
     } else if (access.setup) {
       panel.innerHTML = '<section><h2>운영자 등록</h2><p>운영자 권한을 받을 계정으로 로그인했는지 확인해 주세요. 등록 코드는 15분 동안 한 번만 사용할 수 있어요.</p>' +
         '<form data-action="pair"><button type="submit">등록 코드 만들기</button></form>' +
