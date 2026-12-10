@@ -67,7 +67,7 @@
   }
 
   async function rpc(action, fields = {}) {
-    const trashActions=['item-trash','expense-trash','claim-trash','restore','purge','trash-list'];
+    const trashActions=['item-trash','expense-trash','claim-trash','line-trash','restore','purge','trash-list'];
     const {data,error} = await app.rpc(trashActions.includes(action)?'travel_record_trash':'travel_shared_action', {input:{action:action==='trash-list'?'list':action,trip:active,...fields}});
     if (error) throw error;
     return data;
@@ -287,7 +287,7 @@
       section('함께 쓰는 세줄일기',byDay + '<article>' +
         '<div class="diary-photo" data-diary-photo-box>' + diaryPhotoMarkup(safePhoto) + '</div>' +
         lines + '</article>' +
-        (ownLine || view.lines.length < 3 ? form('line',field('내 한 줄',input('line',ownLine?.line,'text','maxlength="120" required')) + button('한 줄 저장')) : '<p>오늘의 세 줄이 모두 채워졌어요.</p>'),'view-diary');
+        (ownLine || view.lines.length < 3 ? form('line',field('내 한 줄',input('line',ownLine?.line,'text','maxlength="120" required')) + button('한 줄 저장')) + (ownLine ? form('line-trash', input('expected_line', ownLine.line, 'hidden') + '<button type="submit" class="btn line">내 한 줄 삭제</button>') : '') : '<p>오늘의 세 줄이 모두 채워졌어요.</p>'),'view-diary');
     bindCover();
     bindDiaryPhoto();
     participantSignature=participantMarkup(view);
@@ -579,8 +579,8 @@
       }
       if (action === 'join') fields.token = inviteToken;
       if (action === 'edit') fields.done = fields.done === 'on';
-      if (action === 'line' || action === 'photo') fields.day = day;
-      if (['expense-trash','item-trash','claim-trash'].includes(action) && !confirm('이 기록을 휴지통으로 이동할까요?')) return;
+      if (action === 'line' || action === 'line-trash' || action === 'photo') fields.day = day;
+      if (['expense-trash','item-trash','claim-trash','line-trash'].includes(action) && !confirm('이 기록을 휴지통으로 이동할까요?')) return;
       if (action === 'expense-claim' && !confirm('이 회원에게 정산 내역을 청구할까요?')) return;
       if (action === 'expense-claim' || (action === 'expense-save' && !fields.id)) {
         const key = JSON.stringify(fields);
@@ -617,7 +617,7 @@
       }
       unsaved = false;
       await refresh(true);
-      say('저장했어요.');
+      say(action === 'line-trash' ? '내 한 줄을 공동 기록 휴지통으로 옮겼어요.' : '저장했어요.');
     } catch (error) {
       say(error.code === '40001' ? '다른 사람이 먼저 수정했어요. 최신 항목을 불러온 뒤 다시 수정해 주세요.' :
         action === 'join' ? '사용했거나 만료된 링크예요. 여행장에게 새 초대 링크를 요청해 주세요.' :
