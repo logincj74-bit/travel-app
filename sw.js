@@ -1,10 +1,10 @@
 // 오프라인에서도 열리도록 앱 파일을 저장해 둬요.
 // 앱 파일을 고쳐서 다시 올릴 때는 VERSION 숫자를 하나 올리세요.
 const VERSION = 'v0.6.81';
-const CACHE = 'travel-' + VERSION;
+const CACHE = 'travel-' + VERSION + '-invite1';
 const FILES = [
   'menu-swipe.js?v=0.6.81', 'travel-history.js?v=0.6.81', 'account-swipe.js?v=0.6.81', 'past-trips.js?v=0.6.81', 'personal-sync.js?v=0.6.81', 'menu-guide.js?v=0.6.81', 'domain-move.js?v=0.6.81',
-  'invite-copy.js?v=0.6.81', 'member-invite.js?v=0.6.81', 'bulk-invite.js?v=0.6.81',
+  'invite-copy.js?v=0.6.81', 'member-invite.js?v=0.6.81', 'bulk-invite.js?v=0.6.81&fix=1',
   'diary-camera.jpg?v=0.6.81',
   'journey-icons.svg?v=0.6.81', 'journey-scene.svg',
   'welcome-brand.svg?v=0.6.81',
