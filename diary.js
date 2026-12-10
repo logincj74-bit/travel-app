@@ -75,7 +75,16 @@ window.createDiary = function createDiary({ esc, notify, icon, accountId, onSave
     const connection = await db();
     return new Promise((resolve, reject) => {
       const tx = connection.transaction('entries', 'readwrite');
-      tx.objectStore('entries').put(entry);
+      const store=tx.objectStore('entries');
+      const request=store.get(entry.date);
+      request.onsuccess=()=>{
+        const old=request.result, before=old?.diaryGeneration||0, after=entry.diaryGeneration||0;
+        if (old && (before>after || (before===after && old.diaryState && old.diaryState!=='active'
+            && (entry.diaryState||'active')==='active' && !(old.diaryState==='purged' && entry.diaryRecreate)))) {
+          tx.abort(); return;
+        }
+        store.put(entry);
+      };
       tx.oncomplete = resolve;
       tx.onabort = () => reject(tx.error);
     });
@@ -110,8 +119,9 @@ window.createDiary = function createDiary({ esc, notify, icon, accountId, onSave
   }
 
   function deletedMarkup() {
-    if (tombstone.diaryState === 'trash') return '<p class="card">이 날짜의 일기는 휴지통에 있어요. 복원한 뒤 수정할 수 있어요.</p><button class="btn line" data-diary="toggle-trash">휴지통 보기</button>';
-    return '<p class="card">이 날짜의 이전 일기는 삭제되었어요.</p><button class="btn line" data-diary="recreate">새 일기 작성</button>';
+    const choose=`<label class="field">다른 날짜<input class="input" type="date" name="date" min="1900-01-01" max="${dateKey()}" value="${selected}"></label>`;
+    if (tombstone.diaryState === 'trash') return '<p class="card">이 날짜의 일기는 휴지통에 있어요. 복원한 뒤 수정할 수 있어요.</p><button class="btn line" data-diary="toggle-trash">휴지통 보기</button>'+choose;
+    return '<p class="card">이 날짜의 이전 일기는 삭제되었어요.</p><button class="btn line" data-diary="recreate">새 일기 작성</button>'+choose;
   }
   function trashMarkup() {
     if (!trash.length) return '<p class="card">휴지통이 비어 있어요.</p>';
@@ -181,6 +191,7 @@ window.createDiary = function createDiary({ esc, notify, icon, accountId, onSave
 
   function editor(draft) {
     return `<form class="diary-form col">
+      ${draft.conflict?'<p class="card" role="alert">다른 기기에서 이 일기를 변경했어요. 아래 작성 중인 글을 복사한 뒤 취소하여 최신 기록을 확인해 주세요. 덮어쓰지 않도록 저장을 막았어요.</p>':''}
       <div class="diary-photo-box">${draft.photo ? imageMarkup(draft.photo, 'diary-photo') : '<p class="diary-photo-prompt"><img class="diary-camera-photo" src="diary-camera.jpg?v=0.6.83" width="96" height="96" alt="이청의 카메라"><span>오늘을 기억할 사진 한 장</span></p>'}</div>
       ${draft.photo ? `<button class="btn line diary-remove-photo" type="button" data-diary="remove-photo" ${draft.busy ? 'disabled' : ''}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/></svg>사진 삭제</button>` : ''}
       <div class="grid2">
@@ -201,9 +212,9 @@ window.createDiary = function createDiary({ esc, notify, icon, accountId, onSave
           </div>
         </div>
       </div>
-      <div class="${saved ? 'grid2' : ''}">
-        ${saved ? `<button class="btn ghost" type="button" data-diary="cancel" ${draft.busy ? 'disabled' : ''}>취소</button>` : ''}
-        <button class="btn primary" type="submit" ${draft.busy ? 'disabled' : ''}>${draft.saving ? '저장 중…' : draft.busy ? '사진 준비 중…' : '일기 저장'}</button>
+      <div class="${saved || tombstone || draft.conflict ? 'grid2' : ''}">
+        ${saved || tombstone || draft.conflict ? `<button class="btn ghost" type="button" data-diary="cancel" ${draft.busy ? 'disabled' : ''}>취소</button>` : ''}
+        <button class="btn primary" type="submit" ${draft.busy || draft.conflict ? 'disabled' : ''}>${draft.saving ? '저장 중…' : draft.busy ? '사진 준비 중…' : '일기 저장'}</button>
       </div>
     </form>`;
   }
@@ -302,7 +313,7 @@ window.createDiary = function createDiary({ esc, notify, icon, accountId, onSave
           savedPhoto: saved.photo, photoPath: saved.photoPath, photoSha256: saved.photoSha256, diaryGeneration:saved.diaryGeneration, diaryRev:saved.diaryRev });
         show();
       }
-      if (action === 'cancel') { drafts.delete(selected); releasePreview(); show(); }
+      if (action === 'cancel') { drafts.delete(selected); releasePreview(); void openDate(selected); }
     });
     view.addEventListener('input', ({ target: input }) => {
       const draft = drafts.get(selected);
@@ -334,7 +345,7 @@ window.createDiary = function createDiary({ esc, notify, icon, accountId, onSave
       event.preventDefault();
       const date = selected;
       const draft = drafts.get(date);
-      if (!draft || draft.busy) return;
+      if (!draft || draft.busy || draft.conflict || lifecycleBusy) return;
       if (!draft.photo) { if (!lifecycleReady?.() || (saved?.photo && !draft.diaryRecreate)) { notify('사진을 한 장 담아 주세요. 기존 사진만 지우려면 일기 화면의 사진 삭제를 이용해 주세요.'); return; } }
       const lines = draft.lines.map(line => line.trim());
       if (!lines.some(Boolean)) { notify('오늘의 이야기를 한 줄 이상 적어 주세요'); return; }
@@ -376,7 +387,18 @@ window.createDiary = function createDiary({ esc, notify, icon, accountId, onSave
     if (!target?.isConnected) return;
     const draft = drafts.get(selected);
     if (draft && (draft.busy || draft.photo || draft.lines.some(line => line.trim()))) {
-      records(selected).then(result => { entries = result.keys.sort().reverse(); trash=result.trash; show(); }).catch(() => {});
+      const date=selected;
+      records(date).then(result => {
+        if (date!==selected) return;
+        entries=result.keys.sort().reverse(); trash=result.trash;
+        const latest=result.entry;
+        if (latest && (latest.diaryGeneration||0) > (draft.diaryGeneration||0)) {
+          draft.conflict=true; draft.photo=null; releasePreview();
+          saved=latest.diaryState==='active'?latest:null;
+          tombstone=saved?null:latest;
+        }
+        show();
+      }).catch(() => {});
       return;
     }
     if (draft) drafts.delete(selected);
