@@ -142,6 +142,7 @@
 | v0.6.78 | **작성만 함, 운영 미적용**. 비밀번호 복구 요청 → 운영자 푸시 → 요청에서 바로 발급 → 완료 기록. 같은 `password-recovery.sql`에 추가(새 표 2개 `password_recovery_requests`·`recovery_alert_devices`, 열 1개 `password_recovery_codes.password_set_at`, 내부 함수 `travel_shared.recovery_phone`, 두 함수 교체). v0.6.77을 이미 적용했어도 파일 전체를 다시 실행하면 된다. Edge Function `travel-password` 재배포 + 비밀 값 `VAPID_PUBLIC_KEY`·`VAPID_PRIVATE_KEY`(기존 `push_settings.public_key`와 짝). WORK-HANDOFF-0.6.78.md |
 | v0.6.79 | **작성만 함, 운영 미적용**. 공동 일기 대표 사진 삭제·권한 상태. 새 함수 `public.travel_diary_photo(jsonb)` 1개(`diary-photo.sql`), 기존 표·함수 변경 없음. 함수가 없으면 앱은 삭제 버튼만 숨김. WORK-HANDOFF-0.6.79.md |
 | v0.6.80 | **작성만 함, 운영 미적용**. 복구 요청 알림 키 연결. 새 함수 `public.travel_recovery_push_settings()` 1개(`recovery-push-keys.sql`, service_role 전용, 읽기만). push_settings·push_devices 변경 없음, 새 키 쌍 없음. Edge Function `travel-password` 재배포(Secrets 불필요). WORK-HANDOFF-0.6.80.md |
+| v0.6.81 | 코드상 서버 변경 없음. **운영 Auth 설정(2026-12-10, ChatGPT·이청)**: Custom SMTP를 Resend(`smtp.resend.com:465`, 발신 `noreply@mail.icheong.com`)로, Redirect URLs에 `…/account.html**`, Reset password 템플릿을 `supabase/templates/reset-password.html`로. Gmail SMTP는 535로 중단. 상세 `supabase/templates/README.md` |
 
 
 ### v0.6.72 운영 검증
