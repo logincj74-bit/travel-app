@@ -135,10 +135,23 @@
   const manager = window.createCollectionManager({ kind:'group', content, say, refresh: () => refreshList(true) });
 
   let groupCoverKey='';
+  // v0.6.82 길동무 화면 대표 사진: 서버 Storage(본인만)에 있으면 그 사진(다른 기기에서도 같음), 없으면 이 기기에 있던 기존 사진.
+  const photoStore=window.travelPhotoStore;
+  let groupCoverId='', groupCoverPath=null, groupCoverUrl='', groupCoverReady=null;
+  async function loadGroupCover(){
+    if(!photoStore||!groupCoverId)return;
+    try{
+      const data=await photoStore.rpc(api,{action:'me-get'});
+      groupCoverPath=data?.group_cover?.path||null;
+      groupCoverUrl=groupCoverPath?await photoStore.url(api,'personal-photos',groupCoverPath):'';
+      groupCoverReady=true;
+    }catch(error){if(error?.code==='not_ready')groupCoverReady=false;}
+  }
   function groupCoverMarkup(photo){
-    const safe=/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo||'')?photo:'';
-    return (safe?'<img class="trip-cover-image" src="'+safe+'" alt="내 모임 대표 사진">':'')+
-      '<div class="trip-cover-controls"><button type="button" data-group-cover="camera">사진 촬영</button><button type="button" data-group-cover="library">'+(safe?'사진 변경':'사진 첨부')+'</button>'+(safe?'<button type="button" data-group-cover="delete">사진 삭제</button>':'')+'<button type="button" data-group-cover="files">파일에서 첨부</button></div><input hidden type="file" accept="image/*" capture="environment" data-group-cover-input="camera"><input hidden type="file" accept="image/*" data-group-cover-input="library"><input hidden type="file" data-group-cover-input="files">';
+    const safe=groupCoverPath?groupCoverUrl:/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo||'')?photo:'';
+    const has=!!(groupCoverPath||safe);
+    return (safe?'<img class="trip-cover-image" src="'+escape(safe)+'" alt="내 모임 대표 사진">':'')+
+      '<div class="trip-cover-controls"><button type="button" data-group-cover="camera">사진 촬영</button><button type="button" data-group-cover="library">'+(has?'사진 변경':'사진 첨부')+'</button>'+(has?'<button type="button" data-group-cover="delete">사진 삭제</button>':'')+'<button type="button" data-group-cover="files">파일에서 첨부</button></div><input hidden type="file" accept="image/*" capture="environment" data-group-cover-input="camera"><input hidden type="file" accept="image/*" data-group-cover-input="library"><input hidden type="file" data-group-cover-input="files">';
   }
   function readGroupCover(){
     try{return groupCoverKey?localStorage.getItem(groupCoverKey)||'':'';}catch{return '';}
@@ -164,7 +177,14 @@
     const update=async(file,remove=false)=>{
       if(working)return;working=true;hero.querySelectorAll('button').forEach(b=>b.disabled=true);notice.textContent='처리 중…';
       try{
-        if(remove)localStorage.removeItem(groupCoverKey);
+        if(groupCoverReady&&photoStore){
+          // Storage에 올리고 경로 기록까지 성공해야 바뀐다. 성공하면 이 기기의 예전 사본은 지운다(서버 사진이 우선).
+          if(remove)await photoStore.rpc(api,{action:'me-delete',kind:'group-cover'});
+          else{const path=await photoStore.upload(api,'personal-photos',groupCoverId+'/group-cover',await encodeGroupCover(file));await photoStore.rpc(api,{action:'me-set',kind:'group-cover',path});}
+          try{localStorage.removeItem(groupCoverKey);}catch{}
+          await loadGroupCover();
+        }
+        else if(remove)localStorage.removeItem(groupCoverKey);
         else localStorage.setItem(groupCoverKey,await encodeGroupCover(file));
         hero.querySelectorAll('.trip-cover-image,.trip-cover-controls,[data-group-cover-input]').forEach(n=>n.remove());
         hero.insertAdjacentHTML('beforeend',groupCoverMarkup(readGroupCover()));
@@ -797,8 +817,12 @@
     } else {
       if (params.has('trash')) { await manager.showTrash(); return; }
       groupCoverKey='travel-my-groups-cover:'+data.user.id;
+      groupCoverId=data.user.id;
       showList();
       bindGroupCover();
+      // 서버 사진은 목록을 먼저 보여 준 뒤 불러와 그 부분만 바꾼다(느린 연결에서도 화면이 늦지 않게)
+      void loadGroupCover().then(()=>{const hero=content.querySelector('#my-groups-cover');if(!hero||!groupCoverPath||hero.querySelector('button[disabled]'))return;
+        hero.querySelectorAll('.trip-cover-image,.trip-cover-controls,[data-group-cover-input]').forEach(n=>n.remove());hero.insertAdjacentHTML('beforeend',groupCoverMarkup(readGroupCover()));});
       notifications.attach();
       void notifications.prepare().catch(() => {});
       if (params.has('alerts')) document.querySelector('#group-alert-settings').open = true;

@@ -43,23 +43,25 @@
 - **완료 조건**: 모든 항목에 결과가 기록됨. "실패"는 0이거나, 고칠 수 없는 이유가 적혀 있음
 - 서버 변경: 없음
 
-## 작업 B. 이메일 비밀번호 재설정 운영 확인 (v0.6.81과 병행, 서버 설정만)
-1. (ChatGPT) Supabase Auth
-   - Redirect URLs에 `https://logincj74-bit.github.io/travel-app/account.html**`
-   - Reset Password 템플릿 링크를 `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=recovery`로
-2. Custom SMTP: **Gmail로 결정(2026-12-10, 이청)**
-   - (이청) 보낼 Gmail 계정에 2단계 인증을 켜고 **앱 비밀번호** 발급. 앱 비밀번호는 채팅·저장소에 쓰지 않고 Supabase 화면에만 입력
-   - (ChatGPT) Supabase › Authentication › SMTP Settings: 호스트 `smtp.gmail.com`, 포트 465(SSL) 또는 587(TLS), 사용자 = Gmail 주소, 비밀번호 = 앱 비밀번호, 보내는 사람 이름 `이청 Trip`
-   - 참고: 개인 Gmail은 하루 발송 한도가 있음(약 500통). 베타 규모에는 충분. 받는 사람에게는 보낸 주소가 그 Gmail 주소로 보임
-3. (이청) 테스트 계정으로 메일 수신 → 링크를 다른 브라우저·홈 화면 앱에서 열기 → 새 비밀번호 → 로그인
-4. 스팸함 여부와 발송 한도 기록
-- **완료 조건**: 아이폰·안드로이드에서 각 1회 성공. 실패하면 "운영자 요청" 방식만 안내하도록 이메일 탭 문구 조정(Claude)
-- 코드 변경: 결과에 따라 안내 문구만
+## 작업 B. 이메일 비밀번호 재설정 운영 확인 — **운영 설정 완료(2026-12-10), 기기별 확인 일부 남음**
+- 발송: **Resend**(`noreply@mail.icheong.com`, 도메인 `mail.icheong.com` 인증 완료) → Supabase Custom SMTP(`smtp.resend.com:465`, 사용자 `resend`, 비밀번호 = Resend API Key·저장소 기록 금지)
+- 메일 템플릿: `supabase/templates/reset-password.html`(브랜드 한글 메일, token_hash 링크). 설정 전체는 `supabase/templates/README.md`
+- Redirect URLs: `…/travel-app/account.html`, `…/travel-app/account.html**`
+- Gmail SMTP는 시도 후 중단(Host 오타 수정 뒤에도 `535 BadCredentials` 반복) — 이력은 `supabase/templates/README.md`
+- 확인 결과
+  - [x] 2026-12-10 **아이패드 Safari**: 요청 → 네이버 메일 수신(브랜드 메일) → 링크 → 새 비밀번호 → 새 비밀번호 로그인 → 마이·프로필 정상. 서버 로그 `/recover` 200
+  - [ ] 아이폰 Safari / 아이폰 홈 화면 앱
+  - [ ] 안드로이드 Chrome / 안드로이드 홈 화면 앱
+  - [ ] 재설정 뒤 다른 기기의 기존 로그인이 끝나는지
+  - [ ] 같은 링크 다시 열기 → 거부 / 만료 링크(1시간 뒤) → "링크를 열 수 없어요" 안내
+  - [ ] 다른 메일 서비스(Gmail, Daum 등) 수신·스팸함 여부, Resend 발송량 한도
+- **완료 조건**: 위 미확인 항목까지 확인(이 기기 점검 화면의 "이메일 비밀번호 재설정" 항목 활용)
+- 코드 변경: 없음(현재 앱 코드와 템플릿 링크 호환 확인됨)
 
 ## 작업 C. 사진 저장소 이전 — DB base64 → Supabase Storage (v0.6.82 ~ v0.6.83)
 **목적**: DB 용량과 화면 속도 문제를 사용자가 늘기 전에 해결한다.
 
-### C-1. 새 사진은 Storage에 (v0.6.82)
+### C-1. 새 사진은 Storage에 (v0.6.82) — **개발 완료(PR, 운영 미적용)**. 경로는 덮어쓰기 방지를 위해 `…/{uuid}.jpg`(일기는 `trip/{trip}/diary/{날짜}/{uuid}.jpg`)로 확정. 개인 세줄일기 사진은 백업과 묶여 있어 C-2(v0.6.83)로
 1. 버킷(ChatGPT 적용, SQL 초안은 Claude)
    - `trip-photos` (비공개): `trip/{trip_id}/cover.jpg`, `trip/{trip_id}/diary/{YYYY-MM-DD}.jpg`
    - `personal-photos` (비공개): `{user_id}/diary/{YYYY-MM-DD}.jpg`, `{user_id}/profile.jpg`, `{user_id}/group-cover.jpg`
@@ -116,7 +118,7 @@
 ## 버전 순서
 | 버전 | 내용 | 서버 변경 |
 |---|---|---|
-| v0.6.81 | A 실기기 점검표 + 점검 중 발견한 오류 수정, B 이메일 확인 | Auth·SMTP 설정 |
+| v0.6.81 | A 이 기기 점검 화면(배포 완료), B 이메일(Resend 운영 설정 완료, 아이패드 확인) | Auth·SMTP 설정 완료 |
 | v0.6.82 | C-1 새 사진 Storage 저장 | 버킷·정책·열 추가 |
 | v0.6.83 | C-2 기존 사진 이전(원본 유지) | 이전 함수 |
 | v0.6.84 | D 백업·복원 검증과 표시 | 필요 시 백업 함수 보완 |
@@ -126,7 +128,7 @@
 ## v0.7.0 완료 판정 (베타 시작 조건)
 - [ ] 실기기 점검표 모든 항목 결과 기록, 실패 0
 - [ ] 운영자 휴대폰에서 복구 요청·완료 알림 실제 수신
-- [ ] 이메일 재설정 성공(또는 공식적으로 운영자 요청만 사용으로 결정)
+- [ ] 이메일 재설정: 아이패드 Safari 성공(2026-12-10). 아이폰·안드로이드·세션 종료·링크 재사용/만료 확인 남음
 - [ ] 새 사진 DB base64 0건, 기존 사진 이전 완료(원본 보존 중)
 - [ ] 새 기기 복원 실기기 성공
 - [ ] 테스트 계정 탈퇴 후 잔여 데이터 0

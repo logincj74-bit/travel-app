@@ -82,7 +82,7 @@ const user = { id: UID, aud: 'authenticated', role: 'authenticated', email: 'tes
     ok('summary counts', (await p.locator('.device-check-summary').innerText()).includes('직접 확인: 5 / 12') && (await p.locator('.device-check-summary').innerText()).includes('안 됨 1개'));
     await p.locator('[data-run="report"]').click(); await p.waitForTimeout(300);
     const rep = await p.evaluate(() => navigator.clipboard.readText());
-    ok('report copied: device, auto results, manual results, note', rep.startsWith('[이청 Trip 기기 점검] v0.6.81') && rep.includes('기기: Android') && rep.includes('✓ 됐어요 · 알림 보이기') && rep.includes('✕ 안 돼요 · 문자 앱 열기') && rep.includes('□ 안 함 · 공유하기') && rep.includes('메모: 알림이 조금 늦어요'), rep.slice(0, 300));
+    ok('report copied: device, auto results, manual results, note', rep.startsWith('[이청 Trip 기기 점검] v'+fs.readFileSync(path.join(R,'sw.js'),'utf8').match(/VERSION = 'v([0-9.]+)'/)[1]+' ') && rep.includes('기기: Android') && rep.includes('✓ 됐어요 · 알림 보이기') && rep.includes('✕ 안 돼요 · 문자 앱 열기') && rep.includes('□ 안 함 · 공유하기') && rep.includes('메모: 알림이 조금 늦어요'), rep.slice(0, 300));
     ok('report has no personal info', !rep.includes('@') && !rep.includes(UID));
     await p.locator('[data-run="reset"]').click(); await p.waitForTimeout(800);
     ok('reset asks first and clears', p.dialogs.some(d => d.includes('처음부터')) && await p.locator('.device-check-manual > li[data-state="pass"]').count() === 0 && await p.locator('[data-note]').inputValue() === '');

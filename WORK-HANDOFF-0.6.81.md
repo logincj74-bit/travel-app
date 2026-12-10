@@ -1,6 +1,6 @@
 # WORK-HANDOFF 0.6.81 — 이 기기 점검 화면 (v0.7 작업 A)
 
-- 기준: main 65ec0c8 (v0.6.80) + `PLAN-v0.7.md`(v0.7 명세서, Gmail SMTP 결정 반영) / 브랜치 `premium-v0.6.81` / PR #65 https://github.com/logincj74-bit/travel-app/pull/65
+- 기준: main 65ec0c8 (v0.6.80) + `PLAN-v0.7.md`(v0.7 명세서. 이메일 발송은 처음 Gmail SMTP로 정했다가 운영 작업 중 Resend로 바뀜 — 6절) / 브랜치 `premium-v0.6.81` / PR #65 https://github.com/logincj74-bit/travel-app/pull/65
 - **운영 서버 변경 없음.** SQL·Edge Function·Auth 변경 없음.
 
 ## 1. 왜
@@ -12,7 +12,7 @@
   - 직접 확인 12개: 사진 촬영·보관함(사진을 읽으면 자동 "됐어요", 저장 안 함), 알림 보이기(서비스 워커가 기기 알림 표시), 문자 앱 열기(받는 사람 없이 문구만), 공유, 복사, 날짜 고르기, 스와이프·뒤로가기, 인터넷 없이 열기, 모임 알림, 운영자 복구 요청 알림, 이메일 재설정 — 각각 "됐어요 / 안 돼요 / 건너뛰기"
   - 결과·메모는 **그 기기 localStorage에만**(서버 전송 없음). "결과 복사"·"결과 공유"로 전달. 결과에 이름·전화번호·이메일·회원 번호 없음
 - `app.js` 마이 메뉴 링크, `travel-history.js` 앱 안 이동 목록, `sw.js` 캐시, `account.css` 스타일(라이트·다크), 버전 0.6.81
-- `PLAN-v0.7.md`: v0.7 명세서(작업 A~F), 이메일은 Gmail SMTP로 결정
+- `PLAN-v0.7.md`: v0.7 명세서(작업 A~F). 이메일 발송은 당시 Gmail SMTP로 정했으나 이후 Resend로 바뀜(6절)
 - 검사: 새 `tests/device-check-checks.cjs`, release 정적 검사, CI browser 작업에 추가
 
 ## 3. 자동 검사 (로컬)
@@ -30,21 +30,15 @@
 4. 맨 아래 **결과 복사** → Claude 대화창에 붙여 넣기
 5. 안드로이드 휴대폰이 있으면 같은 방법으로 한 번 더
 
-## 6. Gmail 메일 설정 (이메일 비밀번호 재설정용) — 이청님 1가지 + ChatGPT 1가지
-- **이청님**: 보낼 Gmail에서 앱 비밀번호 16자리 만들기
-  1. 휴대폰이나 PC에서 myaccount.google.com 접속 → 보안
-  2. "2단계 인증"이 꺼져 있으면 켜기(문자 인증)
-  3. 검색창에 "앱 비밀번호" 검색 → 앱 이름에 `이청 Trip` 입력 → 만들기 → 16자리가 나옴
-  4. 이 16자리는 **채팅에 붙여 넣지 말고**, Supabase 설정 화면(아래)에만 입력. 화면을 닫으면 다시 볼 수 없으니 바로 입력
-- **ChatGPT(또는 Supabase 화면을 함께 보며 이청님)**: Supabase › Authentication › Emails › SMTP Settings → Enable custom SMTP
-  - Sender email: 그 Gmail 주소 / Sender name: `이청 Trip`
-  - Host: `smtp.gmail.com` / Port: `465` / Username: 그 Gmail 주소 / Password: 앱 비밀번호 16자리
-  - 저장 후 Redirect URLs·Reset Password 템플릿은 WORK-HANDOFF-0.6.77.md 3절 그대로
-- 확인: 점검 화면의 "이메일 비밀번호 재설정" 항목
+## 6. 배포 후 운영 작업 결과 (2026-12-10, ChatGPT·이청)
+- PR #65 병합: main `f72cbf961c6405b7abc714bc1aa675269d6185e6`. 병합 후 자동 검사 #291(id 48454428068) success, Pages 배포 #99(id 48454426426) success, 운영 sw VERSION v0.6.81 확인
+- 이메일 발송: Gmail SMTP를 시도했으나 `535 BadCredentials`로 실패 → **Resend로 전환**(`noreply@mail.icheong.com`, 도메인 `mail.icheong.com` 인증). Supabase Custom SMTP `smtp.resend.com:465`. 설정·템플릿·DNS·이력: `supabase/templates/README.md`, 템플릿 원본 `supabase/templates/reset-password.html`
+- 실기기: 아이패드 Safari에서 이메일 재설정 전체 흐름 성공(13:53:11 KST `/recover` 200 → 네이버 메일 → 새 비밀번호 로그인)
+- (기록) 이 절에 있던 Gmail 앱 비밀번호 안내는 사용하지 않게 되어 삭제했다. 시도 이력은 위 README에 있다
 
 ## 7. 미검증
 - 이 화면 자체를 실제 아이폰·안드로이드에서 열어 본 적 없음(에뮬레이션만). 특히 아이폰 Safari의 날짜 칸 측정값, 문자 앱 열기, 공유 화면
-- Gmail SMTP 실제 발송(설정 전)
+- 이메일 재설정: 아이폰·안드로이드·홈 화면 앱, 다른 기기 로그인 종료, 링크 재사용·만료 처리, 다른 메일 서비스 전달률 — 미확인(아이패드 Safari만 성공)
 
 ## 8. 롤백
 병합 커밋 revert(서버·데이터 영향 없음). 기기에 남은 점검 결과는 `travel-device-check-v1` 한 항목뿐이며 앱 동작에 영향 없음.
