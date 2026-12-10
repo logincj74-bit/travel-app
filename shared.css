@@ -80,3 +80,13 @@
 .shared-screen input[type=date],.shared-screen input[type=time]{display:block;width:100%;min-width:0;max-width:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none;min-height:44px;text-align:left}
 .shared-screen input[type=date]::-webkit-date-and-time-value,.shared-screen input[type=time]::-webkit-date-and-time-value{min-width:0;text-align:left}
 .shared-screen dialog input[type=date],.shared-screen dialog input[type=time]{max-width:100%}
+
+/* Shared trip feature cards — same layout for every participant. */
+.shared-screen .trip-feature-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.shared-screen .trip-feature-card.btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:94px;padding:12px 5px;line-height:1.35;text-align:center;font-size:clamp(.82rem,3.4vw,1rem);white-space:normal}
+.shared-screen .trip-feature-card svg,.shared-screen .trip-manage-card svg{flex-shrink:0}
+.shared-screen .trip-feature-card.primary{border:2px solid var(--accent);background:var(--card);color:var(--text,inherit)}
+.shared-screen .trip-manage-card.btn{display:flex;align-items:center;gap:12px;text-align:left;padding:13px;min-width:0}
+.shared-screen .trip-manage-card span:nth-child(2){flex:1;min-width:0;display:grid;gap:4px}
+.shared-screen .trip-manage-card small{font-size:.78rem;color:inherit;font-weight:400}
+.shared-screen #view-manage{scroll-margin-top:12px}
