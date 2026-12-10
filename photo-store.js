@@ -1,4 +1,5 @@
-// v0.6.82 사진 저장소(Supabase Storage) 도우미 — 함께 여행·길동무 여행 사진, 프로필, 길동무 화면 대표 사진이 같이 쓴다.
+// v0.6.82 사진 저장소(Supabase Storage) 도우미 — 함께 여행·길동무 여행 사진, 프로필, 길동무 화면 대표 사진,
+// v0.6.83부터 개인 세줄일기 사진(personal-sync.js)이 같이 쓴다.
 // - 올릴 때마다 새 파일 이름(폴더/{uuid}.jpg). 같은 경로를 덮어쓰지 않는다.
 // - 보기: 서명된 주소(1시간)를 경로별로 기억해 두었다가 다시 쓴다(경로가 바뀔 때만 새로 받음 → 불필요한 재조회 없음).
 // - 서버 준비 전(travel_photo 함수 없음)이면 ready=false → 화면은 기존 방식(base64)으로 동작한다.
@@ -8,6 +9,7 @@
   const REUSE = (TTL - 300) * 1000; // 만료 5분 전까지 다시 쓴다
   const cache = new Map();        // bucket|path → { url, until }
   const MISSING = new Set(['PGRST202', '42883']);
+  const MAX = 1048576;            // 버킷 한도(1MiB). 운영자 승인 없이 바꾸지 않는다
 
   const newId = () => (crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c =>
     (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)));
@@ -29,9 +31,10 @@
   }
 
   // 올리기: 성공하면 경로를 돌려준다. 실패하면 아무것도 바뀌지 않는다(code: too_large · forbidden · upload_failed).
-  async function upload(client, bucket, folder, dataUrl) {
-    const blob = toBlob(dataUrl);
-    if (blob.size > 1048576) throw Object.assign(new Error('too large'), { code: 'too_large' });
+  async function upload(client, bucket, folder, dataUrl) { return uploadBlob(client, bucket, folder, toBlob(dataUrl)); }
+  // v0.6.83: 이미 JPEG Blob인 사진(세줄일기)은 다시 압축하지 않고 그대로 올린다.
+  async function uploadBlob(client, bucket, folder, blob) {
+    if (blob.size > MAX) throw Object.assign(new Error('too large'), { code: 'too_large' });
     const path = folder + '/' + newId() + '.jpg';
     const { error } = await client.storage.from(bucket).upload(path, blob, { contentType: 'image/jpeg', upsert: false, cacheControl: '31536000' });
     if (error) {
@@ -70,5 +73,21 @@
     return await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => reject(r.error); r.readAsDataURL(blob); });
   }
 
-  window.travelPhotoStore = { rpc, upload, urls, url, dataUrl, newId, _cache: cache };
+  // v0.6.83: 파일 그대로 받기(해시 확인용). 실패하면 null
+  async function download(client, bucket, path) {
+    const src = await url(client, bucket, path);
+    if (!src) return null;
+    const res = await fetch(src, { cache: 'no-store' });
+    if (!res.ok) { cache.delete(bucket + '|' + path); return null; }
+    const blob = await res.blob();
+    return blob.type === 'image/jpeg' ? blob : new Blob([blob], { type: 'image/jpeg' });
+  }
+  async function sha256(blob) {
+    const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+    return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+  }
+  // 로그아웃·계정 전환 때 이전 계정의 보기 주소를 잊는다
+  function clear() { cache.clear(); }
+
+  window.travelPhotoStore = { rpc, upload, uploadBlob, urls, url, dataUrl, download, sha256, clear, newId, MAX, _cache: cache };
 })();

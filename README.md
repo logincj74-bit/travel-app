@@ -4,7 +4,7 @@
 
 - 운영 주소: https://logincj74-bit.github.io/travel-app/
 - 저장소: logincj74-bit/travel-app, 운영 브랜치 main
-- 이 문서 갱신 버전: v0.6.82 (개발 브랜치; 정식 배포는 Actions에서 확인)
+- 이 문서 갱신 버전: v0.6.83 (개발 브랜치; 정식 배포는 Actions에서 확인)
 
 ## 화면과 저장 구조
 
@@ -195,3 +195,9 @@
 - 프로필·길동무 화면 사진은 다른 기기에서도 같게 보임. 개인 세줄일기 사진과 기존 사진 옮기기는 v0.6.83.
 - 서버: `db-drafts/photo-storage.sql`(**운영 미적용**). 함수가 없으면 앱은 기존 방식.
 - 검사: `tests/photo-storage-checks.cjs`, `tests/sql/photo-storage.test.cjs`.
+
+## v0.6.83 세줄일기 사진 서버 저장
+- 세줄일기 사진을 비공개 사진 저장소(`personal-photos/{회원}/diary/{날짜}/{uuid}.jpg`)에 올리고, 다시 받아 SHA-256이 같을 때만 백업에 경로를 기록.
+- 서버 백업에 base64로 있던 예전 일기는 원본 그대로 옮기고 예전 base64는 `legacy_body`에 보관(삭제 없음). 1MiB 초과 사진은 예전 방식 백업.
+- 다른 기기에서 로그인하면 같은 사진을 받아 보여 줌. 마이 › 서버 자동 백업에 사진 저장 상태(서버 저장·대기·실패) 표시.
+- 서버 SQL: `db-drafts/diary-photo-storage.sql`(운영 적용 전에는 예전 방식으로 그대로 동작).
