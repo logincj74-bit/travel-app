@@ -40,7 +40,7 @@
         approvalPreview = data.preview;
         const m = data.migration;
         const batch = action === 'execute' ? `이번 실행 ${data.moved}장 · 실패 ${data.failed}장 · 건너뜀 ${data.skipped}장. ` : '';
-        report.textContent = batch + `대기 ${m.pending}장 (대표 ${m.cover_pending}장 · 일기 ${m.diary_pending}장 · ${m.pending_bytes}바이트) · 완료 ${m.completed}장 · 실패 ${m.failed}장 · 1MiB 초과 ${m.over_1_mib}장 · 형식 오류 ${m.invalid}장 · 백업 프로필 후보 ${m.backup_profiles}개`;
+        report.textContent = batch + `공동 사진 총 ${m.shared_total}장 · Storage에만 저장 ${m.storage_only}장 · 이전 대기 ${m.pending}장 (대표 ${m.cover_pending}장 · 일기 ${m.diary_pending}장 · ${m.pending_bytes}바이트) · 완료 ${m.completed}장 · 실패 ${m.failed}장 (파일 참조 누락 ${m.missing_references}장) · 1MiB 초과 ${m.over_1_mib}장 · 형식 오류 ${m.invalid}장 · 백업 프로필 후보 ${m.backup_profiles}개`;
         execute.hidden = m.pending < 1;
         retry.hidden = m.retryable < 1;
       } catch {

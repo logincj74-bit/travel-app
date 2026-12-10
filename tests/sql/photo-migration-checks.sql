@@ -5,6 +5,9 @@ insert into auth.sessions(id, user_id) values ('20000000-0000-4000-8000-00000000
 insert into travel_shared.trips(id, owner) values ('30000000-0000-4000-8000-000000000084', '10000000-0000-4000-8000-000000000084');
 insert into travel_shared.trip_covers(trip, photo) values ('30000000-0000-4000-8000-000000000084', 'data:image/jpeg;base64,/9j/2Q==');
 update travel_shared.trip_covers set photo = 'data:image/jpeg;base64,/9j/4AD/2Q==' where trip = '30000000-0000-4000-8000-000000000084';
+insert into travel_shared.photos(trip, day, member, photo, photo_path) values
+  ('30000000-0000-4000-8000-000000000084', '2026-12-10', '10000000-0000-4000-8000-000000000084', null,
+   'trip/30000000-0000-4000-8000-000000000084/diary/2026-12-10/40000000-0000-4000-8000-000000000084.jpg');
 insert into storage.objects(bucket_id, name, metadata, owner_id) values
   ('trip-photos', 'trip/30000000-0000-4000-8000-000000000084/cover/40000000-0000-4000-8000-000000000084.jpg', '{"size":7}', null),
   ('personal-photos', '10000000-0000-4000-8000-000000000084/profile/40000000-0000-4000-8000-000000000084.jpg', '{"size":7}', '10000000-0000-4000-8000-000000000084');
@@ -23,6 +26,7 @@ begin
   select value into strict job from jsonb_array_elements(public.travel_photo_migration('{"action":"batch"}'))
     where value->>'trip' = '30000000-0000-4000-8000-000000000084';
   assert job->>'photo' = source;
+  assert public.travel_photo_migration('{"action":"summary"}')->>'missing_references' = '1', 'report storage-only missing files';
   request := (job - 'photo') || jsonb_build_object('action','attach','path',target,'size',7);
   assert public.travel_photo_migration(request || '{"source_sha":"old"}') = '{"saved":false}', 'changed original is skipped';
   assert public.travel_photo_migration(request || '{"action":"failure"}') = '{"saved":true}';

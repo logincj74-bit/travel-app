@@ -25,10 +25,10 @@ from (
            and (length(photo) - 23) % 4 = 0 as encoded_jpeg
   from (
     select 'cover'::text as kind, trip, ''::text as day, photo, photo_path, updated_at as changed_at
-    from travel_shared.trip_covers where photo is not null
+    from travel_shared.trip_covers where photo is not null or photo_path is not null
     union all
     select 'diary', trip, to_char(day, 'YYYY-MM-DD'), photo, photo_path, photo_updated_at
-    from travel_shared.photos where photo is not null
+    from travel_shared.photos where photo is not null or photo_path is not null
   ) raw
 ) source;
 revoke all on travel_shared.photo_migration_sources from public, anon, authenticated;
@@ -52,8 +52,11 @@ revoke all on function travel_shared.member_photo_was_deleted(uuid, text) from p
 create or replace function travel_shared.photo_migration_summary()
 returns jsonb language sql stable security definer set search_path to '' as $function$
   select jsonb_build_object(
+    'shared_total', count(*),
+    'storage_only', count(*) filter (where s.photo is null and o.id is not null),
+    'missing_references', count(*) filter (where s.photo_path is not null and o.id is null),
     'pending', count(*) filter (where s.photo_path is null and s.jpeg and s.bytes between 5 and 1048576 and f.trip is null),
-    'completed', count(*) filter (where s.photo_path is not null and o.id is not null),
+    'completed', count(*) filter (where s.photo is not null and o.id is not null),
     'retryable', count(*) filter (where s.photo_path is null and f.trip is not null),
     'failed', count(*) filter (where (s.photo_path is not null and o.id is null) or f.trip is not null),
     'over_1_mib', count(*) filter (where s.photo_path is null and s.jpeg and s.bytes > 1048576),
