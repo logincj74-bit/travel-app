@@ -1511,7 +1511,7 @@
   });
 
   // ---------- 화면 전환 ----------
-  const makeDiary = id => window.createDiary({ esc, notify: toast, icon: (size) => svg('camera', size), accountId:id, onSaved: date => sync?.diaryChanged(date), storageNote: diaryNote });
+  const makeDiary = id => window.createDiary({ esc, notify: toast, icon: (size) => svg('camera', size), accountId:id, onSaved: date => sync?.diaryChanged(date), storageNote: diaryNote, lifecycleReady: () => accountId===id && !!sync?.lifecycleReady, changeDiary: (date,operation,snapshot) => { if (accountId!==id || !sync) throw new Error('다시 로그인해 주세요.'); return sync.changeDiary(date,operation,snapshot); } });
   let diary=makeDiary(null);
   const vDiary = () => `<div class="screen diary-screen journal-edition">
     ${brand()}
