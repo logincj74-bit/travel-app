@@ -137,18 +137,30 @@
   let groupCoverKey='';
   // v0.6.82 길동무 화면 대표 사진: 서버 Storage(본인만)에 있으면 그 사진(다른 기기에서도 같음), 없으면 이 기기에 있던 기존 사진.
   const photoStore=window.travelPhotoStore;
-  let groupCoverId='', groupCoverPath=null, groupCoverUrl='', groupCoverReady=null;
-  async function loadGroupCover(){
+  let groupCoverId='', groupCoverPath=null, groupCoverUrl='', groupCoverReady=null, groupCoverDeleted=false;
+  async function loadGroupCover(migrate = false){
     if(!photoStore||!groupCoverId)return;
     try{
-      const data=await photoStore.rpc(api,{action:'me-get'});
+      const member = groupCoverId;
+      let data = await photoStore.rpc(api, {action:'me-get'});
+      const local = readGroupCover();
+      if (migrate && data?.migration && !data.group_cover?.path && !data.group_cover_deleted && local) {
+        try {
+          if (await photoStore.migratePersonal(api, member, 'group-cover', local,
+            () => member === groupCoverId && readGroupCover() === local)) {
+            data = await photoStore.rpc(api, {action:'me-get'});
+          }
+        } catch { /* Keep the original on this device. */ }
+      }
+      if (member !== groupCoverId) return;
       groupCoverPath=data?.group_cover?.path||null;
+      groupCoverDeleted=data?.group_cover_deleted===true;
       groupCoverUrl=groupCoverPath?await photoStore.url(api,'personal-photos',groupCoverPath):'';
       groupCoverReady=true;
     }catch(error){if(error?.code==='not_ready')groupCoverReady=false;}
   }
   function groupCoverMarkup(photo){
-    const safe=groupCoverPath?groupCoverUrl:/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo||'')?photo:'';
+    const safe=groupCoverPath?groupCoverUrl:!groupCoverDeleted&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo||'')?photo:'';
     const has=!!(groupCoverPath||safe);
     return (safe?'<img class="trip-cover-image" src="'+escape(safe)+'" alt="내 모임 대표 사진">':'')+
       '<div class="trip-cover-controls"><button type="button" data-group-cover="camera">사진 촬영</button><button type="button" data-group-cover="library">'+(has?'사진 변경':'사진 첨부')+'</button>'+(has?'<button type="button" data-group-cover="delete">사진 삭제</button>':'')+'<button type="button" data-group-cover="files">파일에서 첨부</button></div><input hidden type="file" accept="image/*" capture="environment" data-group-cover-input="camera"><input hidden type="file" accept="image/*" data-group-cover-input="library"><input hidden type="file" data-group-cover-input="files">';
@@ -821,7 +833,7 @@
       showList();
       bindGroupCover();
       // 서버 사진은 목록을 먼저 보여 준 뒤 불러와 그 부분만 바꾼다(느린 연결에서도 화면이 늦지 않게)
-      void loadGroupCover().then(()=>{const hero=content.querySelector('#my-groups-cover');if(!hero||!groupCoverPath||hero.querySelector('button[disabled]'))return;
+      void loadGroupCover(true).then(()=>{const hero=content.querySelector('#my-groups-cover');if(!hero||(!groupCoverPath&&!groupCoverDeleted)||hero.querySelector('button[disabled]'))return;
         hero.querySelectorAll('.trip-cover-image,.trip-cover-controls,[data-group-cover-input]').forEach(n=>n.remove());hero.insertAdjacentHTML('beforeend',groupCoverMarkup(readGroupCover()));});
       notifications.attach();
       void notifications.prepare().catch(() => {});

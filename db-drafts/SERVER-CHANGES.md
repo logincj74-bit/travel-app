@@ -26,7 +26,7 @@
 | `travel_invite_member_prepare_sms` | member-invite.js | `invite-member-sms.sql` | v0.6.55, **운영 적용됨** (migration `invite_member_sms_v0655`) |
 | `travel_invite_contact_consent` | account-native.js | `invite-member-sms.sql` | v0.6.55, **운영 적용됨** (migration `invite_member_sms_v0655`) |
 | `travel_trip_direct_invite` | member-invite.js(shared.js 경유), shared.js, app.js | `trip-direct-invite.sql` | v0.6.60, **작성만 함, 운영 미적용**. 함께 여행 앱 내부 초대. 테이블 `travel_shared.direct_trip_invites` |
-| `travel_personal_backup` | personal-sync.js(app.js 경유) | `personal-backup.sql` | v0.6.72, **운영 적용됨** (migration `personal_backup_v0672`, 2026-12-09 KST). 개인 여행·세줄일기 서버 자동 백업. 표 `travel_shared.personal_backups`. v0.6.83 `diary-photo-storage.sql`로 교체 예정(**미적용**): 일기 사진을 Storage 경로·해시로 기록, 예전 base64는 `legacy_body`에 보관 |
+| `travel_personal_backup` | personal-sync.js(app.js 경유) | `personal-backup.sql` | v0.6.72, **운영 적용됨** (migration `personal_backup_v0672`, 2026-12-09 KST). 개인 여행·세줄일기 서버 자동 백업. 표 `travel_shared.personal_backups`. v0.6.83 `diary-photo-storage.sql`로 교체됨: 일기 사진을 Storage 경로·해시로 기록, 예전 base64는 `legacy_body`에 보관 |
 | `travel_password_recovery` | password-admin.js·recovery-inbox.js(operator.html), app.js(마이 건수), account-native.js(로그아웃 시 알림 해제) | `password-recovery.sql` | v0.6.77·v0.6.78, **작성만 함, 운영 미적용**. 운영자 전용 회원 찾기·복구 코드 발급·취소·이력 + (v0.6.78) 복구 요청 목록·미처리 건수·문자/공유/복사 기록·요청 종료·이 기기 알림 등록/해제. 표 `password_recovery_codes`, `password_attempts`, `password_recovery_requests`, `recovery_alert_devices` |
 | `travel_password_service` | Edge Function `travel-password`(service_role 전용) | `password-recovery.sql` | v0.6.77·v0.6.78, **작성만 함, 운영 미적용**. 복구 코드 확인·사용, 실패 횟수 제한, 세션 종료 + (v0.6.78) 복구 요청 접수(request), 알림 대상(alert-targets)·결과(alert-result), 완료 기록(finish), 운영자 확인(operator-check). 앱(authenticated·anon)은 호출 불가 |
 | `travel_diary_photo` | shared.js(함께 여행·길동무 여행 공동 일기) | `diary-photo.sql` | v0.6.79, **작성만 함, 운영 미적용**. 공동 일기 대표 사진 상태(state: 바꿀·지울 수 있는지)와 그 날짜 사진 1장 삭제(delete). 권한: 사진 올린 사람 또는 여행장(기존 `travel_shared_action('photo')` 교체 규칙과 같음). 사진 저장·변경은 기존 `photo` 동작 사용 |
@@ -146,11 +146,11 @@
 | v0.6.80 | **작성만 함, 운영 미적용**. 복구 요청 알림 키 연결. 새 함수 `public.travel_recovery_push_settings()` 1개(`recovery-push-keys.sql`, service_role 전용, 읽기만). push_settings·push_devices 변경 없음, 새 키 쌍 없음. Edge Function `travel-password` 재배포(Secrets 불필요). WORK-HANDOFF-0.6.80.md |
 | v0.6.81 | 코드상 서버 변경 없음. **운영 Auth 설정(2026-12-10, ChatGPT·이청)**: Custom SMTP를 Resend(`smtp.resend.com:465`, 발신 `noreply@mail.icheong.com`)로, Redirect URLs에 `…/account.html**`, Reset password 템플릿을 `supabase/templates/reset-password.html`로. Gmail SMTP는 535로 중단. 상세 `supabase/templates/README.md` |
 | v0.6.82 | **운영 적용 완료**(photo_storage_v0682, 2026-12-10, 적용 전후 기존 사진 해시 일치 확인). 사진 Storage(새로 올리는 사진부터). `db-drafts/photo-storage.sql`: 버킷 2개, storage 정책 2개, 열 3개(+photo NOT NULL 해제), 표 2개, 도우미 함수, 트리거 4개, 함수 `travel_photo`·`travel_photo_storage_report`. 기존 base64 사진은 그대로 표시. WORK-HANDOFF-0.6.82.md |
-
+| v0.6.83 | **운영 적용됨** (migration `diary_photo_storage_v0683`, 2026-12-10 KST). 개인 세줄일기 사진 Storage. `db-drafts/diary-photo-storage.sql`: 열 `personal_backups.legacy_body`(예전 base64 원본 보관), 경로 허용 `personal-photos/{회원}/diary/{날짜}/{uuid}.jpg`, 함수 `travel_personal_backup` 교체(입출력 호환, 경로·해시 기록, 원본 해시 비교), `travel_photo_storage_report` 교체(일기 사진 수). `diary_state`·`diary_generation`과 `diary_lifecycle`로 사진만 삭제, 휴지통, 복원, 앱 기록 영구 삭제를 지원. 저장소 파일 물리적 삭제는 별도 작업. WORK-HANDOFF-0.6.83.md |
+| v0.6.84 | **운영 적용 대기.** `photo-migration.sql`과 Edge Function `travel-photo-migration`. 공동 사진은 원본 해시·수정 시각을 행 잠금으로 확인하고 Storage 경로만 추가한다. 운영자 보고는 집계만 반환한다. 개인 사진은 본인 업로드·다운로드 확인 후 빈 경로에만 기록하며, 삭제 기록이 있으면 자동 복원하지 않는다. 기존 base64 원본과 Storage 파일은 보존한다. |
 
 ### v0.6.72 운영 검증
 - `personal_backup_v0672` 적용 성공. RLS true, authenticated 직접 SELECT false, anon EXECUTE false, authenticated EXECUTE true, FK confdeltype c. 신규 백업 행 0개(검증 시점).
 - `travel-self-delete`의 `/auth/v1/admin/users/{id}` DELETE 코드 확인. 실제 회원 삭제 테스트는 하지 않음.
 - 최초 저장 경쟁 조건을 계정별 advisory transaction lock으로 직렬화하고, 요청 expected_owner와 auth.uid 비교 및 클라이언트 중지 검사·일기 계정 고정 추가.
 - 기존 SQL 재적용 없음.
-| v0.6.83 | **작성만 함, 운영 미적용**. 개인 세줄일기 사진 Storage. `db-drafts/diary-photo-storage.sql`: 열 `personal_backups.legacy_body`(예전 base64 원본 보관), 경로 허용 `personal-photos/{회원}/diary/{날짜}/{uuid}.jpg`, 함수 `travel_personal_backup` 교체(입출력 호환, 경로·해시 기록, 원본 해시 비교), `travel_photo_storage_report` 교체(일기 사진 수). 삭제 없음. WORK-HANDOFF-0.6.83.md |

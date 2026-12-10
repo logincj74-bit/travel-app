@@ -5,17 +5,17 @@
   - **v0.6.83(이번)**: 개인 세줄일기 사진 Storage 저장·동기화, 서버 백업 안 예전 base64 일기 사진 옮기기, 마이 화면 사진 저장 상태
   - **v0.6.84(다음)**: 기존 공동 여행 대표·일기 사진, 예전 프로필·길동무 화면 사진 옮기기(운영자 전용 Edge Function, Dry Run), 운영자 보고 확장, 정리 후보 조사
   - **제외**: 사진 용량·화질 확대(10MB, 4000px, HEIC, 썸네일, 이어 올리기). 버킷 1MiB 그대로. 인쇄 서비스(v0.9) 전에 비용·인쇄 해상도 확인 후 따로 결정
-- **운영 DB·Storage는 바꾸지 않았다.** SQL 1개(`db-drafts/diary-photo-storage.sql`)를 ChatGPT가 검토·적용한다. Edge Function·Auth·버킷 설정·Storage 정책 변경 없음.
+- 운영 DB에 `diary_photo_storage_v0683`을 적용했다. Edge Function·Auth·버킷 설정·Storage 정책 변경 없음.
 - **삭제 없음.** 기기(IndexedDB) 일기·사진, 서버 백업의 예전 base64 사진, Storage 파일 모두 지우지 않는다.
 
-## 1. 지금 구조(분석 결과)
+## 1. v0.6.82까지의 구조
 - 세줄일기: 기기 IndexedDB `travel-diary:{계정}`에 날짜별 1건 `{date, photo(Blob), lines, place, align, font, savedAt}`.
   - 사진 필수, **삭제·휴지통 기능 없음**(날짜별 덮어쓰기만). **날씨·기온 필드 없음**.
 - 서버 백업(v0.6.72 `travel_personal_backup`): 날짜별 1행, 사진은 `data:image/jpeg;base64`(한 건 최대 3MB). savedAt이 더 최근인 쪽이 남음. 회원별 잠금 + 행 잠금.
 - 사진은 촬영·선택 때 긴 변 1600px, JPEG 0.85로 한 번만 만들어진다(이번에 다시 압축하지 않음).
 
 ## 2. 바뀐 것
-### 서버 초안 `db-drafts/diary-photo-storage.sql` (다시 실행해도 안전, 운영 미적용)
+### 서버 `db-drafts/diary-photo-storage.sql` (운영 적용 완료)
 1. 열 `travel_shared.personal_backups.legacy_body jsonb`: 사진을 파일로 옮길 때 **예전 base64 본문을 처음 한 번 그대로 보관**
 2. 경로 허용 추가 `personal-photos/{회원}/diary/{YYYY-MM-DD}/{uuid}.jpg` (`photo_path_parts` 교체). 올리기·보기는 기존 정책 그대로 **본인만**(운영자도 볼 수 없음)
 3. `public.travel_personal_backup` 교체 — 입출력은 예전 앱과 호환
@@ -26,7 +26,8 @@
      - 더 오래된 일기는 서버의 최신 일기를 덮어쓰지 않음(기존 규칙 `kept`)
      - 바뀐 사진 파일은 `retired_photo_objects`에 기록만(삭제 없음)
    - 회원별 잠금(`pg_advisory_xact_lock`)·행 잠금·1시간 1200건·일기 3000건 제한 그대로
-4. `public.travel_photo_storage_report` 교체(운영자만): 연결된 일기 사진 파일을 '연결 안 됨'으로 세지 않음 + `personal_diary {storage, base64, legacy_kept}` **개수만**(회원·경로·사진 없음)
+4. `diary_state`·`diary_generation`과 `diary_lifecycle`로 사진만 삭제, 일기 휴지통 이동·복원·앱 기록 영구 삭제를 동기화한다.
+5. `public.travel_photo_storage_report` 교체(운영자만): 연결된 일기 사진 파일을 '연결 안 됨'으로 세지 않음 + `personal_diary {storage, base64, legacy_kept}` **개수만**(회원·경로·사진 없음)
 
 ### 앱
 - `personal-sync.js`: 서버가 `photo_storage`를 알려 줄 때만 새 방식, 아니면 예전 방식 그대로
@@ -49,17 +50,9 @@
 - 새 파일: `db-drafts/diary-photo-storage.sql`, `tests/sql/diary-photo-storage.test.cjs`, `tests/personal-photo-checks.cjs`, `WORK-HANDOFF-0.6.83.md`
 - 수정: `personal-sync.js`, `photo-store.js`, `diary.js`, `app.js`, `privacy.html`, `sw.js`, HTML `?v=`(index, shared, groups, account, operator, privacy, terms, device-check), `device-check.js`, `trip-subnav.js`, `tests/release-0.6.13.mjs`, `.github/workflows/travel-release-checks.yml`, `PLAN-v0.7.md`, `README.md`, `db-drafts/SERVER-CHANGES.md`, `WORK-HANDOFF-0.6.82.md`(운영 결과 반영)
 
-## 4. 적용 순서 (ChatGPT)
-0. 대상 `uuyqhqeautyfveprfjxb` 확인(청라학원 아님). 읽기 쿼리로 기록:
-   - `select count(*), count(*) filter (where body ? 'photo') from travel_shared.personal_backups where kind = 'diary';`
-   - `select count(*) from storage.objects where bucket_id = 'personal-photos';`
-   - `select column_name from information_schema.columns where table_schema='travel_shared' and table_name='personal_backups';` (legacy_body가 없어야 함)
-   - 권장: 적용 전 `personal_backups` 백업(예: `create table … as select` 대신 Supabase 백업/내보내기 — 운영 데이터는 바꾸지 말 것)
-1. SQL Editor에서 `db-drafts/diary-photo-storage.sql` 실행(migration 이름 예 `diary_photo_storage_v0683`) → 파일 끝 확인 쿼리(일기 수·base64 수가 적용 전과 같음)
-2. PR 병합 → Pages 배포 확인(sw VERSION v0.6.83)
-- 순서가 바뀌어도 오류 없음: SQL 전 배포 → 앱은 예전 방식(base64)으로 백업, 사진 상태 줄은 숨김 / SQL 후 예전 앱 → 예전 방식 그대로 동작
-- **실제 옮기기는 회원 앱이 로그인 후 자동으로 한다**(본인 기록만, 한 번에 10건). 운영자가 따로 실행하는 작업 없음
-- **별도 Secrets·Edge Function 배포 필요 없음**
+## 4. 적용 기록
+
+운영 프로젝트 `uuyqhqeautyfveprfjxb`에 `db-drafts/diary-photo-storage.sql`을 적용했다. 개인 일기 사진 이전은 회원 로그인 및 자동 백업 과정에서 계정별로 진행되며 별도의 Edge Function 배포가 필요하지 않다.
 
 ## 5. 운영 확인 (테스트 계정)
 1. 적용 후 테스트 계정 기기에서 앱 열기 → 마이 › 서버 자동 백업 아래 "소중한 사진이 안전하게 저장되었어요 · 세줄일기 사진 n장 · 서버 저장 n"
@@ -79,27 +72,19 @@
   - 예전 base64 옮기기, 다시 실행 중복 없음, 두 번째 기기 복원(바이트 동일, 사진 표시), 글만 고치면 업로드 없음, 오래된 기기가 덮어쓰지 않음
   - 업로드 실패 → 기기·서버 그대로 + 안내 → 다시 시도 저장, 업로드 성공 후 기록 실패 → 같은 파일 재사용, 받은 파일 해시 불일치 → 기록 안 함, 오프라인 → 다시 연결되면 저장, 1MiB 초과 → base64 백업(재시도 반복 없음), SQL 적용 전 → 예전 방식·사진 줄 숨김, 다른 계정은 내 사진 파일을 받을 수 없음
 - 기존 유지(로컬): release 통과, password-edge 29, recovery-edge 39, SQL photo-storage 49·diary-photo 21(새 SQL 적용 후), browser-checks 215/215, password-checks 247/247, diary-photo-checks 92/92, device-check-checks 82/82, photo-storage-checks 76/76, recovery-e2e 77/77
-- GitHub Actions: (PR 후 기록)
+- GitHub Actions: [PR 검사](https://github.com/logincj74-bit/travel-app/actions/runs/48512069180), [배포 후 검사](https://github.com/logincj74-bit/travel-app/actions/runs/48515018579) 모두 4/4 통과.
 
-## 7. 실기기 확인 (운영 적용 후, 이청님)
-- [ ] 아이폰 홈 화면 앱: 새 세줄일기 사진 저장 → 마이에 "서버 저장" 수 증가
-- [ ] 아이패드(같은 계정): 세줄일기 › 지난 일기에서 같은 사진·글
-- [ ] 예전에 쓴 세줄일기가 그대로 보이는지(날짜·글·장소)
-- [ ] 비행기 모드로 일기 저장 → 마이에 "인터넷에 다시 연결되면…" → 연결 후 저장
-- [ ] 개인 여행 PDF에 세줄일기 사진 포함
+## 7. 운영 적용과 검증
 
-## 8. 미검증
-- 실제 Supabase Storage·운영 SQL에서의 동작(로컬은 가짜 storage 스키마·가짜 API). 특히 `storage.objects.metadata->>'size'`가 업로드 직후 채워지는지(v0.6.82 me-set은 크기를 보지 않았음) → 운영 확인 3번에서 실패하면 알려 주세요(크기 비교만 빼는 수정 가능)
-- 실기기(아이폰·안드로이드·아이패드) 업로드·다운로드·IndexedDB 저장
-- 1600px JPEG 0.85 사진이 실제로 1MiB를 넘는 비율(넘으면 예전 방식 백업으로 남음 → 마이에 "기존 방식 백업 n"으로 표시)
-- 계정 전환: 기기 일기는 계정별 IndexedDB로 원래 분리, 이번에는 보기 주소 캐시 삭제만 추가(자동 검사는 다른 계정의 파일 접근 거부까지)
-- 회원탈퇴 때 개인 사진 Storage 파일 삭제는 v0.6.86(E)에서. 지금은 DB 행만 cascade로 지워지고 파일은 남음
+- 2026-12-10 KST에 `diary_photo_storage_v0683` 적용. 적용 당시 개인 일기 1건과 개인 여행 백업 4건의 본문 해시가 적용 전후 일치했다.
+- PR #68 병합 커밋 `df55e411dd3e5b2aea01bb9aa5c196baca9be6cd`. Pages 배포 성공, 배포 후 자동 검사 4/4 통과.
+- 운영자 실기기 10/10 통과. 기존 일기 표시, 사진과 새 일기 저장, 사진만 삭제, 휴지통, 복원, 앱 기록 영구 삭제, 아이폰·아이패드 사진 및 삭제·복원 상태 동기화, 사진 서버 저장 상태를 확인했다.
+- 초기 개발 이후 `diary_state`·`diary_generation`과 `diary_lifecycle`이 추가됐다. 과거 백업 함수로 복구할 때 삭제 표시와 Storage 경로의 호환성을 먼저 검증해야 한다.
+- 앱에서 일기 기록을 영구 삭제하면 본문과 사진 연결, 해당 원본 보관 데이터를 제거하고 삭제 표시를 남긴다. 저장소 파일과 별도 백업 사본의 물리적 정리는 승인 후 진행한다.
 
-## 9. 롤백
-- 앱: 병합 커밋 revert → 예전 방식(base64)으로 백업. 이미 파일로 옮긴 날짜는 예전 앱이 받지 못하므로 아래 서버 롤백을 함께
-- 서버(파일 끝 주석, 순서대로):
-  1. 옮긴 날짜를 예전 본문으로 되돌림(옮긴 뒤 다시 고친 일기는 건드리지 않음)
-     `update travel_shared.personal_backups set body = legacy_body where kind = 'diary' and legacy_body is not null and body ? 'photo_path' and legacy_body->>'savedAt' is not distinct from body->>'savedAt';`
-  2. `db-drafts/personal-backup.sql`의 함수 부분, `db-drafts/photo-storage.sql`의 `photo_path_parts`·`travel_photo_storage_report` 부분 다시 실행
-  - `legacy_body` 열과 Storage 파일은 남겨도 무해(정리는 별도 승인)
-- 기기 일기·사진은 어떤 경우에도 그대로
+## 8. 공동 여행 UI 개선판(PR #69)
+
+- 병합 커밋 `beca7603489721741927c7f9ae76231102a8aaca`. 앱 버전 v0.6.83, 공동 여행 UI 리소스 0.6.83-ui1.
+- 공동 기능 6개에 컬러 아이콘을 적용하고 초대, 참여 관리, 날짜 및 마무리를 ‘여행 관리’로 이동했다.
+- [Pages 배포 성공](https://github.com/logincj74-bit/travel-app/actions/runs/48525551245). [배포 후 자동 검사 4/4 통과](https://github.com/logincj74-bit/travel-app/actions/runs/48525551337). 공개 페이지에서 새 리소스 버전을 확인했다.
+- 운영자 실기기 확인은 대기 중이다. 설치형 PWA 업데이트, 권한별 화면, 초대, 뒤로가기·스와이프가 확인 대상이다.
