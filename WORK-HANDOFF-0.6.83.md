@@ -1,6 +1,6 @@
 # WORK-HANDOFF 0.6.83 — 개인 세줄일기 사진 서버 저장(Supabase Storage)·기기 간 동기화
 
-- 기준: main 82e4c279c1eff688ceb1c53e55435360933adee9 (v0.6.82, ChatGPT 동시 저장 보완 809a05d·1f588c5 포함) / 브랜치 `premium-v0.6.83` / PR: (생성 후 기록)
+- 기준: main 82e4c279c1eff688ceb1c53e55435360933adee9 (v0.6.82, ChatGPT 동시 저장 보완 809a05d·1f588c5 포함) / 브랜치 `premium-v0.6.83` / PR #68 https://github.com/logincj74-bit/travel-app/pull/68
 - 범위 결정(이청님, 2026-12-10): ChatGPT의 v0.6.83 인계를 **두 번으로 나눔**
   - **v0.6.83(이번)**: 개인 세줄일기 사진 Storage 저장·동기화, 서버 백업 안 예전 base64 일기 사진 옮기기, 마이 화면 사진 저장 상태
   - **v0.6.84(다음)**: 기존 공동 여행 대표·일기 사진, 예전 프로필·길동무 화면 사진 옮기기(운영자 전용 Edge Function, Dry Run), 운영자 보고 확장, 정리 후보 조사
@@ -78,7 +78,7 @@
   - iPhone SE·iPhone 15 Pro·Pixel 7·iPad Mini·Desktop·Galaxy S9+ × 라이트·다크: 올리기 경로·다시 받아 확인·바이트 동일·글 보존·기기 기록·마이 문구·가로 넘침·콘솔 오류
   - 예전 base64 옮기기, 다시 실행 중복 없음, 두 번째 기기 복원(바이트 동일, 사진 표시), 글만 고치면 업로드 없음, 오래된 기기가 덮어쓰지 않음
   - 업로드 실패 → 기기·서버 그대로 + 안내 → 다시 시도 저장, 업로드 성공 후 기록 실패 → 같은 파일 재사용, 받은 파일 해시 불일치 → 기록 안 함, 오프라인 → 다시 연결되면 저장, 1MiB 초과 → base64 백업(재시도 반복 없음), SQL 적용 전 → 예전 방식·사진 줄 숨김, 다른 계정은 내 사진 파일을 받을 수 없음
-- 기존 유지: (최종 결과로 갱신)
+- 기존 유지(로컬): release 통과, password-edge 29, recovery-edge 39, SQL photo-storage 49·diary-photo 21(새 SQL 적용 후), browser-checks 215/215, password-checks 247/247, diary-photo-checks 92/92, device-check-checks 82/82, photo-storage-checks 76/76, recovery-e2e 77/77
 - GitHub Actions: (PR 후 기록)
 
 ## 7. 실기기 확인 (운영 적용 후, 이청님)
