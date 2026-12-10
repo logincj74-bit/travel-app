@@ -369,6 +369,7 @@ window.createDiary = function createDiary({ esc, notify, icon, accountId, onSave
       finally { draft.saving = draft.busy = false; if (date === selected) show(); }
     });
     if (loading && !selection) openDate(selected);
+    else if (staleView) refresh();
     else show();
   }
 
@@ -383,8 +384,11 @@ window.createDiary = function createDiary({ esc, notify, icon, accountId, onSave
     });
   }
   // 서버에서 받은 일기가 생기면 지금 보는 화면을 다시 읽는다. 쓰고 있는 글(사진·글자가 있는 초안)은 건드리지 않는다.
+  // 화면이 꺼져 있을 때 온 서버 변경은 다시 열 때 반영한다(다른 기기의 휴지통·복원·새 일기)
+  let staleView = false;
   function refresh() {
-    if (!target?.isConnected) return;
+    if (!target?.isConnected) { staleView = true; return; }
+    staleView = false;
     const draft = drafts.get(selected);
     if (draft && (draft.busy || draft.photo || draft.lines.some(line => line.trim()))) {
       const date=selected;
