@@ -25,6 +25,9 @@
 begin;
 
 alter table travel_shared.personal_backups add column if not exists legacy_body jsonb;
+-- Keep a durable tombstone even after the app record is permanently removed.
+alter table travel_shared.personal_backups add column if not exists diary_state text not null default 'active' check (diary_state in ('active','trash','purged'));
+alter table travel_shared.personal_backups add column if not exists diary_generation integer not null default 0 check (diary_generation >= 0);
 
 create or replace function travel_shared.photo_path_parts(bucket text, path text)
 returns jsonb language sql immutable set search_path to '' as $function$
@@ -54,6 +57,9 @@ declare
   saved timestamptz;
   old_saved timestamptz;
   old_body jsonb;
+  old_state text;
+  old_generation integer;
+  operation text;
   new_path text;
   recent integer;
   result jsonb;
@@ -75,9 +81,12 @@ begin
     return jsonb_build_object(
       'trips', result,
       'photo_storage', true,
+      'diary_lifecycle', true,
       'diary', coalesce((select jsonb_agg(jsonb_build_object('date', item, 'saved_at', saved_at,
-                                  'photo', case when body ? 'photo_path' then 'storage' else 'base64' end) order by item)
-                           from travel_shared.personal_backups where owner = me and kind = 'diary'), '[]'::jsonb));
+                                  'photo', case when body ? 'photo_path' then 'storage' when body ? 'photo' then 'base64' else 'none' end,
+                                  'state', diary_state, 'generation', diary_generation, 'rev', rev) order by item)
+                           from travel_shared.personal_backups where owner = me and kind = 'diary'
+                           and (input->>'diary_lifecycle' = 'true' or diary_state = 'active')), '[]'::jsonb));
   end if;
 
   if act = 'get_trips' then
@@ -90,13 +99,14 @@ begin
     if jsonb_typeof(input->'dates') <> 'array' or jsonb_array_length(input->'dates') > 20 then
       raise exception 'invalid input' using errcode = '22023';
     end if;
-    return coalesce((select jsonb_agg(jsonb_build_object('date', b.item, 'entry', b.body) order by b.item)
+    return coalesce((select jsonb_agg(jsonb_build_object('date', b.item, 'entry', b.body, 'state', b.diary_state, 'generation', b.diary_generation, 'rev', b.rev) order by b.item)
                        from travel_shared.personal_backups b
                       where b.owner = me and b.kind = 'diary'
+                        and (input->>'diary_lifecycle' = 'true' or b.diary_state = 'active')
                         and b.item in (select jsonb_array_elements_text(input->'dates'))), '[]'::jsonb);
   end if;
 
-  if act in ('put_trips', 'put_diary') then
+  if act in ('put_trips', 'put_diary', 'diary_lifecycle') then
     -- Serialize per-account writes, including the first insert when no row exists yet.
     perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('travel_personal_backup:' || me::text, 0));
     select count(*) into recent from travel_shared.personal_backups
@@ -124,6 +134,603 @@ begin
     on conflict (owner, kind, item) do update set body = excluded.body, rev = travel_shared.personal_backups.rev + 1, updated_at = now()
     returning rev into current_rev;
     return jsonb_build_object('rev', current_rev);
+  end if;
+
+  -- Explicit, online lifecycle operations use the same account lock as ordinary saves.
+  if act = 'diary_lifecycle' then
+    day := input->>'date';
+    operation := input->>'operation';
+    if coalesce(day,'') !~ '^\d{4}-\d{2}-\d{2}    day := input->>'date';
+    entry := input->'entry';
+    if day !~ '^\d{4}-\d{2}-\d{2}$' or jsonb_typeof(entry) <> 'object' or entry->>'date' is distinct from day
+       or jsonb_typeof(entry->'lines') <> 'array' or jsonb_array_length(entry->'lines') > 3
+       or octet_length(entry::text) > 3145728 then
+      raise exception 'invalid input' using errcode = '22023';
+    end if;
+    -- Lifecycle generations cannot be bypassed by an old/offline client, regardless of its clock.
+    select b.saved_at,b.body,b.diary_state,b.diary_generation,b.rev into old_saved,old_body,old_state,old_generation,current_rev
+      from travel_shared.personal_backups b where b.owner = me and b.kind = 'diary' and b.item = day for update;
+    if found and (old_state = 'trash' or
+        (old_generation > 0 and old_generation::text is distinct from input->>'generation') or
+        (old_state = 'purged' and input->>'recreate' is distinct from 'true')) then
+      return jsonb_build_object('date',day,'saved_at',old_saved,'kept',true,'lifecycle_conflict',true);
+    end if;
+    -- 사진은 기존 Base64, Storage 경로 또는 명시적으로 사진 없는 일기 중 하나.
+
+    new_path := entry->>'photo_path';
+    if new_path is not null then
+      if entry ? 'photo' or entry ? 'photo_none' or coalesce(entry->>'photo_sha256', '') !~ '^[0-9a-f]{64}$'
+         or coalesce(entry->>'photo_size', '') !~ '^[0-9]{1,8}$'
+         or travel_shared.photo_path_parts('personal-photos', new_path)->>'kind' is distinct from 'diary'
+         or split_part(new_path, '/', 1) <> me::text or split_part(new_path, '/', 3) <> day then
+        raise exception 'invalid input' using errcode = '22023';
+      end if;
+      -- 이 회원이 실제로 올린 파일이고 크기가 같아야 기록한다(올리지 않은 경로·남의 파일 거부)
+      if not exists (select 1 from storage.objects o where o.bucket_id = 'personal-photos' and o.name = new_path
+                       and coalesce(o.owner_id, o.owner::text) = me::text
+                       and (o.metadata->>'size')::bigint = (entry->>'photo_size')::bigint) then
+        raise exception 'photo not uploaded' using errcode = '22023';
+      end if;
+    elsif entry->>'photo_none' = 'true' then
+      if entry ? 'photo' or entry ? 'photo_sha256' or entry ? 'photo_size' then
+        raise exception 'invalid input' using errcode = '22023';
+      end if;
+    elsif coalesce(entry->>'photo', '') !~ '^data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}
+      raise exception 'invalid input' using errcode = '22023';
+    end if;
+    begin saved := coalesce((entry->>'savedAt')::timestamptz, now());
+    exception when others then raise exception 'invalid input' using errcode = '22023'; end;
+    if saved > now() + interval '1 day' then saved := now(); end if;
+    select b.saved_at, b.body into old_saved, old_body from travel_shared.personal_backups b
+     where b.owner = me and b.kind = 'diary' and b.item = day for update;
+    if found and old_state <> 'purged' and old_saved is not null and old_saved > saved then
+      return jsonb_build_object('date', day, 'saved_at', old_saved, 'kept', true);
+    end if;
+    if not found and (select count(*) from travel_shared.personal_backups where owner = me and kind = 'diary') >= 3000 then
+      raise exception 'diary limit' using errcode = '54000';
+    end if;
+    -- 같은 일기(저장 시각이 같음)의 예전 사진을 파일로 옮기는 경우: 서버에 있던 원본과 바이트까지 같아야 한다
+    if found and old_state = 'active' and new_path is not null and old_body ? 'photo' and old_saved = saved
+       and encode(pg_catalog.sha256(decode(split_part(old_body->>'photo', ',', 2), 'base64')), 'hex') <> entry->>'photo_sha256' then
+      raise exception 'photo mismatch' using errcode = '22023';
+    end if;
+    insert into travel_shared.personal_backups (owner, kind, item, body, saved_at, updated_at, legacy_body)
+    values (me, 'diary', day, entry, saved, now(), null)
+    on conflict (owner, kind, item) do update set body = excluded.body, saved_at = excluded.saved_at,
+      rev = travel_shared.personal_backups.rev + 1, updated_at = now(),
+      diary_state = 'active',
+      diary_generation = travel_shared.personal_backups.diary_generation + case when travel_shared.personal_backups.diary_state = 'purged' then 1 else 0 end,
+      -- 예전 방식(base64) 원본은 지우지 않고 처음 한 번 보관한다(정리는 운영자 별도 승인 후)
+      legacy_body = coalesce(travel_shared.personal_backups.legacy_body,
+                             case when new_path is not null and travel_shared.personal_backups.body ? 'photo'
+                                  then travel_shared.personal_backups.body end)
+      returning rev, diary_generation into current_rev, old_generation;
+    -- 바뀐 사진 파일은 지우지 않고 정리 목록에만 기록
+    if old_body->>'photo_path' is not null and old_body->>'photo_path' is distinct from new_path then
+      perform travel_shared.photo_retire('personal-photos', old_body->>'photo_path', 'replaced');
+    end if;
+    return jsonb_build_object('date', day, 'saved_at', saved, 'rev',current_rev,'generation',old_generation,'photo', case when new_path is not null then 'storage' when entry ? 'photo' then 'base64' else 'none' end);
+  end if;
+
+  raise exception 'invalid action' using errcode = '22023';
+end;
+$$;
+
+revoke all on function public.travel_personal_backup(jsonb) from public, anon;
+grant execute on function public.travel_personal_backup(jsonb) to authenticated;
+
+create or replace function public.travel_photo_storage_report()
+returns jsonb language plpgsql stable security definer set search_path to '' as $function$
+begin
+  if not exists (select 1 from travel_shared.app_operator a where a.account = travel_shared.photo_live_member()) then
+    raise exception 'access denied' using errcode = '42501';
+  end if;
+  return jsonb_build_object(
+    'objects', (select count(*) from storage.objects o where o.bucket_id in ('trip-photos', 'personal-photos')),
+    'bytes', (select coalesce(sum((o.metadata->>'size')::bigint), 0) from storage.objects o where o.bucket_id in ('trip-photos', 'personal-photos')),
+    'unlinked_over_1_day', (select count(*) from storage.objects o
+      where o.bucket_id in ('trip-photos', 'personal-photos') and o.created_at < now() - interval '1 day'
+        and not exists (select 1 from travel_shared.trip_covers c where c.photo_path = o.name)
+        and not exists (select 1 from travel_shared.photos p where p.photo_path = o.name)
+        and not exists (select 1 from travel_shared.member_photos m where m.path = o.name)
+        and not exists (select 1 from travel_shared.personal_backups b where b.kind = 'diary' and b.body->>'photo_path' = o.name)),
+    'retired', (select count(*) from travel_shared.retired_photo_objects),
+    'legacy_base64', jsonb_build_object(
+      'trip_covers', (select count(*) from travel_shared.trip_covers where photo is not null),
+      'photos', (select count(*) from travel_shared.photos where photo is not null)),
+    -- v0.6.83 개인 세줄일기 사진(개수만. 운영자도 사진 내용·경로는 보지 않는다)
+    'personal_diary', jsonb_build_object(
+      'storage', (select count(*) from travel_shared.personal_backups where kind = 'diary' and body ? 'photo_path'),
+      'base64', (select count(*) from travel_shared.personal_backups where kind = 'diary' and body ? 'photo'),
+      'legacy_kept', (select count(*) from travel_shared.personal_backups where kind = 'diary' and legacy_body is not null),
+      'trash', (select count(*) from travel_shared.personal_backups where kind = 'diary' and diary_state = 'trash'),
+      'purged', (select count(*) from travel_shared.personal_backups where kind = 'diary' and diary_state = 'purged')));
+end;
+$function$;
+revoke all on function public.travel_photo_storage_report() from public, anon, authenticated;
+grant execute on function public.travel_photo_storage_report() to authenticated;
+
+commit;
+
+-- 적용 후 확인 (읽기 전용)
+-- select count(*) from travel_shared.personal_backups where kind = 'diary';                                   -- 적용 전과 같음
+-- select count(*) filter (where body ? 'photo') from travel_shared.personal_backups where kind = 'diary';    -- 적용 전과 같음(앱이 옮기기 전)
+-- select travel_shared.photo_path_parts('personal-photos', '00000000-0000-4000-8000-000000000001/diary/2026-12-10/00000000-0000-4000-8000-000000000002.jpg');  -- kind diary
+-- select has_function_privilege('anon', 'public.travel_personal_backup(jsonb)', 'execute');                 -- false
+-- select policyname, cmd from pg_policies where schemaname='storage' and tablename='objects' and policyname like 'travel photos%';  -- 바뀌지 않음(SELECT, INSERT)
+--
+-- 롤백 (실행 순서대로. 회원의 일기·사진 파일은 지우지 않는다)
+--   1) db-drafts/personal-backup.sql의 travel_personal_backup 함수 부분만 다시 실행(예전 함수로 되돌림)
+--      → 이미 파일로 옮긴 날짜는 예전 앱이 받지 못하므로, 되돌리기 전에 legacy_body로 본문을 되돌린다:
+--      update travel_shared.personal_backups set body = legacy_body where kind = 'diary' and legacy_body is not null and body ? 'photo_path'
+--        and legacy_body->>'savedAt' is not distinct from body->>'savedAt';  -- 옮긴 뒤 다시 고친 일기는 건드리지 않음
+--   2) db-drafts/photo-storage.sql의 photo_path_parts·travel_photo_storage_report 부분만 다시 실행
+--   legacy_body 열과 Storage 파일은 남겨도 무해(정리는 운영자 별도 승인).
+ or coalesce(operation,'') not in ('trash','restore','purge','remove-photo')
+       or coalesce(input->>'expected_rev','') !~ '^[0-9]{1,10}    day := input->>'date';
+    entry := input->'entry';
+    if day !~ '^\d{4}-\d{2}-\d{2}$' or jsonb_typeof(entry) <> 'object' or entry->>'date' is distinct from day
+       or jsonb_typeof(entry->'lines') <> 'array' or jsonb_array_length(entry->'lines') > 3
+       or octet_length(entry::text) > 3145728 then
+      raise exception 'invalid input' using errcode = '22023';
+    end if;
+    -- 사진은 둘 중 하나: 예전 방식(base64) 또는 v0.6.83 사진 파일 경로(+ SHA-256, 크기)
+    new_path := entry->>'photo_path';
+    if new_path is not null then
+      if entry ? 'photo' or coalesce(entry->>'photo_sha256', '') !~ '^[0-9a-f]{64}$'
+         or coalesce(entry->>'photo_size', '') !~ '^[0-9]{1,8}$'
+         or travel_shared.photo_path_parts('personal-photos', new_path)->>'kind' is distinct from 'diary'
+         or split_part(new_path, '/', 1) <> me::text or split_part(new_path, '/', 3) <> day then
+        raise exception 'invalid input' using errcode = '22023';
+      end if;
+      -- 이 회원이 실제로 올린 파일이고 크기가 같아야 기록한다(올리지 않은 경로·남의 파일 거부)
+      if not exists (select 1 from storage.objects o where o.bucket_id = 'personal-photos' and o.name = new_path
+                       and coalesce(o.owner_id, o.owner::text) = me::text
+                       and (o.metadata->>'size')::bigint = (entry->>'photo_size')::bigint) then
+        raise exception 'photo not uploaded' using errcode = '22023';
+      end if;
+    elsif coalesce(entry->>'photo', '') !~ '^data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}$' then
+      raise exception 'invalid input' using errcode = '22023';
+    end if;
+    begin saved := coalesce((entry->>'savedAt')::timestamptz, now());
+    exception when others then raise exception 'invalid input' using errcode = '22023'; end;
+    if saved > now() + interval '1 day' then saved := now(); end if;
+    select b.saved_at, b.body into old_saved, old_body from travel_shared.personal_backups b
+     where b.owner = me and b.kind = 'diary' and b.item = day for update;
+    if found and old_saved is not null and old_saved > saved then
+      return jsonb_build_object('date', day, 'saved_at', old_saved, 'kept', true);
+    end if;
+    if not found and (select count(*) from travel_shared.personal_backups where owner = me and kind = 'diary') >= 3000 then
+      raise exception 'diary limit' using errcode = '54000';
+    end if;
+    -- 같은 일기(저장 시각이 같음)의 예전 사진을 파일로 옮기는 경우: 서버에 있던 원본과 바이트까지 같아야 한다
+    if found and new_path is not null and old_body ? 'photo' and old_saved = saved
+       and encode(pg_catalog.sha256(decode(split_part(old_body->>'photo', ',', 2), 'base64')), 'hex') <> entry->>'photo_sha256' then
+      raise exception 'photo mismatch' using errcode = '22023';
+    end if;
+    insert into travel_shared.personal_backups (owner, kind, item, body, saved_at, updated_at, legacy_body)
+    values (me, 'diary', day, entry, saved, now(), null)
+    on conflict (owner, kind, item) do update set body = excluded.body, saved_at = excluded.saved_at,
+      rev = travel_shared.personal_backups.rev + 1, updated_at = now(),
+      -- 예전 방식(base64) 원본은 지우지 않고 처음 한 번 보관한다(정리는 운영자 별도 승인 후)
+      legacy_body = coalesce(travel_shared.personal_backups.legacy_body,
+                             case when new_path is not null and travel_shared.personal_backups.body ? 'photo'
+                                  then travel_shared.personal_backups.body end);
+    -- 바뀐 사진 파일은 지우지 않고 정리 목록에만 기록
+    if old_body->>'photo_path' is not null and old_body->>'photo_path' is distinct from new_path then
+      perform travel_shared.photo_retire('personal-photos', old_body->>'photo_path', 'replaced');
+    end if;
+    return jsonb_build_object('date', day, 'saved_at', saved, 'photo', case when new_path is not null then 'storage' else 'base64' end);
+  end if;
+
+  raise exception 'invalid action' using errcode = '22023';
+end;
+$$;
+
+revoke all on function public.travel_personal_backup(jsonb) from public, anon;
+grant execute on function public.travel_personal_backup(jsonb) to authenticated;
+
+create or replace function public.travel_photo_storage_report()
+returns jsonb language plpgsql stable security definer set search_path to '' as $function$
+begin
+  if not exists (select 1 from travel_shared.app_operator a where a.account = travel_shared.photo_live_member()) then
+    raise exception 'access denied' using errcode = '42501';
+  end if;
+  return jsonb_build_object(
+    'objects', (select count(*) from storage.objects o where o.bucket_id in ('trip-photos', 'personal-photos')),
+    'bytes', (select coalesce(sum((o.metadata->>'size')::bigint), 0) from storage.objects o where o.bucket_id in ('trip-photos', 'personal-photos')),
+    'unlinked_over_1_day', (select count(*) from storage.objects o
+      where o.bucket_id in ('trip-photos', 'personal-photos') and o.created_at < now() - interval '1 day'
+        and not exists (select 1 from travel_shared.trip_covers c where c.photo_path = o.name)
+        and not exists (select 1 from travel_shared.photos p where p.photo_path = o.name)
+        and not exists (select 1 from travel_shared.member_photos m where m.path = o.name)
+        and not exists (select 1 from travel_shared.personal_backups b where b.kind = 'diary' and b.body->>'photo_path' = o.name)),
+    'retired', (select count(*) from travel_shared.retired_photo_objects),
+    'legacy_base64', jsonb_build_object(
+      'trip_covers', (select count(*) from travel_shared.trip_covers where photo is not null),
+      'photos', (select count(*) from travel_shared.photos where photo is not null)),
+    -- v0.6.83 개인 세줄일기 사진(개수만. 운영자도 사진 내용·경로는 보지 않는다)
+    'personal_diary', jsonb_build_object(
+      'storage', (select count(*) from travel_shared.personal_backups where kind = 'diary' and body ? 'photo_path'),
+      'base64', (select count(*) from travel_shared.personal_backups where kind = 'diary' and body ? 'photo'),
+      'legacy_kept', (select count(*) from travel_shared.personal_backups where kind = 'diary' and legacy_body is not null)));
+end;
+$function$;
+revoke all on function public.travel_photo_storage_report() from public, anon, authenticated;
+grant execute on function public.travel_photo_storage_report() to authenticated;
+
+commit;
+
+-- 적용 후 확인 (읽기 전용)
+-- select count(*) from travel_shared.personal_backups where kind = 'diary';                                   -- 적용 전과 같음
+-- select count(*) filter (where body ? 'photo') from travel_shared.personal_backups where kind = 'diary';    -- 적용 전과 같음(앱이 옮기기 전)
+-- select travel_shared.photo_path_parts('personal-photos', '00000000-0000-4000-8000-000000000001/diary/2026-12-10/00000000-0000-4000-8000-000000000002.jpg');  -- kind diary
+-- select has_function_privilege('anon', 'public.travel_personal_backup(jsonb)', 'execute');                 -- false
+-- select policyname, cmd from pg_policies where schemaname='storage' and tablename='objects' and policyname like 'travel photos%';  -- 바뀌지 않음(SELECT, INSERT)
+--
+-- 롤백 (실행 순서대로. 회원의 일기·사진 파일은 지우지 않는다)
+--   1) db-drafts/personal-backup.sql의 travel_personal_backup 함수 부분만 다시 실행(예전 함수로 되돌림)
+--      → 이미 파일로 옮긴 날짜는 예전 앱이 받지 못하므로, 되돌리기 전에 legacy_body로 본문을 되돌린다:
+--      update travel_shared.personal_backups set body = legacy_body where kind = 'diary' and legacy_body is not null and body ? 'photo_path'
+--        and legacy_body->>'savedAt' is not distinct from body->>'savedAt';  -- 옮긴 뒤 다시 고친 일기는 건드리지 않음
+--   2) db-drafts/photo-storage.sql의 photo_path_parts·travel_photo_storage_report 부분만 다시 실행
+--   legacy_body 열과 Storage 파일은 남겨도 무해(정리는 운영자 별도 승인).
+ then
+      raise exception 'invalid input' using errcode = '22023';
+    end if;
+    select b.rev, b.body, b.diary_state, b.diary_generation, b.saved_at into current_rev, old_body, old_state, old_generation, old_saved
+      from travel_shared.personal_backups b where b.owner = me and b.kind = 'diary' and b.item = day for update;
+    if not found or current_rev::text is distinct from input->>'expected_rev' then
+      return jsonb_build_object('conflict',true);
+    end if;
+    if (operation in ('trash','remove-photo') and old_state <> 'active')
+       or (operation in ('restore','purge') and old_state <> 'trash') then
+      return jsonb_build_object('conflict',true);
+    end if;
+    if operation in ('purge','remove-photo') and old_body->>'photo_path' is not null then
+      perform travel_shared.photo_retire('personal-photos', old_body->>'photo_path', 'diary-' || operation);
+    end if;
+    update travel_shared.personal_backups set
+      diary_state = case operation when 'trash' then 'trash' when 'restore' then 'active' when 'purge' then 'purged' else diary_state end,
+      diary_generation = diary_generation + 1, rev = rev + 1, updated_at = now(),
+      body = case operation when 'purge' then jsonb_build_object('date',day)
+             when 'remove-photo' then (body - 'photo' - 'photo_path' - 'photo_sha256' - 'photo_size') || '{"photo_none":true}'::jsonb
+             else body end,
+      legacy_body = case when operation = 'purge' then null else legacy_body end
+      where owner = me and kind = 'diary' and item = day
+      returning rev, diary_state, diary_generation into current_rev, old_state, old_generation;
+    return jsonb_build_object('ok',true,'date',day,'state',old_state,'generation',old_generation,'rev',current_rev,'saved_at',old_saved);
+  end if;
+
+  if act = 'put_diary' then
+    day := input->>'date';
+    entry := input->'entry';
+    if day !~ '^\d{4}-\d{2}-\d{2}$' or jsonb_typeof(entry) <> 'object' or entry->>'date' is distinct from day
+       or jsonb_typeof(entry->'lines') <> 'array' or jsonb_array_length(entry->'lines') > 3
+       or octet_length(entry::text) > 3145728 then
+      raise exception 'invalid input' using errcode = '22023';
+    end if;
+    -- 사진은 둘 중 하나: 예전 방식(base64) 또는 v0.6.83 사진 파일 경로(+ SHA-256, 크기)
+    new_path := entry->>'photo_path';
+    if new_path is not null then
+      if entry ? 'photo' or coalesce(entry->>'photo_sha256', '') !~ '^[0-9a-f]{64}$'
+         or coalesce(entry->>'photo_size', '') !~ '^[0-9]{1,8}$'
+         or travel_shared.photo_path_parts('personal-photos', new_path)->>'kind' is distinct from 'diary'
+         or split_part(new_path, '/', 1) <> me::text or split_part(new_path, '/', 3) <> day then
+        raise exception 'invalid input' using errcode = '22023';
+      end if;
+      -- 이 회원이 실제로 올린 파일이고 크기가 같아야 기록한다(올리지 않은 경로·남의 파일 거부)
+      if not exists (select 1 from storage.objects o where o.bucket_id = 'personal-photos' and o.name = new_path
+                       and coalesce(o.owner_id, o.owner::text) = me::text
+                       and (o.metadata->>'size')::bigint = (entry->>'photo_size')::bigint) then
+        raise exception 'photo not uploaded' using errcode = '22023';
+      end if;
+    elsif coalesce(entry->>'photo', '') !~ '^data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}$' then
+      raise exception 'invalid input' using errcode = '22023';
+    end if;
+    begin saved := coalesce((entry->>'savedAt')::timestamptz, now());
+    exception when others then raise exception 'invalid input' using errcode = '22023'; end;
+    if saved > now() + interval '1 day' then saved := now(); end if;
+    select b.saved_at, b.body into old_saved, old_body from travel_shared.personal_backups b
+     where b.owner = me and b.kind = 'diary' and b.item = day for update;
+    if found and old_saved is not null and old_saved > saved then
+      return jsonb_build_object('date', day, 'saved_at', old_saved, 'kept', true);
+    end if;
+    if not found and (select count(*) from travel_shared.personal_backups where owner = me and kind = 'diary') >= 3000 then
+      raise exception 'diary limit' using errcode = '54000';
+    end if;
+    -- 같은 일기(저장 시각이 같음)의 예전 사진을 파일로 옮기는 경우: 서버에 있던 원본과 바이트까지 같아야 한다
+    if found and new_path is not null and old_body ? 'photo' and old_saved = saved
+       and encode(pg_catalog.sha256(decode(split_part(old_body->>'photo', ',', 2), 'base64')), 'hex') <> entry->>'photo_sha256' then
+      raise exception 'photo mismatch' using errcode = '22023';
+    end if;
+    insert into travel_shared.personal_backups (owner, kind, item, body, saved_at, updated_at, legacy_body)
+    values (me, 'diary', day, entry, saved, now(), null)
+    on conflict (owner, kind, item) do update set body = excluded.body, saved_at = excluded.saved_at,
+      rev = travel_shared.personal_backups.rev + 1, updated_at = now(),
+      -- 예전 방식(base64) 원본은 지우지 않고 처음 한 번 보관한다(정리는 운영자 별도 승인 후)
+      legacy_body = coalesce(travel_shared.personal_backups.legacy_body,
+                             case when new_path is not null and travel_shared.personal_backups.body ? 'photo'
+                                  then travel_shared.personal_backups.body end);
+    -- 바뀐 사진 파일은 지우지 않고 정리 목록에만 기록
+    if old_body->>'photo_path' is not null and old_body->>'photo_path' is distinct from new_path then
+      perform travel_shared.photo_retire('personal-photos', old_body->>'photo_path', 'replaced');
+    end if;
+    return jsonb_build_object('date', day, 'saved_at', saved, 'photo', case when new_path is not null then 'storage' else 'base64' end);
+  end if;
+
+  raise exception 'invalid action' using errcode = '22023';
+end;
+$$;
+
+revoke all on function public.travel_personal_backup(jsonb) from public, anon;
+grant execute on function public.travel_personal_backup(jsonb) to authenticated;
+
+create or replace function public.travel_photo_storage_report()
+returns jsonb language plpgsql stable security definer set search_path to '' as $function$
+begin
+  if not exists (select 1 from travel_shared.app_operator a where a.account = travel_shared.photo_live_member()) then
+    raise exception 'access denied' using errcode = '42501';
+  end if;
+  return jsonb_build_object(
+    'objects', (select count(*) from storage.objects o where o.bucket_id in ('trip-photos', 'personal-photos')),
+    'bytes', (select coalesce(sum((o.metadata->>'size')::bigint), 0) from storage.objects o where o.bucket_id in ('trip-photos', 'personal-photos')),
+    'unlinked_over_1_day', (select count(*) from storage.objects o
+      where o.bucket_id in ('trip-photos', 'personal-photos') and o.created_at < now() - interval '1 day'
+        and not exists (select 1 from travel_shared.trip_covers c where c.photo_path = o.name)
+        and not exists (select 1 from travel_shared.photos p where p.photo_path = o.name)
+        and not exists (select 1 from travel_shared.member_photos m where m.path = o.name)
+        and not exists (select 1 from travel_shared.personal_backups b where b.kind = 'diary' and b.body->>'photo_path' = o.name)),
+    'retired', (select count(*) from travel_shared.retired_photo_objects),
+    'legacy_base64', jsonb_build_object(
+      'trip_covers', (select count(*) from travel_shared.trip_covers where photo is not null),
+      'photos', (select count(*) from travel_shared.photos where photo is not null)),
+    -- v0.6.83 개인 세줄일기 사진(개수만. 운영자도 사진 내용·경로는 보지 않는다)
+    'personal_diary', jsonb_build_object(
+      'storage', (select count(*) from travel_shared.personal_backups where kind = 'diary' and body ? 'photo_path'),
+      'base64', (select count(*) from travel_shared.personal_backups where kind = 'diary' and body ? 'photo'),
+      'legacy_kept', (select count(*) from travel_shared.personal_backups where kind = 'diary' and legacy_body is not null)));
+end;
+$function$;
+revoke all on function public.travel_photo_storage_report() from public, anon, authenticated;
+grant execute on function public.travel_photo_storage_report() to authenticated;
+
+commit;
+
+-- 적용 후 확인 (읽기 전용)
+-- select count(*) from travel_shared.personal_backups where kind = 'diary';                                   -- 적용 전과 같음
+-- select count(*) filter (where body ? 'photo') from travel_shared.personal_backups where kind = 'diary';    -- 적용 전과 같음(앱이 옮기기 전)
+-- select travel_shared.photo_path_parts('personal-photos', '00000000-0000-4000-8000-000000000001/diary/2026-12-10/00000000-0000-4000-8000-000000000002.jpg');  -- kind diary
+-- select has_function_privilege('anon', 'public.travel_personal_backup(jsonb)', 'execute');                 -- false
+-- select policyname, cmd from pg_policies where schemaname='storage' and tablename='objects' and policyname like 'travel photos%';  -- 바뀌지 않음(SELECT, INSERT)
+--
+-- 롤백 (실행 순서대로. 회원의 일기·사진 파일은 지우지 않는다)
+--   1) db-drafts/personal-backup.sql의 travel_personal_backup 함수 부분만 다시 실행(예전 함수로 되돌림)
+--      → 이미 파일로 옮긴 날짜는 예전 앱이 받지 못하므로, 되돌리기 전에 legacy_body로 본문을 되돌린다:
+--      update travel_shared.personal_backups set body = legacy_body where kind = 'diary' and legacy_body is not null and body ? 'photo_path'
+--        and legacy_body->>'savedAt' is not distinct from body->>'savedAt';  -- 옮긴 뒤 다시 고친 일기는 건드리지 않음
+--   2) db-drafts/photo-storage.sql의 photo_path_parts·travel_photo_storage_report 부분만 다시 실행
+--   legacy_body 열과 Storage 파일은 남겨도 무해(정리는 운영자 별도 승인).
+ then
+      raise exception 'invalid input' using errcode = '22023';
+    end if;
+    begin saved := coalesce((entry->>'savedAt')::timestamptz, now());
+    exception when others then raise exception 'invalid input' using errcode = '22023'; end;
+    if saved > now() + interval '1 day' then saved := now(); end if;
+    select b.saved_at, b.body into old_saved, old_body from travel_shared.personal_backups b
+     where b.owner = me and b.kind = 'diary' and b.item = day for update;
+    if found and old_saved is not null and old_saved > saved then
+      return jsonb_build_object('date', day, 'saved_at', old_saved, 'kept', true);
+    end if;
+    if not found and (select count(*) from travel_shared.personal_backups where owner = me and kind = 'diary') >= 3000 then
+      raise exception 'diary limit' using errcode = '54000';
+    end if;
+    -- 같은 일기(저장 시각이 같음)의 예전 사진을 파일로 옮기는 경우: 서버에 있던 원본과 바이트까지 같아야 한다
+    if found and new_path is not null and old_body ? 'photo' and old_saved = saved
+       and encode(pg_catalog.sha256(decode(split_part(old_body->>'photo', ',', 2), 'base64')), 'hex') <> entry->>'photo_sha256' then
+      raise exception 'photo mismatch' using errcode = '22023';
+    end if;
+    insert into travel_shared.personal_backups (owner, kind, item, body, saved_at, updated_at, legacy_body)
+    values (me, 'diary', day, entry, saved, now(), null)
+    on conflict (owner, kind, item) do update set body = excluded.body, saved_at = excluded.saved_at,
+      rev = travel_shared.personal_backups.rev + 1, updated_at = now(),
+      -- 예전 방식(base64) 원본은 지우지 않고 처음 한 번 보관한다(정리는 운영자 별도 승인 후)
+      legacy_body = coalesce(travel_shared.personal_backups.legacy_body,
+                             case when new_path is not null and travel_shared.personal_backups.body ? 'photo'
+                                  then travel_shared.personal_backups.body end);
+    -- 바뀐 사진 파일은 지우지 않고 정리 목록에만 기록
+    if old_body->>'photo_path' is not null and old_body->>'photo_path' is distinct from new_path then
+      perform travel_shared.photo_retire('personal-photos', old_body->>'photo_path', 'replaced');
+    end if;
+    return jsonb_build_object('date', day, 'saved_at', saved, 'photo', case when new_path is not null then 'storage' else 'base64' end);
+  end if;
+
+  raise exception 'invalid action' using errcode = '22023';
+end;
+$$;
+
+revoke all on function public.travel_personal_backup(jsonb) from public, anon;
+grant execute on function public.travel_personal_backup(jsonb) to authenticated;
+
+create or replace function public.travel_photo_storage_report()
+returns jsonb language plpgsql stable security definer set search_path to '' as $function$
+begin
+  if not exists (select 1 from travel_shared.app_operator a where a.account = travel_shared.photo_live_member()) then
+    raise exception 'access denied' using errcode = '42501';
+  end if;
+  return jsonb_build_object(
+    'objects', (select count(*) from storage.objects o where o.bucket_id in ('trip-photos', 'personal-photos')),
+    'bytes', (select coalesce(sum((o.metadata->>'size')::bigint), 0) from storage.objects o where o.bucket_id in ('trip-photos', 'personal-photos')),
+    'unlinked_over_1_day', (select count(*) from storage.objects o
+      where o.bucket_id in ('trip-photos', 'personal-photos') and o.created_at < now() - interval '1 day'
+        and not exists (select 1 from travel_shared.trip_covers c where c.photo_path = o.name)
+        and not exists (select 1 from travel_shared.photos p where p.photo_path = o.name)
+        and not exists (select 1 from travel_shared.member_photos m where m.path = o.name)
+        and not exists (select 1 from travel_shared.personal_backups b where b.kind = 'diary' and b.body->>'photo_path' = o.name)),
+    'retired', (select count(*) from travel_shared.retired_photo_objects),
+    'legacy_base64', jsonb_build_object(
+      'trip_covers', (select count(*) from travel_shared.trip_covers where photo is not null),
+      'photos', (select count(*) from travel_shared.photos where photo is not null)),
+    -- v0.6.83 개인 세줄일기 사진(개수만. 운영자도 사진 내용·경로는 보지 않는다)
+    'personal_diary', jsonb_build_object(
+      'storage', (select count(*) from travel_shared.personal_backups where kind = 'diary' and body ? 'photo_path'),
+      'base64', (select count(*) from travel_shared.personal_backups where kind = 'diary' and body ? 'photo'),
+      'legacy_kept', (select count(*) from travel_shared.personal_backups where kind = 'diary' and legacy_body is not null)));
+end;
+$function$;
+revoke all on function public.travel_photo_storage_report() from public, anon, authenticated;
+grant execute on function public.travel_photo_storage_report() to authenticated;
+
+commit;
+
+-- 적용 후 확인 (읽기 전용)
+-- select count(*) from travel_shared.personal_backups where kind = 'diary';                                   -- 적용 전과 같음
+-- select count(*) filter (where body ? 'photo') from travel_shared.personal_backups where kind = 'diary';    -- 적용 전과 같음(앱이 옮기기 전)
+-- select travel_shared.photo_path_parts('personal-photos', '00000000-0000-4000-8000-000000000001/diary/2026-12-10/00000000-0000-4000-8000-000000000002.jpg');  -- kind diary
+-- select has_function_privilege('anon', 'public.travel_personal_backup(jsonb)', 'execute');                 -- false
+-- select policyname, cmd from pg_policies where schemaname='storage' and tablename='objects' and policyname like 'travel photos%';  -- 바뀌지 않음(SELECT, INSERT)
+--
+-- 롤백 (실행 순서대로. 회원의 일기·사진 파일은 지우지 않는다)
+--   1) db-drafts/personal-backup.sql의 travel_personal_backup 함수 부분만 다시 실행(예전 함수로 되돌림)
+--      → 이미 파일로 옮긴 날짜는 예전 앱이 받지 못하므로, 되돌리기 전에 legacy_body로 본문을 되돌린다:
+--      update travel_shared.personal_backups set body = legacy_body where kind = 'diary' and legacy_body is not null and body ? 'photo_path'
+--        and legacy_body->>'savedAt' is not distinct from body->>'savedAt';  -- 옮긴 뒤 다시 고친 일기는 건드리지 않음
+--   2) db-drafts/photo-storage.sql의 photo_path_parts·travel_photo_storage_report 부분만 다시 실행
+--   legacy_body 열과 Storage 파일은 남겨도 무해(정리는 운영자 별도 승인).
+ or coalesce(operation,'') not in ('trash','restore','purge','remove-photo')
+       or coalesce(input->>'expected_rev','') !~ '^[0-9]{1,10}    day := input->>'date';
+    entry := input->'entry';
+    if day !~ '^\d{4}-\d{2}-\d{2}$' or jsonb_typeof(entry) <> 'object' or entry->>'date' is distinct from day
+       or jsonb_typeof(entry->'lines') <> 'array' or jsonb_array_length(entry->'lines') > 3
+       or octet_length(entry::text) > 3145728 then
+      raise exception 'invalid input' using errcode = '22023';
+    end if;
+    -- 사진은 둘 중 하나: 예전 방식(base64) 또는 v0.6.83 사진 파일 경로(+ SHA-256, 크기)
+    new_path := entry->>'photo_path';
+    if new_path is not null then
+      if entry ? 'photo' or coalesce(entry->>'photo_sha256', '') !~ '^[0-9a-f]{64}$'
+         or coalesce(entry->>'photo_size', '') !~ '^[0-9]{1,8}$'
+         or travel_shared.photo_path_parts('personal-photos', new_path)->>'kind' is distinct from 'diary'
+         or split_part(new_path, '/', 1) <> me::text or split_part(new_path, '/', 3) <> day then
+        raise exception 'invalid input' using errcode = '22023';
+      end if;
+      -- 이 회원이 실제로 올린 파일이고 크기가 같아야 기록한다(올리지 않은 경로·남의 파일 거부)
+      if not exists (select 1 from storage.objects o where o.bucket_id = 'personal-photos' and o.name = new_path
+                       and coalesce(o.owner_id, o.owner::text) = me::text
+                       and (o.metadata->>'size')::bigint = (entry->>'photo_size')::bigint) then
+        raise exception 'photo not uploaded' using errcode = '22023';
+      end if;
+    elsif coalesce(entry->>'photo', '') !~ '^data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}$' then
+      raise exception 'invalid input' using errcode = '22023';
+    end if;
+    begin saved := coalesce((entry->>'savedAt')::timestamptz, now());
+    exception when others then raise exception 'invalid input' using errcode = '22023'; end;
+    if saved > now() + interval '1 day' then saved := now(); end if;
+    select b.saved_at, b.body into old_saved, old_body from travel_shared.personal_backups b
+     where b.owner = me and b.kind = 'diary' and b.item = day for update;
+    if found and old_saved is not null and old_saved > saved then
+      return jsonb_build_object('date', day, 'saved_at', old_saved, 'kept', true);
+    end if;
+    if not found and (select count(*) from travel_shared.personal_backups where owner = me and kind = 'diary') >= 3000 then
+      raise exception 'diary limit' using errcode = '54000';
+    end if;
+    -- 같은 일기(저장 시각이 같음)의 예전 사진을 파일로 옮기는 경우: 서버에 있던 원본과 바이트까지 같아야 한다
+    if found and new_path is not null and old_body ? 'photo' and old_saved = saved
+       and encode(pg_catalog.sha256(decode(split_part(old_body->>'photo', ',', 2), 'base64')), 'hex') <> entry->>'photo_sha256' then
+      raise exception 'photo mismatch' using errcode = '22023';
+    end if;
+    insert into travel_shared.personal_backups (owner, kind, item, body, saved_at, updated_at, legacy_body)
+    values (me, 'diary', day, entry, saved, now(), null)
+    on conflict (owner, kind, item) do update set body = excluded.body, saved_at = excluded.saved_at,
+      rev = travel_shared.personal_backups.rev + 1, updated_at = now(),
+      -- 예전 방식(base64) 원본은 지우지 않고 처음 한 번 보관한다(정리는 운영자 별도 승인 후)
+      legacy_body = coalesce(travel_shared.personal_backups.legacy_body,
+                             case when new_path is not null and travel_shared.personal_backups.body ? 'photo'
+                                  then travel_shared.personal_backups.body end);
+    -- 바뀐 사진 파일은 지우지 않고 정리 목록에만 기록
+    if old_body->>'photo_path' is not null and old_body->>'photo_path' is distinct from new_path then
+      perform travel_shared.photo_retire('personal-photos', old_body->>'photo_path', 'replaced');
+    end if;
+    return jsonb_build_object('date', day, 'saved_at', saved, 'photo', case when new_path is not null then 'storage' else 'base64' end);
+  end if;
+
+  raise exception 'invalid action' using errcode = '22023';
+end;
+$$;
+
+revoke all on function public.travel_personal_backup(jsonb) from public, anon;
+grant execute on function public.travel_personal_backup(jsonb) to authenticated;
+
+create or replace function public.travel_photo_storage_report()
+returns jsonb language plpgsql stable security definer set search_path to '' as $function$
+begin
+  if not exists (select 1 from travel_shared.app_operator a where a.account = travel_shared.photo_live_member()) then
+    raise exception 'access denied' using errcode = '42501';
+  end if;
+  return jsonb_build_object(
+    'objects', (select count(*) from storage.objects o where o.bucket_id in ('trip-photos', 'personal-photos')),
+    'bytes', (select coalesce(sum((o.metadata->>'size')::bigint), 0) from storage.objects o where o.bucket_id in ('trip-photos', 'personal-photos')),
+    'unlinked_over_1_day', (select count(*) from storage.objects o
+      where o.bucket_id in ('trip-photos', 'personal-photos') and o.created_at < now() - interval '1 day'
+        and not exists (select 1 from travel_shared.trip_covers c where c.photo_path = o.name)
+        and not exists (select 1 from travel_shared.photos p where p.photo_path = o.name)
+        and not exists (select 1 from travel_shared.member_photos m where m.path = o.name)
+        and not exists (select 1 from travel_shared.personal_backups b where b.kind = 'diary' and b.body->>'photo_path' = o.name)),
+    'retired', (select count(*) from travel_shared.retired_photo_objects),
+    'legacy_base64', jsonb_build_object(
+      'trip_covers', (select count(*) from travel_shared.trip_covers where photo is not null),
+      'photos', (select count(*) from travel_shared.photos where photo is not null)),
+    -- v0.6.83 개인 세줄일기 사진(개수만. 운영자도 사진 내용·경로는 보지 않는다)
+    'personal_diary', jsonb_build_object(
+      'storage', (select count(*) from travel_shared.personal_backups where kind = 'diary' and body ? 'photo_path'),
+      'base64', (select count(*) from travel_shared.personal_backups where kind = 'diary' and body ? 'photo'),
+      'legacy_kept', (select count(*) from travel_shared.personal_backups where kind = 'diary' and legacy_body is not null)));
+end;
+$function$;
+revoke all on function public.travel_photo_storage_report() from public, anon, authenticated;
+grant execute on function public.travel_photo_storage_report() to authenticated;
+
+commit;
+
+-- 적용 후 확인 (읽기 전용)
+-- select count(*) from travel_shared.personal_backups where kind = 'diary';                                   -- 적용 전과 같음
+-- select count(*) filter (where body ? 'photo') from travel_shared.personal_backups where kind = 'diary';    -- 적용 전과 같음(앱이 옮기기 전)
+-- select travel_shared.photo_path_parts('personal-photos', '00000000-0000-4000-8000-000000000001/diary/2026-12-10/00000000-0000-4000-8000-000000000002.jpg');  -- kind diary
+-- select has_function_privilege('anon', 'public.travel_personal_backup(jsonb)', 'execute');                 -- false
+-- select policyname, cmd from pg_policies where schemaname='storage' and tablename='objects' and policyname like 'travel photos%';  -- 바뀌지 않음(SELECT, INSERT)
+--
+-- 롤백 (실행 순서대로. 회원의 일기·사진 파일은 지우지 않는다)
+--   1) db-drafts/personal-backup.sql의 travel_personal_backup 함수 부분만 다시 실행(예전 함수로 되돌림)
+--      → 이미 파일로 옮긴 날짜는 예전 앱이 받지 못하므로, 되돌리기 전에 legacy_body로 본문을 되돌린다:
+--      update travel_shared.personal_backups set body = legacy_body where kind = 'diary' and legacy_body is not null and body ? 'photo_path'
+--        and legacy_body->>'savedAt' is not distinct from body->>'savedAt';  -- 옮긴 뒤 다시 고친 일기는 건드리지 않음
+--   2) db-drafts/photo-storage.sql의 photo_path_parts·travel_photo_storage_report 부분만 다시 실행
+--   legacy_body 열과 Storage 파일은 남겨도 무해(정리는 운영자 별도 승인).
+ then
+      raise exception 'invalid input' using errcode = '22023';
+    end if;
+    select b.rev, b.body, b.diary_state, b.diary_generation, b.saved_at into current_rev, old_body, old_state, old_generation, old_saved
+      from travel_shared.personal_backups b where b.owner = me and b.kind = 'diary' and b.item = day for update;
+    if not found or current_rev::text is distinct from input->>'expected_rev' then
+      return jsonb_build_object('conflict',true);
+    end if;
+    if (operation in ('trash','remove-photo') and old_state <> 'active')
+       or (operation in ('restore','purge') and old_state <> 'trash') then
+      return jsonb_build_object('conflict',true);
+    end if;
+    if operation in ('purge','remove-photo') and old_body->>'photo_path' is not null then
+      perform travel_shared.photo_retire('personal-photos', old_body->>'photo_path', 'diary-' || operation);
+    end if;
+    update travel_shared.personal_backups set
+      diary_state = case operation when 'trash' then 'trash' when 'restore' then 'active' when 'purge' then 'purged' else diary_state end,
+      diary_generation = diary_generation + 1, rev = rev + 1, updated_at = now(),
+      body = case operation when 'purge' then jsonb_build_object('date',day)
+             when 'remove-photo' then (body - 'photo' - 'photo_path' - 'photo_sha256' - 'photo_size') || '{"photo_none":true}'::jsonb
+             else body end,
+      legacy_body = case when operation = 'purge' then null else legacy_body end
+      where owner = me and kind = 'diary' and item = day
+      returning rev, diary_state, diary_generation into current_rev, old_state, old_generation;
+    return jsonb_build_object('ok',true,'date',day,'state',old_state,'generation',old_generation,'rev',current_rev,'saved_at',old_saved);
   end if;
 
   if act = 'put_diary' then
