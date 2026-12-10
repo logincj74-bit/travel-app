@@ -81,7 +81,7 @@
       if (stopped) throw { code: '42501' };
       const client = await getClient();
       if (stopped) throw { code: '42501' };
-      const { data, error } = await client.rpc('travel_personal_backup', { input: { ...input, expected_owner: accountId } });
+      const { data, error } = await client.rpc('travel_personal_backup', { input: { ...input, diary_lifecycle: true, expected_owner: accountId } });
       if (stopped) throw { code: '42501' };
       if (error) throw error;
       return data;
@@ -136,10 +136,13 @@
     let migrateLeft = 0;
     let localDates = new Set();
     let storageReady = false;
+    let lifecycleReady = false;
+    let lifecycleBusy = false;
+    const lifecycle = new Map();
     // 서버가 형식·권한 때문에 거부한 경우만 '거부'(예전 방식으로 백업). 그 밖(연결 끊김, 서버 오류 등)은 다음 실행에서 다시 시도.
     const refusedError = error => !!error && (error.code === '22023' || error.code === 'forbidden');
     const keyOf = (date, at) => date + '|' + (Date.parse(at || '') || 0);
-    const stripPhoto = entry => { const { photo, photoPath, photoSha256, ...rest } = entry; return rest; };
+    const stripPhoto = entry => { const { photo, photoPath, photoSha256, diaryState, diaryGeneration, diaryRev, diaryRecreate, photo_none, ...rest } = entry; return rest; };
 
     async function storeFile(blob, date, known) {
       const sha = await store.sha256(blob);
@@ -160,19 +163,37 @@
       await diary.put({ ...cur, photoPath: ref.path, photoSha256: ref.sha });
     }
 
+    const guard = entry => ({ generation: entry.diaryGeneration || 0, ...(entry.diaryRecreate ? { recreate: true } : {}) });
+    async function acceptPut(date, entry, res) {
+      if (res?.kept) { if (res.lifecycle_conflict) again = true; return; }
+      if (res?.generation == null || stopped) return;
+      const cur = await diary.get(date);
+      if (cur && cur.savedAt === entry.savedAt && (cur.diaryGeneration || 0) === (entry.diaryGeneration || 0)) {
+        await diary.put({ ...cur, diaryState:'active', diaryGeneration:res.generation, diaryRev:res.rev, diaryRecreate:false });
+      }
+    }
     async function putBase64(date, entry, blob) {
       const photo = await blobToDataURL(blob);
-      const res = await rpc({ action: 'put_diary', date, entry: { ...stripPhoto(entry), photo } });
+      const res = await rpc({ action: 'put_diary', date, ...guard(entry), entry: { ...stripPhoto(entry), photo } });
+      await acceptPut(date, entry, res);
       if (!res?.kept) photoKind.set(date, 'base64');
     }
     async function putEntry(date, entry, storageOn) {
       const blob = entry.photo;
+      if (!(blob instanceof Blob)) {
+        if (!lifecycleReady) throw new Error('diary lifecycle not ready');
+        const res = await rpc({ action:'put_diary', date, ...guard(entry), entry:{ ...stripPhoto(entry), photo_none:true } });
+        await acceptPut(date, entry, res);
+        if (!res?.kept) photoKind.set(date,'none');
+        return;
+      }
       const key = keyOf(date, entry.savedAt);
       if (storageOn && blob.size <= store.MAX && !large.has(key) && !refused.has(key)) {
         try {
           const ref = await storeFile(blob, date, { path: entry.photoPath, sha: entry.photoSha256 });
           await remember(date, entry.savedAt, ref);
-          const res = await rpc({ action: 'put_diary', date, entry: { ...stripPhoto(entry), photo_path: ref.path, photo_sha256: ref.sha, photo_size: ref.size } });
+          const res = await rpc({ action: 'put_diary', date, ...guard(entry), entry: { ...stripPhoto(entry), photo_path: ref.path, photo_sha256: ref.sha, photo_size: ref.size } });
+          await acceptPut(date, entry, res);
           if (!res?.kept) photoKind.set(date, 'storage');
           return;
         } catch (error) {
@@ -189,17 +210,31 @@
       if (!diary) return;
       failed.clear();
       const local = await diary.list();
-      localDates = new Set(local.map(x => x.date));
+      localDates = new Set(local.filter(x => (!x.diaryState || x.diaryState === 'active') && x.hasPhoto !== false).map(x => x.date));
+      lifecycle.clear(); photoKind.clear();
       const remote = Array.isArray(remoteList) ? remoteList : [];
       const server = new Map(remote.map(x => [x.date, x.saved_at ? Date.parse(x.saved_at) : 0]));
-      for (const x of remote) photoKind.set(x.date, x.photo === 'storage' ? 'storage' : 'base64');
-      const localMap = new Map(local.map(x => [x.date, x.savedAt ? Date.parse(x.savedAt) : 0]));
-      const up = local.filter(x => !server.has(x.date) || !x.savedAt || Date.parse(x.savedAt) > server.get(x.date) || pendingDiary.has(x.date)).map(x => x.date);
-      const down = [...server.keys()].filter(date => !localMap.has(date) || (localMap.get(date) && server.get(date) > localMap.get(date)));
+      for (const x of remote) {
+        lifecycle.set(x.date,x);
+        if ((!x.state || x.state === 'active') && x.photo !== 'none') photoKind.set(x.date, x.photo === 'storage' ? 'storage' : 'base64');
+      }
+      const localMap = new Map(local.map(x => [x.date, x]));
+      const canRecreate = (x,r) => r?.state === 'purged' && x?.diaryRecreate && (x.diaryGeneration || 0) === r.generation;
+      const differs = (x,r) => !!r && ((x.diaryState || 'active') !== (r.state || 'active') || (x.diaryGeneration || 0) !== (r.generation || 0));
+      const up = local.filter(x => {
+        const r = lifecycle.get(x.date);
+        if (canRecreate(x,r)) return true;
+        if ((x.diaryState && x.diaryState !== 'active') || differs(x,r)) return false;
+        return !server.has(x.date) || !x.savedAt || Date.parse(x.savedAt) > server.get(x.date) || pendingDiary.has(x.date);
+      }).map(x => x.date);
+      const down = [...server.keys()].filter(date => {
+        const x=localMap.get(date), r=lifecycle.get(date);
+        return !x || (!canRecreate(x,r) && (differs(x,r) || (x.savedAt && server.get(date) > Date.parse(x.savedAt))));
+      });
       for (const date of up) {
         if (stopped) return;
         let entry = await diary.get(date);
-        if (!entry || !(entry.photo instanceof Blob)) { pendingDiary.delete(date); continue; }
+        if (!entry || (entry.diaryState && entry.diaryState !== 'active') || (!(entry.photo instanceof Blob) && !lifecycleReady)) { pendingDiary.delete(date); continue; }
         if (!entry.savedAt) { entry = { ...entry, savedAt: new Date().toISOString() }; await diary.put(entry); }
         await putEntry(date, entry, storageOn);
         pendingDiary.delete(date);
@@ -210,7 +245,16 @@
         const rows = await rpc({ action: 'get_diary', dates: down.slice(i, i + BATCH) });
         for (const row of Array.isArray(rows) ? rows : []) {
           const e = row.entry;
-          if (!e || e.date !== row.date || !Array.isArray(e.lines)) continue;
+          if (!e || e.date !== row.date) continue;
+          const rs = row.state || 'active', rg = row.generation || 0;
+          if (rs === 'purged') {
+            const cur = await diary.get(row.date);
+            if (stopped) return;
+            if (canRecreate(cur,row)) continue;
+            await diary.put({date:row.date, savedAt:lifecycle.get(row.date)?.saved_at || '', diaryState:'purged', diaryGeneration:rg, diaryRev:row.rev});
+            pendingDiary.delete(row.date); changed = true; continue;
+          }
+          if (!Array.isArray(e.lines)) continue;
           let photo = null, extra = {};
           if (e.photo_path) {
             if (!store) { failed.add(row.date); continue; }
@@ -221,12 +265,14 @@
             } catch {}
             if (!photo) { failed.add(row.date); continue; }
           } else photo = dataURLToBlob(e.photo);
-          if (!photo || stopped) continue;
+          if ((!photo && e.photo_none !== true) || stopped) continue;
           // 받는 동안 이 기기에서 더 최근에 고쳤으면 그대로 둔다
           const cur = await diary.get(row.date);
-          if (cur?.savedAt && e.savedAt && Date.parse(cur.savedAt) > Date.parse(e.savedAt)) continue;
+          if (canRecreate(cur,row)) continue;
+          if (cur?.savedAt && e.savedAt && !differs(cur,row) && Date.parse(cur.savedAt) > Date.parse(e.savedAt)) continue;
           const { photo_path, photo_sha256, photo_size, photo: _old, ...rest } = e;
-          await diary.put({ ...rest, photo, ...extra });
+          await diary.put({ ...rest, photo, ...extra, diaryState:rs, diaryGeneration:rg, diaryRev:row.rev });
+          pendingDiary.delete(row.date);
           changed = true;
         }
       }
@@ -235,7 +281,7 @@
       migrateLeft = 0;
       if (!storageOn) return;
       const savedOf = date => remote.find(x => x.date === date)?.saved_at || '';
-      const todo = remote.filter(x => photoKind.get(x.date) === 'base64' && !up.includes(x.date)
+      const todo = remote.filter(x => (!x.state || x.state === 'active') && photoKind.get(x.date) === 'base64' && !up.includes(x.date)
         && !large.has(keyOf(x.date, x.saved_at)) && !refused.has(keyOf(x.date, x.saved_at))).map(x => x.date);
       for (let i = 0; i < todo.length && i < MIGRATE_PER_RUN; i += 5) {
         if (stopped) return;
@@ -248,7 +294,7 @@
           if (blob.size > store.MAX) { large.add(keyOf(row.date, savedOf(row.date))); continue; }
           try {
             const ref = await storeFile(blob, row.date, null);
-            const res = await rpc({ action: 'put_diary', date: row.date, entry: { ...stripPhoto(e), photo_path: ref.path, photo_sha256: ref.sha, photo_size: ref.size } });
+            const res = await rpc({ action: 'put_diary', date: row.date, generation:row.generation || 0, entry: { ...stripPhoto(e), photo_path: ref.path, photo_sha256: ref.sha, photo_size: ref.size } });
             if (!res?.kept) photoKind.set(row.date, 'storage');
             await remember(row.date, e.savedAt, ref);
           } catch (error) {
@@ -263,7 +309,7 @@
     }
 
     function photoSummary() {
-      const dates = new Set([...photoKind.keys(), ...localDates, ...pendingDiary]);
+      const dates = new Set([...photoKind.keys()].filter(d => photoKind.get(d) !== 'none').concat([...localDates]));
       let saved = 0, waiting = 0, kept = 0;
       const held = [...large, ...refused];
       for (const d of dates) {
@@ -284,6 +330,7 @@
         checkedAt = Date.now();
         await syncTrips(status?.trips || null);
         storageReady = !!(status?.photo_storage && store);
+        lifecycleReady = !!status?.diary_lifecycle;
         await syncDiary(status?.diary, storageReady);
         state.photos = photoSummary(); meta.large = [...large].slice(-500); meta.refused = [...refused].slice(-500); saveMeta();
         if (!stopped) set('ok');
@@ -298,6 +345,7 @@
 
     function run() {
       if (stopped) return Promise.resolve();
+      if (lifecycleBusy) { again = true; return Promise.resolve(); }
       if (running) { again = true; return running; }
       running = runOnce().finally(() => {
         running = null;
@@ -311,8 +359,48 @@
       timer = setTimeout(run, delay);
     }
 
+    // Deletion/restore is explicit and online only. Never guess a server revision.
+    async function changeDiary(date, operation, snapshot) {
+      if (stopped || lifecycleBusy || !lifecycleReady || navigator.onLine === false) throw new Error('서버 연결을 확인해 주세요.');
+      lifecycleBusy = true;
+      try {
+        if (running) await running;
+        if (stopped) throw new Error('다시 로그인해 주세요.');
+        // Flush local edits before changing lifecycle; reject if another device has a newer record.
+        let status = await rpc({action:'status'});
+        let remote = status.diary?.find(x=>x.date===date);
+        const cur = await diary.get(date);
+        if (!cur || cur.savedAt !== snapshot.savedAt || (cur.diaryGeneration || 0) !== (snapshot.diaryGeneration || 0)
+          || (cur.diaryState || 'active') !== (snapshot.diaryState || 'active')) throw new Error('다른 기기의 변경 내용을 먼저 확인해 주세요.');
+        if ((!remote || (remote.state === 'active' && Date.parse(cur.savedAt) > Date.parse(remote.saved_at))) && (cur.diaryState || 'active') === 'active') {
+          await putEntry(date,cur,storageReady);
+          status = await rpc({action:'status'});
+          remote = status.diary?.find(x=>x.date===date);
+        }
+        if (!remote || remote.rev == null || (remote.state || 'active') !== (cur.diaryState || 'active')
+            || (remote.generation || 0) !== (cur.diaryGeneration || 0)
+            || Date.parse(remote.saved_at) !== Date.parse(cur.savedAt)) throw new Error('다른 기기의 변경 내용을 먼저 확인해 주세요.');
+        const res = await rpc({action:'diary_lifecycle',date,operation,expected_rev:remote.rev});
+        if (!res?.ok) throw new Error('다른 기기의 변경 내용을 먼저 확인해 주세요.');
+        const current = await diary.get(date);
+        if (!stopped && current && current.savedAt === cur.savedAt && (current.diaryGeneration || 0) === (cur.diaryGeneration || 0)) {
+          let next = {...current,diaryState:res.state,diaryGeneration:res.generation,diaryRev:res.rev,diaryRecreate:false};
+          if (operation === 'purge') next = {date,savedAt:cur.savedAt,diaryState:'purged',diaryGeneration:res.generation,diaryRev:res.rev};
+          if (operation === 'remove-photo') { next.photo=null; delete next.photoPath; delete next.photoSha256; next.photo_none=true; }
+          await diary.put(next); pendingDiary.delete(date);
+        }
+        onChange?.({kind:'diary'});
+        return res;
+      } finally {
+        lifecycleBusy=false;
+        if (!stopped) schedule(0);
+      }
+    }
+
     return {
       state,
+      changeDiary,
+      get lifecycleReady(){return lifecycleReady;},
       run,
       // 15초마다 오는 로그인 확인에서 부른다. 바뀐 게 없으면 1분에 한 번만 서버 상태를 본다.
       tick() { if (meta.dirty || pendingDiary.size || migrateLeft || failed.size || Date.now() - checkedAt > STATUS_EVERY) return run(); return Promise.resolve(); },
