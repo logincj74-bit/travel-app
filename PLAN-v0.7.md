@@ -47,7 +47,10 @@
 1. (ChatGPT) Supabase Auth
    - Redirect URLs에 `https://logincj74-bit.github.io/travel-app/account.html**`
    - Reset Password 템플릿 링크를 `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=recovery`로
-2. (이청 결정 → ChatGPT) Custom SMTP: 보낼 주소와 서비스 선택(예: Gmail 앱 비밀번호, Resend, 네이버 웍스 등)
+2. Custom SMTP: **Gmail로 결정(2026-12-10, 이청)**
+   - (이청) 보낼 Gmail 계정에 2단계 인증을 켜고 **앱 비밀번호** 발급. 앱 비밀번호는 채팅·저장소에 쓰지 않고 Supabase 화면에만 입력
+   - (ChatGPT) Supabase › Authentication › SMTP Settings: 호스트 `smtp.gmail.com`, 포트 465(SSL) 또는 587(TLS), 사용자 = Gmail 주소, 비밀번호 = 앱 비밀번호, 보내는 사람 이름 `이청 Trip`
+   - 참고: 개인 Gmail은 하루 발송 한도가 있음(약 500통). 베타 규모에는 충분. 받는 사람에게는 보낸 주소가 그 Gmail 주소로 보임
 3. (이청) 테스트 계정으로 메일 수신 → 링크를 다른 브라우저·홈 화면 앱에서 열기 → 새 비밀번호 → 로그인
 4. 스팸함 여부와 발송 한도 기록
 - **완료 조건**: 아이폰·안드로이드에서 각 1회 성공. 실패하면 "운영자 요청" 방식만 안내하도록 이메일 탭 문구 조정(Claude)
