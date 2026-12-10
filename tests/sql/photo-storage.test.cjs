@@ -140,5 +140,34 @@ const coverPath = t => `trip/${t}/cover/${u()}.jpg`, diaryPath = (t, d = DAY) =>
   assert.ok(rep.objects >= 7 && rep.retired >= 3 && rep.legacy_base64.photos === 1 && rep.legacy_base64.trip_covers === 1, JSON.stringify(rep)); pass('운영자 보고: 파일 수·정리 목록·남은 base64 수(읽기만)');
   const after = await admin(`select trip, day::text, photo from travel_shared.photos where photo like 'data:%OLD%' union all select trip, null, photo from travel_shared.trip_covers where photo like 'data:%OLD%' order by 1,2`);
   assert.deepEqual(after.map(r => r.photo), ['data:image/jpeg;base64,OLDCOVER']); assert.ok(before.length === 2); pass('기존 base64 사진은 사용자가 바꾸기 전까지 그대로(보관된 여행 대표 사진 유지)');
+  // Two members upload before either claims an empty date. Hold the first transaction open
+  // while the second attempts to claim the same date; the second must never overwrite.
+  const raceDay = '2026-12-22', ra = diaryPath(TRIP, raceDay), rb = diaryPath(TRIP, raceDay);
+  await upload(UP, 'trip-photos', ra); await upload(OTHER, 'trip-photos', rb);
+  const first = await db();
+  let second;
+  try {
+    await first.query('begin');
+    await first.query('select set_config($1,$2,true)', ['request.jwt.claims', JSON.stringify({sub:UP,session_id:sid(UP),role:'authenticated'})]);
+    await first.query('set local role authenticated');
+    await first.query('select public.travel_photo($1::jsonb)', [{action:'diary-set',trip:TRIP,day:raceDay,path:ra}]);
+    second = await db();
+    await second.query('begin');
+    await second.query("set local lock_timeout = '5s'");
+    await second.query('select set_config($1,$2,true)', ['request.jwt.claims', JSON.stringify({sub:OTHER,session_id:sid(OTHER),role:'authenticated'})]);
+    await second.query('set local role authenticated');
+    const pending = second.query('select public.travel_photo($1::jsonb)', [{action:'diary-set',trip:TRIP,day:raceDay,path:rb}]).then(()=>null,e=>e);
+    await new Promise(resolve=>setTimeout(resolve,150));
+    await first.query('commit');
+    const err = await pending;
+    assert.equal(err?.code,'42501');
+    await second.query('rollback');
+    const saved = (await admin(`select member,photo_path from travel_shared.photos where trip='${TRIP}' and day='${raceDay}'`))[0];
+    assert.equal(saved.member,UP); assert.equal(saved.photo_path,ra);
+    pass('동시 등록: 먼저 저장한 참여자의 사진을 다른 참여자가 덮어쓸 수 없음');
+  } finally {
+    await first.query('rollback').catch(()=>{}); await first.end();
+    if(second){await second.query('rollback').catch(()=>{});await second.end();}
+  }
   console.log(passed + ' passed');
 })().catch(e => { console.error('FAIL:', e.message); process.exit(1); });
