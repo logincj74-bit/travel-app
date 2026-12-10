@@ -617,3 +617,25 @@ console.log('PASS: eight new login photos are registered, metadata-free, rotate 
  assert.ok(ci.includes('node tests/photo-storage-checks.cjs')&&ci.includes('tests/sql/photo-storage.test.cjs'));
  console.log('PASS: v0.6.82 photo storage (new photos), legacy display kept, read/upload-only policies, rollback comments stay comments');}
 
+
+
+// Bulk sharing regression: exercise actual mounted handlers, not just markup.
+{
+ const assertShare=async(kind)=>{
+  const nodes=new Map();const node=key=>{if(!nodes.has(key))nodes.set(key,{value:'',disabled:false,textContent:'',focus(){},select(){}});return nodes.get(key);};
+  const editor={innerHTML:'',querySelector:node,querySelectorAll:()=>[]};
+  const details={open:true},status={textContent:''};
+  const host={innerHTML:'',querySelector:k=>k==='details'?details:k==='[data-bulk-editor]'?editor:status};
+  const w={};let payload,clipboard='';
+  const navigator={clipboard:{writeText:async v=>{clipboard=v;}}};
+  if(kind!=='unsupported')navigator.share=async v=>{payload=v;if(kind==='abort')throw Object.assign(Error('cancel'),{name:'AbortError'});if(kind==='error')throw Error('share failed');};
+  vm.runInNewContext(read('bulk-invite.js'),{window:w,navigator,crypto:{randomUUID:()=> '12345678-1234-1234-1234-123456789012'}});
+  w.travelBulkInvite.mount(host,{title:'친구',load:async()=>({title:'',date:'',plan:''}),create:async()=>({url:'https://example.com/groups.html#invite=test',token:'test'})});
+  await details.ontoggle();await node('[data-bulk-make]').onclick();await node('[data-bulk-share]').onclick();
+  const feedback=node('[data-bulk-feedback]').textContent;assert.ok(feedback);
+  if(kind==='unsupported')assert.ok(clipboard.includes('#invite=test'));else{assert.equal(payload.url,'https://example.com/groups.html#invite=test');assert.ok(!payload.text.includes('#invite=test'));}
+  if(kind==='abort'||kind==='error')assert.ok(feedback.includes('복사'));
+ };
+ for(const kind of ['success','unsupported','abort','error'])await assertShare(kind);
+ console.log('PASS: bulk share payload, unavailable share fallback and visible failures');
+}
