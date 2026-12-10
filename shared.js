@@ -6,8 +6,10 @@
   const requestedView = new URLSearchParams(location.search).get('view');
   const views = {plan:'공동 일정',pack:'공동 준비물',expenses:'공동 경비 · 정산',claims:'비용 청구 · 입금',report:'여행 PDF',diary:'공동 일기'};
   const selectedView = Object.hasOwn(views,requestedView) ? requestedView : '';
+  const tripIcons={plan:['#5795dc','<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M8 14h2m4 0h2m-8 3h2m4 0h2"/>'],pack:['#54ad79','<rect x="5" y="5" width="14" height="17" rx="2"/><rect x="9" y="2" width="6" height="5" rx="1"/><path d="m8 14 3 3 5-6"/>'],expenses:['#c89538','<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8v4H8zM8 14h1m3 0h1m3 0h1M8 18h1m3 0h1m3 0h1"/>'],claims:['#419da9','<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 13h7m-7 3h4m5-3h2m-2 3h2"/>'],report:['#d47c75','<path d="M6 2h8l5 5v15H6zM14 2v6h5M9 13h7m-7 4h7"/>'],diary:['#a77bcf','<rect x="5" y="3" width="15" height="19" rx="2"/><path d="M5 18h15M9 9c0-3 4-3 4 0 0-3 4-3 4 0 0 2-4 5-4 5s-4-3-4-5z"/>'],manage:['#719c7f','<path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/>']};
+  const tripIcon=key=>'<svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="'+tripIcons[key][0]+'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+tripIcons[key][1]+'</svg>';
   let focusedView = false;
-  let currentView=selectedView||'plan';
+  let currentView=requestedView==='manage'?'manage':selectedView||'plan';
   const localId = new URLSearchParams(location.search).get('local');
   const legacyFriends = new URLSearchParams(location.search).has('friends');
   // Keep common feature pickers cross-category; normal family list never shows group trips.
@@ -272,9 +274,11 @@
     if(subnav) subnav.querySelectorAll('a').forEach(a=>{if(a.getAttribute('href')===(friendsDetail?'groups.html':'shared.html'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
     content.innerHTML = '<p>' + (view.room ? '<a href="groups.html?room=' + encodeURIComponent(view.room) + '">모임으로 돌아가기</a>' : friendsDetail ? '<a href="./#/past?tab=groups">지난 여행 › 길동무</a>' : '<a href="shared.html">함께 여행</a>') + '</p>' +
       '<section class="premium-landscape premium-trip-hero trip-cover-hero"><span class="premium-eyebrow">'+escape(audienceName[view.audience])+'</span><h2>'+escape(view.title)+'</h2><p class="trip-cover-date"><span aria-hidden="true">▦</span> '+escape(periodLabel(tripPeriod?.start,tripPeriod?.end)||sharedTripDateLabel(view.items,completion?.planned_end))+'</p><p>함께 만드는 여행 기록</p>'+coverMarkup(cover)+'</section><p class="trip-cover-status" role="status" aria-live="polite"></p>' +
-      periodPanel(view) + completionMarkup() + '<section aria-label="공동 여행 바로가기"><div class="grid2">'+Object.entries(views).map(([key,label])=>'<button type="button" class="btn line" data-view="'+key+'">'+label+'</button>').join('')+'</div></section>' +
+      '<section aria-label="공동 여행 바로가기"><div class="grid2 trip-feature-grid">'+Object.entries(views).map(([key,label])=>'<button type="button" class="btn line trip-feature-card" data-view="'+key+'">'+tripIcon(key)+'<span>'+label+'</span></button>').join('')+'</div></section>' +
+      ((view.owner||tripPeriod?.owner||completion?.owner)?'<section><button type="button" class="btn line trip-manage-card" data-view="manage">'+tripIcon('manage')+'<span><strong>여행 관리</strong><small>회원 초대 · 참여 관리 · 마무리</small></span><span aria-hidden="true">›</span></button></section>':'') +
+      '<div id="view-manage" tabindex="-1" hidden><h2>여행 관리</h2>'+periodPanel(view)+completionMarkup()+
       (view.owner && !view.room ? section('이 여행에만 초대', '<div id="bulk-invite-trip"></div><div id="member-invite-trip" hidden></div><p class="mi-or">회원이 아니거나 이름을 모를 때는 초대 링크를 만들어 보내세요.</p>' + form('invite',field('초대할 사람 이름',input('label','','text','required maxlength="40"')) + button('초대 링크 만들기')) +
-        '<div id="invite-link"></div><details><summary>참여 신청과 공유 중인 길동무</summary><button type="button" class="btn line" id="refresh-participants">참여 상태 새로고침</button><div id="shared-participants">' + participantMarkup(view) + '</div></details>') : '') +
+        '<div id="invite-link"></div><details><summary>참여 신청과 공유 중인 길동무</summary><button type="button" class="btn line" id="refresh-participants">참여 상태 새로고침</button><div id="shared-participants">' + participantMarkup(view) + '</div></details>') : '') + '</div>' +
       '<section><button type="button" class="btn line" id="record-trash">공동 기록 휴지통</button></section>' +
       '<section id="view-report" tabindex="-1"><h2>여행 기록</h2><button type="button" class="btn line" id="trip-report">여행 보고서 · PDF 저장</button></section>' +
       section('공동 일정표',collection(view.items,'plan'),'view-plan') + section('공동 준비물',collection(view.items,'pack'),'view-pack') +
@@ -330,13 +334,14 @@
     if(sms){const claims=document.getElementById('view-claims');if(claims)claims.insertAdjacentElement('afterend',sms.parentElement);}
     if(sms){sms.hidden=true;app.rpc('travel_settlement_sms_allowed',{trip_id:active}).then(({data,error})=>{if(!error&&data===true&&sms.isConnected)sms.hidden=false;}).catch(()=>{});sms.onclick=()=>window.travelSettlementSms({api:app,tripId:active,title:view.title,data:expenseData,me:memberId,say});}
     const focus = (key,scroll=true) => {
+      if(key==='manage'&&!(view.owner||tripPeriod?.owner||completion?.owner))key='plan';
       currentView=key;
-      for(const name of ['plan','pack','expenses','report','diary']){const el=document.getElementById('view-'+name);if(el)el.hidden=name!==key&&!(name==='expenses'&&key==='claims');}
+      for(const name of ['plan','pack','expenses','report','diary','manage']){const el=document.getElementById('view-'+name);if(el)el.hidden=name!==key&&!(name==='expenses'&&key==='claims');}
       content.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('primary',b.dataset.view===key);b.classList.toggle('line',b.dataset.view!==key);b.setAttribute('aria-pressed',String(b.dataset.view===key));});
       const el=document.getElementById('view-'+key)||document.getElementById('view-expenses');if(el&&scroll){el.scrollIntoView({block:'start'});}
     };
     content.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{const url=new URL(location.href);url.searchParams.set('view',b.dataset.view);window.travelHistory.push(url.href);focus(b.dataset.view);});
-    window.onpopstate=()=>{const key=new URLSearchParams(location.search).get('view');focus(Object.hasOwn(views,key)?key:'plan',false);};
+    window.onpopstate=()=>{const key=new URLSearchParams(location.search).get('view');focus(Object.hasOwn(views,key)||key==='manage'?key:'plan',false);};
     focus(currentView,false);if(selectedView&&!focusedView){focusedView=true;if(selectedView==='report')content.querySelector('#trip-report').click();}
   }
 
