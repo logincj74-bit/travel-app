@@ -2,7 +2,10 @@
 
 - 기준: main f72cbf961c6405b7abc714bc1aa675269d6185e6 (v0.6.81) / 브랜치 `premium-v0.6.82` / PR #67 https://github.com/logincj74-bit/travel-app/pull/67
 - 시작 전 확인: 병합 후 자동 검사 #291(id 48454428068) success, Pages 배포 #99(id 48454426426) success, 운영 sw VERSION v0.6.81
-- **운영 DB·Storage는 바꾸지 않았다.** SQL 1개(`db-drafts/photo-storage.sql`)를 ChatGPT가 검토·적용한다. Edge Function·Auth 변경 없음.
+- **운영 결과(2026-12-10, ChatGPT·이청님 보고)**: PR #67 병합 `82e4c279c1eff688ceb1c53e55435360933adee9`, 병합 후 자동 검사 id 48489112406 success, Pages 배포 id 48489110735 success, 운영 sw VERSION v0.6.82.
+  `photo_storage_v0682` 적용(버킷 2개 비공개·1MiB·JPEG, 정책 SELECT·INSERT만, 표 RLS, 비회원 실행 차단, 적용 전후 기존 사진 해시 일치). 적용 전에 ChatGPT가 동시 등록 덮어쓰기 방지(커밋 809a05d, 1f588c5)를 보완.
+  운영자 실기기 보고 10/10 PASS(아래 9절 중 "실기기 촬영 → 업로드 → 표시"와 "실제 Storage 동작"은 이 범위에서 확인됨. 모든 기기·권한 조합은 아님).
+- (작성 당시) 운영 DB·Storage는 바꾸지 않았다. SQL 1개(`db-drafts/photo-storage.sql`)를 ChatGPT가 검토·적용한다. Edge Function·Auth 변경 없음.
 - **기존 사진 데이터는 옮기거나 지우지 않는다.** 기존 base64 사진은 그대로 보이고, 새로 올리는 사진부터 Storage에 저장한다.
 
 ## 1. 문서 갱신 (2026-12-10 운영 작업 반영)

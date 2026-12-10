@@ -90,7 +90,7 @@
       onChange: syncChanged
     });
   }
-  function stopSync() { sync?.stop(); sync = null; syncId = null; }
+  function stopSync() { sync?.stop(); sync = null; syncId = null; window.travelPhotoStore?.clear?.(); }
   const SYNC_TEXT = {
     idle: '서버 백업을 확인하고 있어요', syncing: '서버에 백업하는 중이에요',
     off: '서버 백업 준비 중 · 지금은 이 기기에만 저장돼요', offline: '오프라인 · 연결되면 자동으로 백업해요',
@@ -103,12 +103,26 @@
     if (st.status === 'ok') { const d = new Date(st.at); return '자동 백업 켜짐 · 마지막 ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
     return SYNC_TEXT[st.status] || SYNC_TEXT.idle;
   }
+  // v0.6.83: 세줄일기 사진 저장 상태(서버가 사진 파일 저장을 지원할 때만 보임)
+  function photoText() {
+    const st = sync?.state, ph = st?.photos;
+    if (!ph || !ph.ready || !ph.total) return '';
+    const counts = `세줄일기 사진 ${ph.total}장 · 서버 저장 ${ph.saved}` + (ph.waiting ? ` · 대기 ${ph.waiting}` : '') + (ph.failed ? ` · 실패 ${ph.failed}` : '') + (ph.kept ? ` · 기존 방식 백업 ${ph.kept}` : '');
+    let head;
+    if (st.status === 'offline' && (ph.waiting || ph.failed)) head = '인터넷에 다시 연결되면 저장을 계속합니다';
+    else if (st.status === 'syncing' && ph.waiting) head = '여행 사진을 서버에 저장하고 있어요';
+    else if (ph.failed) head = '일부 사진을 저장하지 못했어요 · 눌러서 다시 시도해 주세요';
+    else if (ph.waiting) head = '여행 사진을 서버에 저장하고 있어요';
+    else head = '소중한 사진이 안전하게 저장되었어요';
+    return head + '\n' + counts + ((ph.waiting || ph.failed) ? '\n기존 사진은 이 기기에 안전하게 보존되어 있어요' : '');
+  }
   const syncFooter = () => sync?.state.status === 'ok' || (sync?.state.at && sync.state.status !== 'off') ? '개인 여행·세줄일기는 이 기기와 내 계정 서버 백업에 저장돼요' : '개인 여행 데이터는 이 기기에 저장돼요';
-  const diaryNote = () => sync?.state.status === 'ok' ? '일기와 사진은 이 기기에 저장되고 내 계정으로 서버에 자동 백업돼요.' : '일기와 사진은 이 기기의 브라우저에 저장돼요.';
+  const diaryNote = () => sync?.state.status === 'ok' ? (sync.state.photos?.ready ? '일기와 사진은 이 기기에 저장되고, 내 계정 서버에도 안전하게 저장돼요. 다른 기기에서 로그인해도 같은 일기를 볼 수 있어요.' : '일기와 사진은 이 기기에 저장되고 내 계정으로 서버에 자동 백업돼요.') : '일기와 사진은 이 기기의 브라우저에 저장돼요.';
   function syncChanged({ kind }) {
     if (kind === 'state') {
       for (const node of $app.querySelectorAll('[data-sync-status]')) node.textContent = syncText();
       for (const node of $app.querySelectorAll('[data-sync-footer]')) node.textContent = syncFooter();
+      for (const node of $app.querySelectorAll('[data-sync-photos]')) { node.textContent = photoText(); node.hidden = !node.textContent; }
       diary.note?.();
       return;
     }
@@ -257,7 +271,7 @@
     plane: '<path d="M2 16l20-8-8 14-2-6z"/><path d="M12 16l10-8"/>'
   };
   const svg = (k, s) => `<svg width="${s || 24}" height="${s || 24}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[k]}</svg>`;
-  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.82#${k}"></use></svg>`;
+  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.83#${k}"></use></svg>`;
   const menus = [['home', '홈'], ['trip', '내 여행'], ['kit', '생존 키트'], ['money', '경비'], ['diary', '세줄일기'], ['my', '마이']];
   function tabs(active) {
     return `<nav class="tabs" aria-label="메뉴">${menus.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}" ${k === active ? 'aria-current="page"' : ''}><span class="tab-art">${art(k,29)}</span><span class="tab-label">${l}</span></a>`).join('')}</nav>`;
@@ -326,7 +340,7 @@
   function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
   function vWelcome() {
     return `<div class="welcome"><div class="photo-stage welcome-stage" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div>
-      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.82" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}<p class="welcome-policy"><a href="terms.html">이용약관</a> · <a href="privacy.html"><b>개인정보 처리방침</b></a></p></div></section></div></div>`;
+      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.83" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}<p class="welcome-policy"><a href="terms.html">이용약관</a> · <a href="privacy.html"><b>개인정보 처리방침</b></a></p></div></section></div></div>`;
   }
 
   function stepHead(step, back) {
@@ -736,7 +750,7 @@
       <section class="col"><h2>설정</h2>
         <div class="list">
           <div class="item"><span class="grow"><span class="title">화면 색상</span><span class="sub" data-theme-status>${themeStatus()}</span><span class="sub small" data-theme-hours>${esc(theme.hours)}</span></span><span data-theme-icon aria-hidden="true">${themeIcon()}</span></div>
-          <button class="item" data-act="syncNow"><span class="grow"><span class="title">서버 자동 백업</span><span class="sub" style="font-size:12px" data-sync-status>${esc(syncText())}</span></span></button>
+          <button class="item" data-act="syncNow"><span class="grow"><span class="title">서버 자동 백업</span><span class="sub" style="font-size:12px" data-sync-status>${esc(syncText())}</span><span class="sub sync-photos" style="font-size:12px;white-space:pre-line" data-sync-photos ${photoText() ? '' : 'hidden'}>${esc(photoText())}</span></span></button>
           <button class="item" data-act="backup"><span class="grow"><span class="title">데이터 내보내기</span><span class="sub" style="font-size:12px">개인 여행을 백업 파일로 따로 보관</span></span></button>
           <button class="item" data-act="restore"><span class="grow"><span class="title">데이터 불러오기</span></span></button>
           <button class="item" data-act="reset"><span class="grow"><span class="title" style="color:var(--danger)">모든 데이터 지우기</span></span></button>
@@ -745,7 +759,7 @@
           <a class="item" href="terms.html"><span class="grow"><span class="title">이용약관</span></span></a>
           <a class="item" href="privacy.html"><span class="grow"><span class="title">개인정보 처리방침</span><span class="sub" style="font-size:12px">수집 항목 · 보관 기간 · 서버 백업과 기기 저장</span></span></a>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.82 · <span data-sync-footer>${esc(syncFooter())}</span></p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.83 · <span data-sync-footer>${esc(syncFooter())}</span></p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -1387,7 +1401,7 @@
     menuGuide() { window.travelMenuGuide?.reset(); go('#/trip'); },
     syncNow() {
       if (!sync) { toast('로그인을 확인한 뒤 백업해요'); return; }
-      void sync.retry().then(() => { const st = sync?.state.status; toast(st === 'ok' ? '서버에 백업했어요' : st === 'off' ? '서버 백업이 아직 준비되지 않았어요. 기록은 이 기기에 안전하게 있어요' : syncText()); });
+      void sync.retry().then(() => { const st = sync?.state.status; toast(st === 'ok' ? (sync?.state.photos?.failed ? '기록은 백업했지만 일부 사진을 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요' : '서버에 백업했어요') : st === 'off' ? '서버 백업이 아직 준비되지 않았어요. 기록은 이 기기에 안전하게 있어요' : syncText()); });
     },
     backup() {
       const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' });

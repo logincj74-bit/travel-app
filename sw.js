@@ -1,17 +1,17 @@
 // 오프라인에서도 열리도록 앱 파일을 저장해 둬요.
 // 앱 파일을 고쳐서 다시 올릴 때는 VERSION 숫자를 하나 올리세요.
-const VERSION = 'v0.6.82';
+const VERSION = 'v0.6.83';
 const CACHE = 'travel-' + VERSION;
 const FILES = [
-  'menu-swipe.js?v=0.6.82', 'travel-history.js?v=0.6.82', 'account-swipe.js?v=0.6.82', 'past-trips.js?v=0.6.82', 'personal-sync.js?v=0.6.82', 'menu-guide.js?v=0.6.82', 'domain-move.js?v=0.6.82',
-  'invite-copy.js?v=0.6.82', 'member-invite.js?v=0.6.82', 'bulk-invite.js?v=0.6.82',
-  'diary-camera.jpg?v=0.6.82',
-  'journey-icons.svg?v=0.6.82', 'journey-scene.svg',
-  'welcome-brand.svg?v=0.6.82',
-  'welcome-photos.js?v=0.6.82', 'welcome-manager.js?v=0.6.82', 'welcome-settings.json', 'premium.css?v=0.6.82', 'premium-landscape.svg',
-  './', 'index.html', 'app.css?v=0.4.1', 'app.css?v=0.6.1', 'data.js?v=0.6.82', 'diary.js?v=0.6.82', 'app.js?v=0.6.82', 'manifest.webmanifest?v=0.6.82',
-  'account.html', 'privacy.html', 'terms.html', 'account.css?v=0.6.82', 'account-native.js?v=0.6.82', 'auth-client.js?v=0.5.1', 'auth-client.js?v=0.6.7', 'operator.html', 'device-check.html', 'device-check.js?v=0.6.82', 'photo-store.js?v=0.6.82', 'password-admin.js?v=0.6.82', 'recovery-inbox.js?v=0.6.82', 'operator.js?v=0.6.82', 'page-nav.js?v=0.6.82', 'trip-subnav.js?v=0.6.82', 'page-theme.js?v=0.6.82', 'settlement-sms.js?v=0.6.82', 'shared.html', 'shared.css?v=0.6.82', 'shared.js?v=0.6.82', 'shared-expenses.js?v=0.6.82', 'shared-report.js?v=0.6.82', 'travel-pdf.js?v=0.6.82', 'place-links.js?v=0.6.9', 'supabase-2.120.0.js',
-  'groups.html', 'groups.css?v=0.6.82', 'groups.js?v=0.6.82', 'group-notifications.js?v=0.6.82',
+  'menu-swipe.js?v=0.6.83', 'travel-history.js?v=0.6.83', 'account-swipe.js?v=0.6.83', 'past-trips.js?v=0.6.83', 'personal-sync.js?v=0.6.83', 'menu-guide.js?v=0.6.83', 'domain-move.js?v=0.6.83',
+  'invite-copy.js?v=0.6.83', 'member-invite.js?v=0.6.83', 'bulk-invite.js?v=0.6.83',
+  'diary-camera.jpg?v=0.6.83',
+  'journey-icons.svg?v=0.6.83', 'journey-scene.svg',
+  'welcome-brand.svg?v=0.6.83',
+  'welcome-photos.js?v=0.6.83', 'welcome-manager.js?v=0.6.83', 'welcome-settings.json', 'premium.css?v=0.6.83', 'premium-landscape.svg',
+  './', 'index.html', 'app.css?v=0.4.1', 'app.css?v=0.6.1', 'data.js?v=0.6.83', 'diary.js?v=0.6.83', 'app.js?v=0.6.83', 'manifest.webmanifest?v=0.6.83',
+  'account.html', 'privacy.html', 'terms.html', 'account.css?v=0.6.83', 'account-native.js?v=0.6.83', 'auth-client.js?v=0.5.1', 'auth-client.js?v=0.6.7', 'operator.html', 'device-check.html', 'device-check.js?v=0.6.83', 'photo-store.js?v=0.6.83', 'password-admin.js?v=0.6.83', 'recovery-inbox.js?v=0.6.83', 'operator.js?v=0.6.83', 'page-nav.js?v=0.6.83', 'trip-subnav.js?v=0.6.83', 'page-theme.js?v=0.6.83', 'settlement-sms.js?v=0.6.83', 'shared.html', 'shared.css?v=0.6.83', 'shared.js?v=0.6.83', 'shared-expenses.js?v=0.6.83', 'shared-report.js?v=0.6.83', 'travel-pdf.js?v=0.6.83', 'place-links.js?v=0.6.9', 'supabase-2.120.0.js',
+  'groups.html', 'groups.css?v=0.6.83', 'groups.js?v=0.6.83', 'group-notifications.js?v=0.6.83',
   'collection-manager.js?v=0.6.2', 'collection-manager.css?v=0.6.2',
   'icon-192.png?v=0.6.47', 'icon-512.png?v=0.6.47', 'icon-maskable-512.png?v=0.6.47', 'apple-touch-icon.png?v=0.6.47'
 ];

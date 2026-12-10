@@ -147,7 +147,7 @@ window.createDiary = function createDiary({ esc, notify, icon, accountId, onSave
 
   function editor(draft) {
     return `<form class="diary-form col">
-      <div class="diary-photo-box">${draft.photo ? imageMarkup(draft.photo, 'diary-photo') : '<p class="diary-photo-prompt"><img class="diary-camera-photo" src="diary-camera.jpg?v=0.6.82" width="96" height="96" alt="이청의 카메라"><span>오늘을 기억할 사진 한 장</span></p>'}</div>
+      <div class="diary-photo-box">${draft.photo ? imageMarkup(draft.photo, 'diary-photo') : '<p class="diary-photo-prompt"><img class="diary-camera-photo" src="diary-camera.jpg?v=0.6.83" width="96" height="96" alt="이청의 카메라"><span>오늘을 기억할 사진 한 장</span></p>'}</div>
       ${draft.photo ? `<button class="btn line diary-remove-photo" type="button" data-diary="remove-photo" ${draft.busy ? 'disabled' : ''}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/></svg>사진 삭제</button>` : ''}
       <div class="grid2">
         <button class="btn line" type="button" data-diary="camera" ${draft.busy ? 'disabled' : ''}>${icon(19)} 사진 촬영</button>
@@ -252,7 +252,8 @@ window.createDiary = function createDiary({ esc, notify, icon, accountId, onSave
       }
       if (action === 'retry') openDate(selected);
       if (action === 'edit' && saved) {
-        drafts.set(selected, { photo: saved.photo, lines: [...saved.lines], place: saved.place || '', align: alignment(saved), font: font(saved) });
+        drafts.set(selected, { photo: saved.photo, lines: [...saved.lines], place: saved.place || '', align: alignment(saved), font: font(saved),
+          savedPhoto: saved.photo, photoPath: saved.photoPath, photoSha256: saved.photoSha256 });
         show();
       }
       if (action === 'cancel') { drafts.delete(selected); releasePreview(); show(); }
@@ -293,6 +294,8 @@ window.createDiary = function createDiary({ esc, notify, icon, accountId, onSave
       if (!lines.some(Boolean)) { notify('오늘의 이야기를 한 줄 이상 적어 주세요'); return; }
       if (lines.length > 3) { notify('줄바꿈은 두 번까지 넣을 수 있어요'); return; }
       const entry = { date, photo: draft.photo, lines, place: (draft.place || '').trim(), align: alignment(draft), font: font(draft), savedAt: new Date().toISOString() };
+      // v0.6.83: 사진을 바꾸지 않고 글만 고치면 이미 서버에 올린 사진 파일을 그대로 쓴다(다시 올리지 않음)
+      if (draft.photoPath && draft.photo === draft.savedPhoto) { entry.photoPath = draft.photoPath; entry.photoSha256 = draft.photoSha256; }
       draft.saving = draft.busy = true;
       show();
       try {

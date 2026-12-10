@@ -32,6 +32,7 @@ jobs:
       - run: node tests/diary-photo-checks.cjs
       - run: node tests/device-check-checks.cjs
       - run: node tests/photo-storage-checks.cjs
+      - run: node tests/personal-photo-checks.cjs
   sql:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -70,6 +71,15 @@ jobs:
       - run: psql -h localhost -U postgres -d pr -v ON_ERROR_STOP=1 -f tests/sql/photo-storage-mock.sql
       - run: psql -h localhost -U postgres -d pr -v ON_ERROR_STOP=1 -f db-drafts/photo-storage.sql
       - run: psql -h localhost -U postgres -d pr -v ON_ERROR_STOP=1 -f db-drafts/photo-storage.sql
+      - run: node tests/sql/photo-storage.test.cjs
+        env:
+          PGURL: postgres://postgres@localhost:5432/pr
+      - run: psql -h localhost -U postgres -d pr -v ON_ERROR_STOP=1 -f db-drafts/personal-backup.sql
+      - run: psql -h localhost -U postgres -d pr -v ON_ERROR_STOP=1 -f db-drafts/diary-photo-storage.sql
+      - run: psql -h localhost -U postgres -d pr -v ON_ERROR_STOP=1 -f db-drafts/diary-photo-storage.sql
+      - run: node tests/sql/diary-photo-storage.test.cjs
+        env:
+          PGURL: postgres://postgres@localhost:5432/pr
       - run: node tests/sql/photo-storage.test.cjs
         env:
           PGURL: postgres://postgres@localhost:5432/pr

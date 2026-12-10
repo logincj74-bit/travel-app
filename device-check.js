@@ -3,7 +3,7 @@
 // 개인정보(이름·전화번호·이메일·푸시 주소 전체)는 결과에 넣지 않는다.
 (() => {
   'use strict';
-  const VERSION = '0.6.82';
+  const VERSION = '0.6.83';
   const KEY = 'travel-device-check-v1';
   const box = document.querySelector('#check');
   const status = document.querySelector('#message');
