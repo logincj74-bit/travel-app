@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#F3F1E9">
+<script src="page-theme.js?v=0.6.81"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>이 기기 점검 · 이청 Trip</title>
+<link rel="stylesheet" href="account.css?v=0.6.81">
+<link rel="stylesheet" href="shared.css?v=0.6.81">
+<style>[hidden] { display: none !important; }</style>
+<script defer src="supabase-2.120.0.js"></script>
+<script defer src="auth-client.js?v=0.5.1"></script>
+<script defer src="device-check.js?v=0.6.81"></script>
+<link rel="stylesheet" href="premium.css?v=0.6.81">
+<script defer src="travel-history.js?v=0.6.81"></script>
+<script defer src="page-nav.js?v=0.6.81"></script>
+<script defer src="menu-swipe.js?v=0.6.81"></script>
+<script defer src="account-swipe.js?v=0.6.81"></script>
+</head>
+<body>
+<main class="device-check-page">
+<nav data-page-nav aria-label="화면 이동" style="display:flex;gap:8px;justify-content:space-between"><button type="button" data-page-back>‹ 뒤로</button><button type="button" data-page-forward>앞으로 ›</button><a href="./#/home">⌂ 홈 화면</a></nav>
+  <h1>📋 이 기기 점검</h1>
+  <p class="account-hint">이 휴대폰에서 이청 Trip이 제대로 되는지 확인해요. <strong>자동 점검</strong>은 화면을 열면 바로 끝나고, <strong>직접 확인</strong>은 버튼을 누른 뒤 “됐어요 / 안 돼요”만 고르면 돼요. 다 하면 맨 아래 <strong>결과 복사</strong>를 눌러 보내 주세요.</p>
+  <p id="message" role="status" aria-live="polite"></p>
+  <div id="check"></div>
+</main>
+</body>
+</html>
