@@ -246,6 +246,11 @@ begin
   exception when others then
     raise exception 'invalid input' using errcode = '22023';
   end;
+  -- Serialize photo writes with the existing travel_shared_action trip lock, including dates with no photo row yet.
+  if act in ('cover-set', 'cover-delete', 'diary-set') then
+    perform 1 from travel_shared.groups g join travel_shared.trips t on t.room = g.id where t.id = trip_id for share of g;
+    perform 1 from travel_shared.trips t where t.id = trip_id for no key update of t;
+  end if;
   if not travel_shared.photo_trip_access(trip_id, 'read') then raise exception 'access denied' using errcode = '42501'; end if;
 
   if act = 'trip-get' then
@@ -292,7 +297,9 @@ begin
       raise exception 'photo already set' using errcode = '42501';
     end if;
     insert into travel_shared.photos(trip, day, member, photo, photo_path, photo_updated_at) values (trip_id, day_value, me, null, path, now())
-      on conflict (trip, day) do update set member = excluded.member, photo = null, photo_path = excluded.photo_path, photo_updated_at = now();
+      on conflict (trip, day) do update set member = excluded.member, photo = null, photo_path = excluded.photo_path, photo_updated_at = now()
+      where travel_shared.photos.member = me or travel_shared.photo_trip_access(trip_id, 'owner');
+    if not found then raise exception 'photo already set' using errcode = '42501'; end if;
     if existing_path is not null and existing_path <> path then perform travel_shared.photo_retire('trip-photos', existing_path, 'replaced'); end if;
     return jsonb_build_object('saved', true, 'path', path);
   end if;
