@@ -126,10 +126,10 @@ window.createDiary = function createDiary({ esc, notify, icon, accountId, onSave
   function trashMarkup() {
     if (!trash.length) return '<p class="card">휴지통이 비어 있어요.</p>';
     return `<section class="col"><p class="small muted">직접 삭제하기 전까지 일기와 사진을 보관해요.</p>
-      ${trash.map(e=>`<article class="card col"><strong>${dateLabel(e.date)}</strong><p>${esc((e.lines||[]).join(' / '))}</p><div class="grid2">
-      <button class="btn line" data-diary="restore" data-date="${e.date}" ${lifecycleBusy?'disabled':''}>복원</button>
-      <button class="btn line" data-diary="purge" data-date="${e.date}" ${lifecycleBusy?'disabled':''}>앱에서 영구 삭제</button></div></article>`).join('')}
-      <button class="btn line" data-diary="empty-trash" ${lifecycleBusy?'disabled':''}>휴지통 비우기</button></section>`;
+      ${trash.map(e=>`<article class="card col"><strong>${dateLabel(e.date)}</strong><p>${e.diaryNeedsFetch?'사진과 최신 기록을 다시 불러오는 중이에요.':esc((e.lines||[]).join(' / '))}</p><div class="grid2">
+      <button class="btn line" data-diary="restore" data-date="${e.date}" ${lifecycleBusy||e.diaryNeedsFetch?'disabled':''}>복원</button>
+      <button class="btn line" data-diary="purge" data-date="${e.date}" ${lifecycleBusy||e.diaryNeedsFetch?'disabled':''}>앱에서 영구 삭제</button></div></article>`).join('')}
+      <button class="btn line" data-diary="empty-trash" ${lifecycleBusy||trash.some(e=>e.diaryNeedsFetch)?'disabled':''}>휴지통 비우기</button></section>`;
   }
   async function applyLifecycle(action, dates) {
     if (lifecycleBusy || !lifecycleReady?.() || !changeDiary) { notify('서버 연결을 확인해 주세요.'); return; }
@@ -275,10 +275,10 @@ window.createDiary = function createDiary({ esc, notify, icon, accountId, onSave
         drafts.set(selected,{lines:[],photo:null,place:'',diaryGeneration:tombstone.diaryGeneration,diaryRecreate:true}); show(); return;
       }
       if (action === 'trash' && saved && window.confirm('이 날짜의 일기와 사진을 휴지통으로 옮길까요?')) { void applyLifecycle('trash',[selected]); return; }
-      if (action === 'delete-saved-photo' && saved && window.confirm('사진만 삭제할까요? 일기 글은 그대로 유지돼요. 서버 파일 정리는 별도로 진행됩니다.')) { void applyLifecycle('remove-photo',[selected]); return; }
+      if (action === 'delete-saved-photo' && saved && window.confirm('사진만 삭제할까요? 일기 글은 그대로 유지돼요. 서버 파일과 백업 사본 정리는 별도로 진행됩니다.')) { void applyLifecycle('remove-photo',[selected]); return; }
       if (action === 'restore') { void applyLifecycle('restore',[control.dataset.date]); return; }
-      if (action === 'purge' && window.confirm('이 일기를 앱에서 영구 삭제할까요? 앱에서 복원할 수 없으며 서버 파일 정리는 별도로 진행됩니다.')) { void applyLifecycle('purge',[control.dataset.date]); return; }
-      if (action === 'empty-trash' && window.confirm('휴지통의 모든 일기를 앱에서 삭제할까요? 복원할 수 없으며 서버 파일 정리는 별도로 진행됩니다.')) { void applyLifecycle('purge',trash.map(e=>e.date)); return; }
+      if (action === 'purge' && window.confirm('이 일기를 앱에서 영구 삭제할까요? 앱에서 복원할 수 없으며 서버 파일과 백업 사본 정리는 별도로 진행됩니다.')) { void applyLifecycle('purge',[control.dataset.date]); return; }
+      if (action === 'empty-trash' && window.confirm('휴지통의 모든 일기를 앱에서 삭제할까요? 복원할 수 없으며 서버 파일과 백업 사본 정리는 별도로 진행됩니다.')) { void applyLifecycle('purge',trash.map(e=>e.date)); return; }
       if (action === 'align' || action === 'font') {
         const draft = drafts.get(selected);
         const paper = control.closest('.diary-paper');
@@ -378,7 +378,7 @@ window.createDiary = function createDiary({ esc, notify, icon, accountId, onSave
     return new Promise((resolve, reject) => {
       const tx = connection.transaction('entries', 'readonly');
       const all = tx.objectStore('entries').getAll();
-      tx.oncomplete = () => resolve((all.result || []).map(entry => ({ date: entry.date, savedAt: entry.savedAt || '', diaryState:entry.diaryState, diaryGeneration:entry.diaryGeneration, diaryRecreate:entry.diaryRecreate, hasPhoto:!!entry.photo })));
+      tx.oncomplete = () => resolve((all.result || []).map(entry => ({ date: entry.date, savedAt: entry.savedAt || '', diaryState:entry.diaryState, diaryGeneration:entry.diaryGeneration, diaryRecreate:entry.diaryRecreate, diaryRev:entry.diaryRev, diaryNeedsFetch:entry.diaryNeedsFetch, hasPhoto:!!entry.photo })));
       tx.onabort = () => reject(tx.error);
     });
   }
