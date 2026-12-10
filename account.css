@@ -211,3 +211,36 @@ button.account-inline{display:inline;min-height:0;padding:0;border:0;background:
   .recovery-alerts{padding:.6rem}
   section.recovery-inbox{padding:.75rem .65rem}
 }
+/* v0.6.81 이 기기 점검 */
+.device-check-summary .dc-ok{color:#2f6b45;font-weight:700}
+.dc-bad{color:#a33a2c;font-weight:700}
+.device-check-list{list-style:none;margin:0;padding:0;display:grid;gap:.45rem}
+.device-check-list li{display:grid;grid-template-columns:1.8rem 1fr;gap:.4rem;align-items:start;padding:.55rem .6rem;border-radius:.7rem;background:#fff;border:1px solid #d6dcd1;min-width:0}
+.device-check-list small{display:block;color:#58675c;overflow-wrap:anywhere}
+.dc-mark{display:inline-grid;place-items:center;width:1.6rem;height:1.6rem;border-radius:50%;font-weight:800;background:#e6e3da;color:#4c5a50;margin-right:.35rem}
+[data-state=pass]>.dc-mark,[data-state=pass] h3 .dc-mark{background:#2f6b45;color:#fff}
+[data-state=warn]>.dc-mark,[data-state=warn] h3 .dc-mark{background:#e0b75c;color:#3a2a00}
+[data-state=fail]>.dc-mark,[data-state=fail] h3 .dc-mark{background:#a33a2c;color:#fff}
+.device-check-manual{margin:0;padding:0;list-style:none;display:grid;gap:.7rem;counter-reset:dc}
+.device-check-manual>li{display:grid;gap:.5rem;padding:.75rem;border-radius:.8rem;background:#fff;border:1px solid #d6dcd1;min-width:0}
+.device-check-manual>li[data-state=pass]{border-color:#2f6b45}
+.device-check-manual>li[data-state=fail]{border-color:#a33a2c}
+.device-check-manual h3{margin:0;font-size:1rem;display:flex;align-items:center}
+.device-check-manual p{margin:0}
+.device-check-answer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem}
+.device-check-answer button[aria-pressed=true]{background:#315949;color:#fff;border-color:#315949}
+.device-check-file,.device-check-button{display:flex;align-items:center;justify-content:center;min-height:2.9rem;padding:.5rem .7rem;border-radius:.65rem;background:#eef4ec;border:1px solid #a3b0a4;color:inherit;text-decoration:none;font-weight:700;cursor:pointer}
+.device-check-date{max-width:100%;padding:0}
+.device-check-date form{margin:0}
+.device-check-actions{display:grid;gap:.45rem}
+.device-check-actions .dc-primary{background:#315949;color:#fff}
+.device-check-report{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85rem;padding:.7rem;border-radius:.6rem;background:#fff;border:1px solid #d6dcd1;margin:0}
+.device-check-page textarea{width:100%;font:inherit;padding:.6rem;border-radius:.6rem;border:1px solid #a3b0a4;box-sizing:border-box}
+:root[data-theme="dark"] .device-check-list li,:root[data-theme="dark"] .device-check-manual>li,:root[data-theme="dark"] .device-check-report{background:#1F2823;border-color:#3B4940;color:#E2E6DD}
+:root[data-theme="dark"] .device-check-list small{color:#B9C6BA}
+:root[data-theme="dark"] .device-check-file,:root[data-theme="dark"] .device-check-button{background:#2c3b31;border-color:#65756A}
+:root[data-theme="dark"] .device-check-summary .dc-ok{color:#9fd3a8}
+:root[data-theme="dark"] .dc-bad{color:#ffb4a9}
+:root[data-theme="dark"] .device-check-answer button[aria-pressed=true],:root[data-theme="dark"] .device-check-actions .dc-primary{background:#B5CBB8;color:#1B231F;border-color:#B5CBB8}
+.device-check-answer button{min-width:0;white-space:nowrap;padding:.55rem .2rem;font-size:.95rem}
+@media (max-width:360px){.device-check-answer button{font-size:.88rem;letter-spacing:-.02em}}

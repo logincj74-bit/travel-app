@@ -4,7 +4,7 @@ const root=new URL('./',location.href);
 const uid=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
 const read=()=>{try{return JSON.parse(sessionStorage.getItem(KEY));}catch{return null;}};
 const write=j=>{try{sessionStorage.setItem(KEY,JSON.stringify(j));}catch{}};
-const sameApp=url=>{try{const u=new URL(url,location.href);return u.origin===root.origin&&u.pathname.startsWith(root.pathname)&&['','index.html','shared.html','groups.html','account.html','operator.html','terms.html','privacy.html'].includes(u.pathname.slice(root.pathname.length));}catch{return false;}};
+const sameApp=url=>{try{const u=new URL(url,location.href);return u.origin===root.origin&&u.pathname.startsWith(root.pathname)&&['','index.html','shared.html','groups.html','account.html','operator.html','terms.html','privacy.html','device-check.html'].includes(u.pathname.slice(root.pathname.length));}catch{return false;}};
 const absolute=url=>new URL(url,location.href).href;
 const valid=(s,j)=>s&&j&&s.id===j.id&&Number.isInteger(s.index)&&s.index>=0&&s.index<=j.end;
 function state(){return history.state?.[FIELD];}

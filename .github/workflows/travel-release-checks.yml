@@ -30,6 +30,7 @@ jobs:
       - run: node tests/browser-checks.cjs
       - run: node tests/password-checks.cjs
       - run: node tests/diary-photo-checks.cjs
+      - run: node tests/device-check-checks.cjs
   sql:
     runs-on: ubuntu-latest
     timeout-minutes: 10
