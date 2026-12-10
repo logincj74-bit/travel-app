@@ -101,13 +101,28 @@
   async function completionRpc(action,fields={}){const {data,error}=await app.rpc('travel_trip_completion',{input:{action,trip:active,...fields}});if(error)throw error;return data;}
   function completionMarkup(){if(!completion)return '';return '<section class="completion-panel"><p><strong>'+(completion.completed_at?'여행 완료 · 보관 중':'진행 중인 여행')+'</strong>'+(completion.planned_end?' · 종료일 '+escape(completion.planned_end):'')+'</p>'+(completion.owner?'<details><summary>여행 마무리 설정</summary><label>여행 종료일<input id="completion-date" type="date" value="'+escape(completion.planned_end||'')+'"></label><button type="button" class="btn line" data-completion="end-date">종료일 저장</button><button type="button" class="btn primary" data-completion="'+(completion.completed_at?'reopen':'finish')+'">'+(completion.completed_at?'여행 다시 시작':'여행 마무리 · 보관')+'</button></details>':'')+'</section>';}
   let cover=null;
+  // v0.6.82 사진 Storage: photoInfo = travel_photo('trip-get') 결과(경로만), photoUrls = 경로 → 보기 주소.
+  // photoReady: null(모름) · true(Storage 사용) · false(서버 준비 전 → 기존 base64 방식 그대로)
+  const store=window.travelPhotoStore;
+  let photoInfo=null, photoUrls={}, photoReady=null;
+  async function photoRpc(action,fields={}){
+    if(!store)throw Object.assign(Error('no store'),{code:'not_ready'});
+    try{return await store.rpc(app,{action,trip:active,...fields});}
+    catch(error){if(error.code==='not_ready')photoReady=false;throw error;}
+  }
+  async function loadPhotoUrls(){
+    const paths=[photoInfo?.cover?.path,photoInfo?.diary?.path].filter(Boolean);
+    photoUrls=paths.length&&store?await store.urls(app,'trip-photos',paths).catch(()=>({})):{};
+  }
+  const coverSrc=value=>{const path=photoInfo?.cover?.path;if(path)return photoUrls[path]||'';return /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value?.photo||'')?value.photo:'';};
+  const hasCover=value=>!!(photoInfo?.cover?.path||coverSrc(value));
   async function coverRpc(action,photo){
     const {data,error}=await app.rpc('travel_trip_cover',{input:{action,trip:active,photo}});
     if(error)throw error;return data;
   }
   function coverMarkup(value){
-    const photo=/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value?.photo||'')?value.photo:'';
-    return (photo?'<img class="trip-cover-image" src="'+photo+'" alt="공동 여행 대표 사진">':'')+
+    const photo=hasCover(value);const src=coverSrc(value);
+    return (src?'<img class="trip-cover-image" src="'+escape(src)+'" alt="공동 여행 대표 사진">':'')+
       (value?.owner?'<div class="trip-cover-controls"><button type="button" data-cover="camera">사진 촬영</button><button type="button" data-cover="library">'+(photo?'사진 변경':'사진 추가')+'</button>'+(photo?'<button type="button" data-cover="delete">사진 삭제</button>':'')+'</div><input hidden type="file" accept="image/*" capture="environment" data-cover-input="camera"><input hidden type="file" accept="image/*" data-cover-input="library">':'');
   }
   function bindCover(){
@@ -120,11 +135,16 @@
       try{
         const photo=file?await compressPhoto(file):undefined;
         if(photo&&photo.length>1000000)throw Error('photo too large');
-        cover=await coverRpc(action,photo);
+        if(photoReady){
+          // Storage: 새 파일을 올린 뒤 경로를 기록하고, 기록까지 성공해야 화면을 바꾼다.
+          if(action==='delete')await photoRpc('cover-delete');
+          else{const path=await store.upload(app,'trip-photos','trip/'+active+'/cover',photo);await photoRpc('cover-set',{path});}
+          [cover,photoInfo]=await Promise.all([coverRpc('get'),photoRpc('trip-get',{day})]);await loadPhotoUrls();
+        }else cover=await coverRpc(action,photo);
         hero.querySelectorAll('.trip-cover-image,.trip-cover-controls,[data-cover-input]').forEach(n=>n.remove());
         hero.insertAdjacentHTML('beforeend',coverMarkup(cover));
         status.textContent=action==='delete'?'대표 사진을 삭제했어요.':'대표 사진을 저장했어요.';
-      }catch{status.textContent='대표 사진을 변경하지 못했어요. 다시 시도해 주세요.';}
+      }catch(error){status.textContent=error?.code==='forbidden'||/owner only/.test(String(error?.message))?'여행장만 대표 사진을 바꿀 수 있어요. 기존 사진은 그대로예요.':'대표 사진을 변경하지 못했어요. 기존 사진은 그대로예요. 다시 시도해 주세요.';}
       finally{pending=false;hero.querySelectorAll('button').forEach(b=>b.disabled=false);}
     }
     hero.onclick=e=>{const b=e.target.closest('[data-cover]');if(!b||pending)return;const action=b.dataset.cover;if(action==='delete'){if(confirm('대표 사진을 삭제할까요? 기존 일기 사진은 유지됩니다.'))void change('delete');}else hero.querySelector('[data-cover-input="'+action+'"]')?.click();};
@@ -137,11 +157,13 @@
     const {data,error}=await app.rpc('travel_diary_photo',{input:{action,trip:active,day}});
     if(error)throw error;return data;
   }
-  function diaryPhotoMarkup(photo){
+  function diaryPhotoMarkup(src){
+    // 경로는 있는데 보기 주소를 못 받은 경우도 "사진 있음"으로 본다(버튼이 '사진 추가'로 바뀌지 않게)
+    const photo=!!src||!!(photoInfo?.day===day&&photoInfo?.diary?.path);
     const state=diaryPhoto&&diaryPhoto.day===day?diaryPhoto:null;
     const canChange=!photo||!state||state.can_change;
     const canDelete=!!photo&&!!state?.can_delete;
-    return (photo?'<img class="shared-photo" alt="'+escape(day)+' 공동 일기 대표 사진" src="'+photo+'">':'<p class="diary-photo-empty">오늘의 대표 사진을 남겨보세요.</p>')+
+    return (src?'<img class="shared-photo" alt="'+escape(day)+' 공동 일기 대표 사진" src="'+escape(src)+'">':photo?'<p class="diary-photo-empty">사진을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>':'<p class="diary-photo-empty">오늘의 대표 사진을 남겨보세요.</p>')+
       (canChange||canDelete?'<div class="trip-cover-controls diary-photo-controls">'+
         (canChange?'<button type="button" data-diary-photo="camera">사진 촬영</button><button type="button" data-diary-photo="library">'+(photo?'사진 변경':'사진 추가')+'</button>':'')+
         (canDelete?'<button type="button" data-diary-photo="delete">사진 삭제</button>':'')+'</div>'+
@@ -166,12 +188,13 @@
           // 새 사진을 서버에 저장한 뒤에만 화면의 사진을 바꾼다. 실패하면 기존 사진이 그대로 남는다.
           const photo=await compressPhoto(file);
           if(photo.length>1000000)throw Error('photo too large');
-          await rpc('photo',{day,photo});
+          if(photoReady){const path=await store.upload(app,'trip-photos','trip/'+active+'/diary/'+day,photo);await photoRpc('diary-set',{day,path});}
+          else await rpc('photo',{day,photo});
           result='대표 사진을 저장했어요.';
         }
       }catch(error){
         const text=String(error?.message||'');
-        status.textContent=/photo already set|access denied/.test(text)?'사진을 올린 사람과 여행장만 바꾸거나 지울 수 있어요. 기존 사진은 그대로예요.'
+        status.textContent=/photo already set|access denied/.test(text)||error?.code==='forbidden'?'사진을 올린 사람과 여행장만 바꾸거나 지울 수 있어요. 기존 사진은 그대로예요.'
           :/too large/.test(text)?'사진이 너무 커요. 다른 사진을 골라 주세요. 기존 사진은 그대로예요.'
           :'사진을 '+(action==='delete'?'삭제':'저장')+'하지 못했어요. 기존 사진은 그대로예요. 다시 시도해 주세요.';
         box.querySelectorAll('button').forEach(b=>b.disabled=false);
@@ -238,7 +261,8 @@
   }
   function renderTrip(view) {
     const ownLine = view.lines.find(line => line.mine);
-    const safePhoto = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(view.photo || '') ? view.photo : '';
+    const diaryPath = photoInfo?.day===day ? photoInfo?.diary?.path : null;
+    const safePhoto = diaryPath ? (photoUrls[diaryPath] || '') : /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(view.photo || '') ? view.photo : '';
     const lines = view.lines.map(line => '<div class="journal-line">' + escape(line.line) + '<small>' + escape(line.name) + '</small></div>').join('');
     const byDay = '<form id="note-date">' + field('날짜',input('day',day,'date','required')) + button('날짜 보기') + '</form>';
     const friendsDetail = !!view.room || view.audience === 'friends';
@@ -265,7 +289,11 @@
     participantSignature=participantMarkup(view);
     const refreshButton=content.querySelector('#refresh-participants');if(refreshButton)refreshButton.onclick=()=>void refreshParticipants();
     content.querySelectorAll('[data-completion]').forEach(b=>b.onclick=async()=>{const action=b.dataset.completion;if(action!=='end-date'&&!confirm(action==='finish'?'공동 여행을 마무리하고 보관할까요? 정산과 기록 편집은 계속 가능합니다.':'공동 여행을 다시 시작할까요? 기존 종료일 설정은 해제됩니다.'))return;b.disabled=true;try{await completionRpc(action,action==='end-date'?{end:content.querySelector('#completion-date').value}:{});await refresh(true);say('여행 상태를 저장했어요.');}catch{say('여행 상태를 저장하지 못했어요.');}finally{b.disabled=false;}});
-    content.querySelector('#trip-report').onclick = () => window.travelReport({rpc,view,day,expenses:expenseData,say});
+    // v0.6.82: PDF에는 그림 데이터가 필요하므로 Storage 사진은 받아서 넣는다(기존 base64 사진은 그대로).
+    const reportRpc=async(action,fields)=>{const v=await rpc(action,fields);
+      if(action==='get'&&photoReady&&fields?.day){try{const info=await photoRpc('trip-get',{day:fields.day});if(info?.diary?.path){const data=await store.dataUrl(app,'trip-photos',info.diary.path);if(data)v.photo=data;}}catch{}}
+      return v;};
+    content.querySelector('#trip-report').onclick = () => window.travelReport({rpc:reportRpc,view,day,expenses:expenseData,say});
     if (view.owner && !view.room && window.travelBulkInvite) window.travelBulkInvite.mount(content.querySelector('#bulk-invite-trip'),{
       title:view.title,load:async()=>window.travelBulkInvite.info(view.title,tripPeriod,view.items),
       create:async label=>{const r=await rpc('invite',{label,multi_use:true});const url=new URL('shared.html',location.href);url.hash='invite='+encodeURIComponent(r.token);return {url:url.href,token:r.token};},
@@ -319,14 +347,18 @@
     const sequence=++refreshSequence;refreshReading=true;
     try {
       const view = await rpc('get',{day});
-      const [expensesResult,completionResult,coverResult,periodResult,diaryPhotoResult]=await Promise.all([
+      const [expensesResult,completionResult,coverResult,periodResult,diaryPhotoResult,photoResult]=await Promise.all([
         rpc('expenses').catch(()=>null),completionRpc('get').catch(()=>null),coverRpc('get').catch(()=>null),periodRpc('get').catch(()=>null),
-        diaryPhotoRpc('state').catch(()=>null)
+        diaryPhotoRpc('state').catch(()=>null),
+        photoReady===false?null:photoRpc('trip-get',{day}).then(r=>{photoReady=true;return r;},()=>null)
       ]);
       if(sequence!==refreshSequence)return;
       if(!force&&(window.travelMenuSwipe?.dragging?.()||pending||unsaved||document.hidden||document.querySelector('dialog[open]')||content.contains(document.activeElement)||content.querySelector('#invite-link input, details[open], .member-invite[data-active]'))){void refreshParticipants(view);return;}
-      expenseData=expensesResult;completion=completionResult;cover=coverResult;tripPeriod=periodResult;diaryPhoto=diaryPhotoResult;
-      const signature = JSON.stringify([view,expenseData,completion,cover,tripPeriod,diaryPhoto]);
+      expenseData=expensesResult;completion=completionResult;cover=coverResult;tripPeriod=periodResult;diaryPhoto=diaryPhotoResult;photoInfo=photoResult;
+      // 보기 주소는 경로별로 기억해 두므로, 경로가 같으면 다시 받지 않는다. 비교는 경로로 한다(주소가 바뀌어도 다시 그리지 않음).
+      await loadPhotoUrls();
+      if(sequence!==refreshSequence)return;
+      const signature = JSON.stringify([view,expenseData,completion,cover,tripPeriod,diaryPhoto,photoInfo,Object.keys(photoUrls)]);
       if (force || signature !== lastView) { lastView = signature; renderTrip(view); }
     } catch {
       if(sequence===refreshSequence&&(force||!lastView))content.textContent='공유 여행을 볼 수 없어요. 여행 접근 권한과 인터넷 연결을 확인해 주세요.';

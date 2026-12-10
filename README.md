@@ -4,7 +4,7 @@
 
 - 운영 주소: https://logincj74-bit.github.io/travel-app/
 - 저장소: logincj74-bit/travel-app, 운영 브랜치 main
-- 이 문서 갱신 버전: v0.6.81 (개발 브랜치; 정식 배포는 Actions에서 확인)
+- 이 문서 갱신 버전: v0.6.82 (개발 브랜치; 정식 배포는 Actions에서 확인)
 
 ## 화면과 저장 구조
 
@@ -186,3 +186,12 @@
 - 비밀번호 재설정 메일은 **Resend**로 `noreply@mail.icheong.com`(이청 Trip)에서 보낸다. Supabase Custom SMTP `smtp.resend.com:465`.
 - 메일 템플릿 원본·설정값·DNS·이력: `supabase/templates/`. API Key는 저장소에 두지 않는다.
 - 확인: 아이패드 Safari 성공. 아이폰·안드로이드는 미확인.
+
+## v0.6.82 사진 저장소(Supabase Storage)
+- 새로 올리는 **공동 여행 대표 사진·공동 일기 사진·프로필 사진·길동무 화면 대표 사진**은 비공개 Storage(`trip-photos`, `personal-photos`)에 저장하고, DB에는 경로만 둔다. 기존 base64 사진은 그대로 표시.
+- 올릴 때마다 새 파일 이름(덮어쓰기 없음). 업로드 → 경로 기록이 모두 성공해야 화면이 바뀌고, 실패하면 기존 사진 유지.
+- 보기는 1시간짜리 서명 주소(경로별로 기억해 다시 받지 않음). PDF에는 받아서 그림 데이터로 넣음.
+- 앱은 파일을 고치거나 지울 수 없음. 바꾼·지운 파일은 정리 목록(`retired_photo_objects`)에 남기고 승인 후 정리.
+- 프로필·길동무 화면 사진은 다른 기기에서도 같게 보임. 개인 세줄일기 사진과 기존 사진 옮기기는 v0.6.83.
+- 서버: `db-drafts/photo-storage.sql`(**운영 미적용**). 함수가 없으면 앱은 기존 방식.
+- 검사: `tests/photo-storage-checks.cjs`, `tests/sql/photo-storage.test.cjs`.

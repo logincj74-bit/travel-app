@@ -31,6 +31,8 @@
 | `travel_password_service` | Edge Function `travel-password`(service_role 전용) | `password-recovery.sql` | v0.6.77·v0.6.78, **작성만 함, 운영 미적용**. 복구 코드 확인·사용, 실패 횟수 제한, 세션 종료 + (v0.6.78) 복구 요청 접수(request), 알림 대상(alert-targets)·결과(alert-result), 완료 기록(finish), 운영자 확인(operator-check). 앱(authenticated·anon)은 호출 불가 |
 | `travel_diary_photo` | shared.js(함께 여행·길동무 여행 공동 일기) | `diary-photo.sql` | v0.6.79, **작성만 함, 운영 미적용**. 공동 일기 대표 사진 상태(state: 바꿀·지울 수 있는지)와 그 날짜 사진 1장 삭제(delete). 권한: 사진 올린 사람 또는 여행장(기존 `travel_shared_action('photo')` 교체 규칙과 같음). 사진 저장·변경은 기존 `photo` 동작 사용 |
 | `travel_recovery_push_settings` | Edge Function `travel-password`(service_role 전용) | `recovery-push-keys.sql` | v0.6.80, **작성만 함, 운영 미적용**. 기존 모임 알림 VAPID 키 쌍(`travel_shared.push_settings`의 public_key·private_key)을 읽기만. worker_token 제외. 앱(anon·authenticated, 운영자 포함) 실행 불가. Edge Function Secrets(VAPID_*) 대체 |
+| `travel_photo` | photo-store.js(shared.js·app.js·groups.js) | `photo-storage.sql` | v0.6.82, **작성만 함, 운영 미적용**. 사진 Storage 경로 조회·기록(trip-get, cover-set/delete, diary-set, me-get/set/delete). 버킷 `trip-photos`·`personal-photos`(비공개), storage.objects 정책(보기·올리기만), 표 `member_photos`·`retired_photo_objects`, 열 `photo_path`, 옛 앱 호환 트리거. 함수가 없으면 앱은 기존 base64 방식 |
+| `travel_photo_storage_report` | (운영자 SQL 확인용, 앱에서 호출 안 함) | `photo-storage.sql` | v0.6.82, 운영자만. Storage 파일 수·용량·연결 안 된 파일·정리 목록·남은 base64 수(읽기만) |
 
 앱에서 직접 부르지 않지만 저장소에 SQL이 있는 것:
 - `travel_record_trash` (`record-trash.sql`, `claim-trash.sql`): 기록 휴지통.
@@ -143,6 +145,7 @@
 | v0.6.79 | **작성만 함, 운영 미적용**. 공동 일기 대표 사진 삭제·권한 상태. 새 함수 `public.travel_diary_photo(jsonb)` 1개(`diary-photo.sql`), 기존 표·함수 변경 없음. 함수가 없으면 앱은 삭제 버튼만 숨김. WORK-HANDOFF-0.6.79.md |
 | v0.6.80 | **작성만 함, 운영 미적용**. 복구 요청 알림 키 연결. 새 함수 `public.travel_recovery_push_settings()` 1개(`recovery-push-keys.sql`, service_role 전용, 읽기만). push_settings·push_devices 변경 없음, 새 키 쌍 없음. Edge Function `travel-password` 재배포(Secrets 불필요). WORK-HANDOFF-0.6.80.md |
 | v0.6.81 | 코드상 서버 변경 없음. **운영 Auth 설정(2026-12-10, ChatGPT·이청)**: Custom SMTP를 Resend(`smtp.resend.com:465`, 발신 `noreply@mail.icheong.com`)로, Redirect URLs에 `…/account.html**`, Reset password 템플릿을 `supabase/templates/reset-password.html`로. Gmail SMTP는 535로 중단. 상세 `supabase/templates/README.md` |
+| v0.6.82 | **작성만 함, 운영 미적용**. 사진 Storage(새로 올리는 사진부터). `db-drafts/photo-storage.sql`: 버킷 2개, storage 정책 2개, 열 3개(+photo NOT NULL 해제), 표 2개, 도우미 함수, 트리거 4개, 함수 `travel_photo`·`travel_photo_storage_report`. 기존 base64 사진은 그대로 표시. WORK-HANDOFF-0.6.82.md |
 
 
 ### v0.6.72 운영 검증

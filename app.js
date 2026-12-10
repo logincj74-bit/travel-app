@@ -257,7 +257,7 @@
     plane: '<path d="M2 16l20-8-8 14-2-6z"/><path d="M12 16l10-8"/>'
   };
   const svg = (k, s) => `<svg width="${s || 24}" height="${s || 24}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[k]}</svg>`;
-  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.81#${k}"></use></svg>`;
+  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.82#${k}"></use></svg>`;
   const menus = [['home', '홈'], ['trip', '내 여행'], ['kit', '생존 키트'], ['money', '경비'], ['diary', '세줄일기'], ['my', '마이']];
   function tabs(active) {
     return `<nav class="tabs" aria-label="메뉴">${menus.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}" ${k === active ? 'aria-current="page"' : ''}><span class="tab-art">${art(k,29)}</span><span class="tab-label">${l}</span></a>`).join('')}</nav>`;
@@ -326,7 +326,7 @@
   function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
   function vWelcome() {
     return `<div class="welcome"><div class="photo-stage welcome-stage" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div>
-      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.81" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}<p class="welcome-policy"><a href="terms.html">이용약관</a> · <a href="privacy.html"><b>개인정보 처리방침</b></a></p></div></section></div></div>`;
+      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.82" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}<p class="welcome-policy"><a href="terms.html">이용약관</a> · <a href="privacy.html"><b>개인정보 처리방침</b></a></p></div></section></div></div>`;
   }
 
   function stepHead(step, back) {
@@ -678,6 +678,20 @@
   function profilePhoto(value) {
     return typeof value === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(value) ? value : '';
   }
+  // v0.6.82 프로필 사진: 서버 Storage 경로가 있으면 그 사진(다른 기기에서도 같음), 없으면 이 기기에 있던 기존 사진.
+  let myPhotos = null, myPhotoUrl = '', myPhotosReady = null, myPhotosAt = 0;
+  function currentAvatar() { return myPhotos?.profile?.path ? myPhotoUrl : profilePhoto(store.profile?.photo); }
+  async function refreshMyPhotos(client, epoch, uid, force = false) {
+    const ps = window.travelPhotoStore;
+    if (!ps || myPhotosReady === false || (!force && Date.now() - myPhotosAt < 300000)) return;
+    try {
+      const data = await ps.rpc(client, { action: 'me-get' });
+      const url = data?.profile?.path ? await ps.url(client, 'personal-photos', data.profile.path) : '';
+      if (epoch !== authEpoch || accountId !== uid) return;
+      myPhotos = data; myPhotoUrl = url; myPhotosReady = true; myPhotosAt = Date.now();
+      $app.querySelectorAll('.journey-profile .profile-avatar-image').forEach(el => { el.innerHTML = avatar(currentAvatar()); });
+    } catch (error) { if (error?.code === 'not_ready') myPhotosReady = false; }
+  }
   function avatar(photo) {
     return photo ? `<img src="${esc(photo)}" alt="프로필 사진">` : svg('my', 25);
   }
@@ -696,7 +710,7 @@
       ${inviteBanner}
       <div class="row account-profile journey-profile">
         <button class="profile-avatar" data-act="editProfile" aria-label="프로필 사진 편집">
-          <span class="profile-avatar-image">${avatar(profilePhoto(store.profile?.photo))}</span><span class="profile-camera">${svg('camera', 15)}</span>
+          <span class="profile-avatar-image">${avatar(currentAvatar())}</span><span class="profile-camera">${svg('camera', 15)}</span>
         </button>
         <div class="col account-name"><h1>${esc((typeof store.profile?.name === 'string' && store.profile.name.trim()) || '여행자님')}</h1>
         <span class="sub">여행 ${n}번 · 국내 ${dom} · 해외 ${n - dom}</span></div>
@@ -731,7 +745,7 @@
           <a class="item" href="terms.html"><span class="grow"><span class="title">이용약관</span></span></a>
           <a class="item" href="privacy.html"><span class="grow"><span class="title">개인정보 처리방침</span><span class="sub" style="font-size:12px">수집 항목 · 보관 기간 · 서버 백업과 기기 저장</span></span></a>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.81 · <span data-sync-footer>${esc(syncFooter())}</span></p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.82 · <span data-sync-footer>${esc(syncFooter())}</span></p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -911,6 +925,7 @@
     const changed=memberSession || !authReady;
     diary.mount(null);
     memberSession=false; authReady=true; accountId=null; operatorAccess=false; recoveryCount=null; inviteCount=0; tripInviteCount=0; operatorCheckedAt=0; inviteConsentAsked=false; termsAsked=false;
+    myPhotos=null; myPhotoUrl=''; myPhotosReady=null; myPhotosAt=0;
     sharedNow=null; sharedNowAt=0; sharedNowOwner=null; pastServer=null; pastOwner=null; pastAt=0; pastEpoch++;
     store={trips:[],currentId:null}; viewingArchive=null; draft=null;
     document.querySelector('.sheet-bg')?.remove();
@@ -934,6 +949,7 @@
       if(changed){
         stopSync();
         accountId=user.id; memberSession=true; authReady=true; operatorAccess=false; recoveryCount=null; termsAsked=false;
+        myPhotos=null; myPhotoUrl=''; myPhotosReady=null; myPhotosAt=0;
         store=load(); viewingArchive=null; draft=null;
         diary=makeDiary(accountId);
         const requested=location.hash.slice(1);
@@ -968,6 +984,7 @@
       if(epoch===authEpoch && accountId===user.id)void askInviteConsent(client,epoch,user.id);
       if(epoch===authEpoch && accountId===user.id)askTerms(client,epoch,user);
       if(epoch===authEpoch && accountId===user.id){if(syncId!==user.id)startSync(user.id);void sync?.tick();}
+      if(epoch===authEpoch && accountId===user.id)void refreshMyPhotos(client,epoch,user.id);
     }catch{clearMember();}
     finally{inviteRequest=false;}
   }
@@ -1072,7 +1089,7 @@
     },
     editProfile() {
       const profile = store.profile || {};
-      let photo = profilePhoto(profile.photo), processing = false;
+      let photo = currentAvatar(), processing = false, photoChanged = false;
       let client, memberProfile, smsConsent = null, consentAnswered = false;
       let loadingMember = true;
       const form = sheet(`<h2>프로필 편집</h2>
@@ -1089,7 +1106,21 @@
         if (processing || loadingMember) return false;
         const name = f.get('name').trim();
         const realName = f.get('real-name')?.trim();
-        const next = { ...profile, name, photo };
+        let nextPhoto = profile.photo;
+        if (photoChanged) {
+          nextPhoto = photo;
+          // v0.6.82: 로그인했고 서버가 준비돼 있으면 Storage에 올리고 경로를 기록(성공해야 바뀜). 기기에는 사진 원본을 두지 않는다.
+          const ps = window.travelPhotoStore;
+          if (ps && myPhotosReady && client && accountId) {
+            try {
+              if (photo) { const path = await ps.upload(client, 'personal-photos', accountId + '/profile', photo); await ps.rpc(client, { action: 'me-set', kind: 'profile', path }); }
+              else await ps.rpc(client, { action: 'me-delete', kind: 'profile' });
+              nextPhoto = '';
+              await refreshMyPhotos(client, authEpoch, accountId, true);
+            } catch { toast('프로필 사진을 저장하지 못했어요. 기존 사진은 그대로예요'); return false; }
+          }
+        }
+        const next = { ...profile, name, photo: nextPhoto };
         if (memberProfile) {
           if (name && name.length < 2) { toast('닉네임은 두 글자 이상 입력해 주세요'); return false; }
           const result = await client.rpc('travel_member_directory', { input: { action:'update', name:realName,
@@ -1144,13 +1175,13 @@
       form.querySelectorAll('[data-source]').forEach((button) => {
         button.addEventListener('click', () => { if (!processing) form.elements[button.dataset.source].click(); });
       });
-      remove.addEventListener('click', () => { if (!processing) { photo = ''; refreshPhoto(); } });
+      remove.addEventListener('click', () => { if (!processing) { photo = ''; photoChanged = true; refreshPhoto(); } });
       form.addEventListener('change', async (event) => {
         const file = event.target.files?.[0];
         if (!file || processing) return;
         const submit = form.querySelector('button:not([type])');
         processing = submit.disabled = true;
-        try { photo = await asDataURL(await window.scaleTravelPhoto(file, 360)); refreshPhoto(); }
+        try { photo = await asDataURL(await window.scaleTravelPhoto(file, 360)); photoChanged = true; refreshPhoto(); }
         catch (error) { if (form.isConnected) toast('사진을 열지 못했어요. 다른 사진을 골라 주세요'); }
         finally { event.target.value = ''; processing = submit.disabled = false; }
       });

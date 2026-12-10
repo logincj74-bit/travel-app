@@ -61,7 +61,7 @@
 ## 작업 C. 사진 저장소 이전 — DB base64 → Supabase Storage (v0.6.82 ~ v0.6.83)
 **목적**: DB 용량과 화면 속도 문제를 사용자가 늘기 전에 해결한다.
 
-### C-1. 새 사진은 Storage에 (v0.6.82)
+### C-1. 새 사진은 Storage에 (v0.6.82) — **개발 완료(PR, 운영 미적용)**. 경로는 덮어쓰기 방지를 위해 `…/{uuid}.jpg`(일기는 `trip/{trip}/diary/{날짜}/{uuid}.jpg`)로 확정. 개인 세줄일기 사진은 백업과 묶여 있어 C-2(v0.6.83)로
 1. 버킷(ChatGPT 적용, SQL 초안은 Claude)
    - `trip-photos` (비공개): `trip/{trip_id}/cover.jpg`, `trip/{trip_id}/diary/{YYYY-MM-DD}.jpg`
    - `personal-photos` (비공개): `{user_id}/diary/{YYYY-MM-DD}.jpg`, `{user_id}/profile.jpg`, `{user_id}/group-cover.jpg`
