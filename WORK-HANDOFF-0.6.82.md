@@ -1,6 +1,6 @@
 # WORK-HANDOFF 0.6.82 — 사진 저장 구조 개선(Supabase Storage, 새 사진부터) + Resend 운영 기록
 
-- 기준: main f72cbf961c6405b7abc714bc1aa675269d6185e6 (v0.6.81) / 브랜치 `premium-v0.6.82` / PR: (PR 생성 후 기입)
+- 기준: main f72cbf961c6405b7abc714bc1aa675269d6185e6 (v0.6.81) / 브랜치 `premium-v0.6.82` / PR #67 https://github.com/logincj74-bit/travel-app/pull/67
 - 시작 전 확인: 병합 후 자동 검사 #291(id 48454428068) success, Pages 배포 #99(id 48454426426) success, 운영 sw VERSION v0.6.81
 - **운영 DB·Storage는 바꾸지 않았다.** SQL 1개(`db-drafts/photo-storage.sql`)를 ChatGPT가 검토·적용한다. Edge Function·Auth 변경 없음.
 - **기존 사진 데이터는 옮기거나 지우지 않는다.** 기존 base64 사진은 그대로 보이고, 새로 올리는 사진부터 Storage에 저장한다.
