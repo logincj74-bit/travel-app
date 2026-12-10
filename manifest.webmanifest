@@ -10,17 +10,17 @@
   "theme_color": "#F3F1E9",
   "icons": [
     {
-      "src": "icon-192.png?v=0.6.47",
+      "src": "icon-192.png?v=suitcase",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "icon-512.png?v=0.6.47",
+      "src": "icon-512.png?v=suitcase",
       "sizes": "512x512",
       "type": "image/png"
     },
     {
-      "src": "icon-maskable-512.png?v=0.6.47",
+      "src": "icon-maskable-512.png?v=suitcase",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
