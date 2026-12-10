@@ -17,6 +17,47 @@
     return data;
   }
 
+  function mountPhotoMigration() {
+    const section = document.createElement('section');
+    section.innerHTML = '<h2>기존 사진 이전</h2><p>공동 여행 사진을 한 번에 최대 5장 옮깁니다. 원본은 보관합니다.</p>' +
+      '<button type="button" data-dry-run>이전 대상 확인</button> <button type="button" data-execute hidden>이전 실행</button> <button type="button" data-retry hidden>실패 다시 시도</button>' +
+      '<p role="status"></p>';
+    panel.append(section);
+    const preview = section.querySelector('[data-dry-run]');
+    const execute = section.querySelector('[data-execute]');
+    const retry = section.querySelector('[data-retry]');
+    const report = section.querySelector('[role="status"]');
+    let approvalPreview;
+    async function run(action, retryFailed = false) {
+      preview.disabled = execute.disabled = retry.disabled = true;
+      execute.hidden = retry.hidden = true;
+      report.textContent = '확인 중…';
+      try {
+        const { data, error } = await app.functions.invoke('travel-photo-migration', {
+          body: { action, approved: action === 'execute', preview: approvalPreview, retry_failed: retryFailed },
+        });
+        if (error || !data?.migration) throw new Error('migration unavailable');
+        approvalPreview = data.preview;
+        const m = data.migration;
+        const batch = action === 'execute' ? `이번 실행 ${data.moved}장 · 실패 ${data.failed}장 · 건너뜀 ${data.skipped}장. ` : '';
+        report.textContent = batch + `대기 ${m.pending}장 (대표 ${m.cover_pending}장 · 일기 ${m.diary_pending}장 · ${m.pending_bytes}바이트) · 완료 ${m.completed}장 · 실패 ${m.failed}장 · 1MiB 초과 ${m.over_1_mib}장 · 형식 오류 ${m.invalid}장 · 백업 프로필 후보 ${m.backup_profiles}개`;
+        execute.hidden = m.pending < 1;
+        retry.hidden = m.retryable < 1;
+      } catch {
+        report.textContent = '사진 이전 상태를 확인하지 못했어요.';
+      } finally {
+        preview.disabled = execute.disabled = retry.disabled = false;
+      }
+    }
+    preview.addEventListener('click', () => void run('dry_run'));
+    execute.addEventListener('click', () => {
+      if (confirm('공동 여행 사진을 최대 5장 Storage에 복사할까요? 원본은 보관됩니다.')) void run('execute');
+    });
+    retry.addEventListener('click', () => {
+      if (confirm('이전에 실패한 사진을 최대 5장 다시 시도할까요?')) void run('execute', true);
+    });
+  }
+
   function accountId(raw) {
     const value = raw.trim().toLowerCase();
     if (value.includes('@')) return value;
@@ -55,6 +96,7 @@
         '<label><span><input type="checkbox" name="create" style="width:auto;min-height:0"> 공유 여행 만들기</span></label>' +
         '<label><span><input type="checkbox" name="stats" style="width:auto;min-height:0"> 운영 통계 보기</span></label>' +
         '<button type="submit">권한 저장</button></form></section>');
+      mountPhotoMigration();
       window.mountPasswordAdmin?.(panel, app);
       window.mountRecoveryInbox?.(panel, app, { focus: focusRequest });
     } else if (access.setup) {

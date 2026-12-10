@@ -86,8 +86,23 @@
     const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
     return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
   }
+  async function migratePersonal(client, member, kind, source, isCurrent) {
+    if (!source || !isCurrent()) return false;
+    const blob = toBlob(source);
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    if (bytes.length < 5 || bytes.length > MAX || bytes[0] !== 255 || bytes[1] !== 216 ||
+        bytes[2] !== 255 || bytes.at(-2) !== 255 || bytes.at(-1) !== 217) return false;
+    const [hash, sourceHash] = await Promise.all([sha256(blob), sha256(new Blob([source]))]);
+    if (!isCurrent()) return false;
+    const path = await uploadBlob(client, 'personal-photos', member + '/' + kind, blob);
+    const copy = await download(client, 'personal-photos', path);
+    if (!copy || copy.size !== blob.size || await sha256(copy) !== hash || !isCurrent()) return false;
+    const result = await rpc(client, { action: 'me-migrate', kind, path, size: blob.size, source_sha: sourceHash });
+    return result.saved === true;
+  }
+
   // 로그아웃·계정 전환 때 이전 계정의 보기 주소를 잊는다
   function clear() { cache.clear(); }
 
-  window.travelPhotoStore = { rpc, upload, uploadBlob, urls, url, dataUrl, download, sha256, clear, newId, MAX, _cache: cache };
+  window.travelPhotoStore = { rpc, upload, uploadBlob, urls, url, dataUrl, download, sha256, migratePersonal, clear, newId, MAX, _cache: cache };
 })();
