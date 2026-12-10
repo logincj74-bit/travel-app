@@ -46,22 +46,34 @@ async function open(b,dev,hour,{server,seed=[],url='#/my',me=A,offline=false}={}
   if(n==='travel_personal_backup'){
    if(server.off)return reply(404,{code:'PGRST202',message:'Could not find the function'});
    if(i.expected_owner&&i.expected_owner!==me)return reply(403,{code:'42501',message:'access denied'});
-   if(i.action==='status'){const out={trips:null,diary:[...server.diary.entries()].sort().map(([date,x])=>({date,saved_at:new Date(x.saved).toISOString(),...(server.ready?{photo:x.body.photo_path?'storage':'base64'}:{})}))};if(server.ready)out.photo_storage=true;return reply(200,out);}
+   if(i.action==='status'){const out={trips:null,diary:[...server.diary.entries()].sort().map(([date,x])=>({date,saved_at:new Date(x.saved).toISOString(),...(server.ready?{photo:x.body.photo_path?'storage':x.body.photo_none||x.state==='purged'?'none':'base64',state:x.state||'active',generation:x.generation||0,rev:x.rev||1}:{})}))};if(server.ready){out.photo_storage=true;out.diary_lifecycle=true;}return reply(200,out);}
    if(i.action==='get_trips')return reply(200,{rev:0,doc:null});
    if(i.action==='put_trips')return reply(200,{rev:1});
-   if(i.action==='get_diary')return reply(200,i.dates.filter(d=>server.diary.has(d)).map(d=>({date:d,entry:server.diary.get(d).body})));
+   if(i.action==='get_diary')return reply(200,i.dates.filter(d=>server.diary.has(d)).map(d=>({date:d,entry:server.diary.get(d).body,state:server.diary.get(d).state||'active',generation:server.diary.get(d).generation||0,rev:server.diary.get(d).rev||1})));
+   if(i.action==='diary_lifecycle'){
+    const x=server.diary.get(i.date),state=x?.state||'active';
+    if(!x||(x.rev||1)!==i.expected_rev||(['trash','remove-photo'].includes(i.operation)?state!=='active':state!=='trash'))return reply(200,{conflict:true});
+    x.state=i.operation==='trash'?'trash':i.operation==='restore'?'active':i.operation==='purge'?'purged':state;
+    x.generation=(x.generation||0)+1;x.rev=(x.rev||1)+1;
+    if(i.operation==='purge'||i.operation==='remove-photo'){
+     if(x.body.photo_path)server.retired.push(x.body.photo_path);
+     if(i.operation==='purge'){x.body={date:i.date};x.legacy=null;}
+     else{delete x.body.photo;delete x.body.photo_path;delete x.body.photo_sha256;delete x.body.photo_size;x.body.photo_none=true;}
+    }
+    return reply(200,{ok:true,state:x.state,generation:x.generation,rev:x.rev,saved_at:new Date(x.saved).toISOString()});}
    if(i.action==='put_diary'){const e=i.entry,saved=Date.parse(e.savedAt);server.puts.push(e);
     if(server.failPut>0){server.failPut--;return reply(500,{code:'XX000',message:'boom'});}
     if(e.photo_path){if(!server.ready)return reply(400,{code:'22023',message:'invalid input'});
      if('photo' in e||!/^[0-9a-f]{64}$/.test(e.photo_sha256||'')||!e.photo_path.startsWith(me+'/diary/'+i.date+'/'))return reply(400,{code:'22023',message:'invalid input'});
      const o=server.objects.get('personal-photos/'+e.photo_path);if(!o||o.owner!==me||o.bytes.length!==Number(e.photo_size))return reply(400,{code:'22023',message:'photo not uploaded'});}
-    else if(!/^data:image\/jpeg;base64,/.test(e.photo||''))return reply(400,{code:'22023',message:'invalid input'});
+    else if(e.photo_none!==true&&!/^data:image\/jpeg;base64,/.test(e.photo||''))return reply(400,{code:'22023',message:'invalid input'});
     const old=server.diary.get(i.date);
-    if(old&&old.saved>saved)return reply(200,{date:i.date,saved_at:new Date(old.saved).toISOString(),kept:true});
+    if(old&&(old.state==='trash'||((old.generation||0)>0&&old.generation!==i.generation)||(old.state==='purged'&&!i.recreate)))return reply(200,{kept:true,lifecycle_conflict:true});
+    if(old&&old.state!=='purged'&&old.saved>saved)return reply(200,{date:i.date,saved_at:new Date(old.saved).toISOString(),kept:true});
     if(old&&e.photo_path&&old.body.photo&&old.saved===saved&&sha(Buffer.from(old.body.photo.split(',')[1],'base64'))!==e.photo_sha256)return reply(400,{code:'22023',message:'photo mismatch'});
     const legacy=old?.legacy||(e.photo_path&&old?.body.photo?old.body:null);
     if(old?.body.photo_path&&old.body.photo_path!==e.photo_path)server.retired.push(old.body.photo_path);
-    server.diary.set(i.date,{body:e,saved,legacy});return reply(200,{date:i.date,saved_at:new Date(saved).toISOString(),photo:e.photo_path?'storage':'base64'});}}
+    const generation=(old?.generation||0)+(old?.state==='purged'?1:0),rev=(old?.rev||0)+1;server.diary.set(i.date,{body:e,saved,legacy,state:'active',generation,rev});return reply(200,{date:i.date,saved_at:new Date(saved).toISOString(),generation,rev,photo:e.photo_path?'storage':e.photo_none?'none':'base64'});}}
   if(n==='travel_photo')return reply(200,{profile:null,group_cover:null});
   const misc={travel_operator:{operator:false},travel_member_directory:i.action==='inbox'?[]:{name:'김여행',nickname:'kim',searchable:false},travel_trip_direct_invite:[],travel_invite_contact_consent:{answered:true,sms_invitable:false,searchable:false},travel_shared_action:[],travel_trip_completion:{},travel_group_notifications:{enabled:false},travel_group_action:[]};
   return reply(misc[n]!==undefined?200:404,misc[n]??{code:'PGRST202',message:'not found'});});
@@ -77,7 +89,7 @@ async function open(b,dev,hour,{server,seed=[],url='#/my',me=A,offline=false}={}
  p.on('dialog',d=>void d.accept());
  if(offline)await ctx.setOffline(true);
  await p.goto(B+url,{waitUntil:offline?'domcontentloaded':'networkidle'}).catch(()=>{});await p.waitForTimeout(3000);return p;}
-const local=(p,date,uid=A)=>p.evaluate(([uid,date])=>new Promise(res=>{const r=indexedDB.open('travel-diary:'+uid,1);r.onsuccess=()=>{const g=r.result.transaction('entries').objectStore('entries').get(date);g.onsuccess=async()=>{const e=g.result;if(!e)return res(null);const buf=new Uint8Array(await e.photo.arrayBuffer());const h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buf)),b=>b.toString(16).padStart(2,'0')).join('');r.result.close();res({...e,photo:null,photoHash:h,photoSize:buf.length});};};}),[uid,date]);
+const local=(p,date,uid=A)=>p.evaluate(([uid,date])=>new Promise(res=>{const r=indexedDB.open('travel-diary:'+uid,1);r.onsuccess=()=>{const g=r.result.transaction('entries').objectStore('entries').get(date);g.onsuccess=async()=>{const e=g.result;if(!e)return res(null);if(!e.photo){r.result.close();return res({...e,photo:null});}const buf=new Uint8Array(await e.photo.arrayBuffer());const h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buf)),b=>b.toString(16).padStart(2,'0')).join('');r.result.close();res({...e,photo:null,photoHash:h,photoSize:buf.length});};};}),[uid,date]);
 const photoLine=async p=>{await p.evaluate(()=>{location.hash='#/my'});await p.waitForTimeout(400);const n=p.locator('[data-sync-photos]');return (await n.isHidden())?'':(await n.innerText()).trim();};
 const sync=async(p,ms=2500)=>{await p.evaluate(()=>{location.hash='#/my'});await p.waitForTimeout(300);await p.locator('[data-act=syncNow]').click();await p.waitForTimeout(ms);};
 const overflow=p=>p.evaluate(()=>document.scrollingElement.scrollWidth-document.documentElement.clientWidth);
@@ -171,6 +183,26 @@ const entry=(date,photo,savedAt,extra={})=>({date,photo,lines:['한라산 눈꽃
   const q=await open(b,'Pixel 7',14,{server:other,me:OTHER});
   ok('another account cannot fetch my photo file',!(await local(q,DAY,OTHER).catch(()=>null))&&!q.log.some(x=>x[0]==='download'));await q.context().close();}
 
+ // 9) Personal diary lifecycle across devices, no direct object deletion.
+ {const server=fresh();const p=await open(b,'iPhone 15 Pro',14,{server,seed:[entry(DAY,CAM,T1)],url:'#/diary'});
+  await p.selectOption('select[name=archive]',DAY);await p.waitForTimeout(300);
+  await p.locator('[data-diary=trash]').click();await p.waitForTimeout(900);
+  ok('trash: server and local state set, original photo kept',server.diary.get(DAY)?.state==='trash'&&(await local(p,DAY))?.diaryState==='trash'&&server.objects.size===1);
+  const q=await open(b,'iPad Mini',22,{server,seed:[entry(DAY,CAM,T1)],url:'#/diary'});
+  ok('trash sync: stale device does not resurrect',server.diary.get(DAY)?.state==='trash'&&(await local(q,DAY))?.diaryState==='trash');
+  await q.locator('[data-diary=toggle-trash]').first().click();await q.locator('[data-diary=restore]').click();await q.waitForTimeout(900);
+  ok('restore: same photo and text',server.diary.get(DAY)?.state==='active'&&(await local(q,DAY))?.photoHash===sha(CAM));
+  await sync(p);await p.evaluate(()=>{location.hash='#/diary'});await p.waitForTimeout(400);
+  await p.selectOption('select[name=archive]',DAY);await p.waitForTimeout(300);
+  await p.locator('[data-diary=delete-saved-photo]').click();await p.waitForTimeout(900);
+  ok('remove photo: no photo but diary remains',server.diary.get(DAY)?.body.photo_none===true&&server.diary.get(DAY)?.body.lines[0]==='한라산 눈꽃'&&!(await local(p,DAY))?.photoHash);
+  await p.locator('[data-diary=trash]').click();await p.waitForTimeout(900);
+  await p.locator('[data-diary=toggle-trash]').first().click();
+  await p.locator('[data-diary=empty-trash]').click();await p.waitForTimeout(900);
+  ok('empty trash: purged marker, no body or original legacy, no storage delete',server.diary.get(DAY)?.state==='purged'&&!server.diary.get(DAY)?.body.lines&&server.objects.size===1);
+  await sync(q);ok('purge sync: other device loses app content, marker retained',(await local(q,DAY))?.diaryState==='purged');
+  ok('lifecycle: no browser errors',!p.errs.length&&!q.errs.length,[...p.errs,...q.errs].join('|'));
+  await p.context().close();await q.context().close();}
  await b.close();
  let f=0;for(const [s,n,i] of results){console.log(s+': '+n+(i&&s==='FAIL'?' — '+i:''));if(s==='FAIL')f++;}
  console.log(`\n${results.length-f}/${results.length} passed`);process.exit(f?1:0);})().catch(e=>{console.error(e);process.exit(1);});
