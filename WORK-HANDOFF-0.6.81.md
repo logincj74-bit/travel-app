@@ -1,6 +1,6 @@
 # WORK-HANDOFF 0.6.81 — 이 기기 점검 화면 (v0.7 작업 A)
 
-- 기준: main 65ec0c8 (v0.6.80) + `PLAN-v0.7.md`(v0.7 명세서, Gmail SMTP 결정 반영) / 브랜치 `premium-v0.6.81` / PR: (PR 생성 후 기입)
+- 기준: main 65ec0c8 (v0.6.80) + `PLAN-v0.7.md`(v0.7 명세서, Gmail SMTP 결정 반영) / 브랜치 `premium-v0.6.81` / PR #65 https://github.com/logincj74-bit/travel-app/pull/65
 - **운영 서버 변경 없음.** SQL·Edge Function·Auth 변경 없음.
 
 ## 1. 왜
