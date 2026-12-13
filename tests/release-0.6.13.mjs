@@ -527,7 +527,7 @@ console.log('PASS: eight new login photos are registered, metadata-free, rotate 
  const g=read('menu-guide.js'),idx=read('index.html'),sw=read('sw.js');
  for(const f of ['index.html','shared.html','groups.html'])assert.ok(read(f).includes('menu-guide.js?v=0.6.84'),f);assert.ok(sw.includes("'menu-guide.js?v=0.6.84'"));
  assert.deepEqual(['나의 여행','함께 여행','길동무','지난 여행'].map(t=>g.includes("'"+t+"'")),[true,true,true,true]);assert.ok(a.includes('data-act="menuGuide"')&&a.includes("menuGuide() { window.travelMenuGuide?.reset(); go('#/trip'); },"));
- const b=read('tests/browser-checks.cjs');assert.ok(b.includes("nav: right swipe goes back to home")&&b.includes("guide: stays closed")&&b.includes("kit: '+dest+' → '+label"),'browser checks cover navigation, guide and kit');
+ const b=read('tests/browser-checks.cjs');assert.ok(b.includes("nav: left swipe goes back to home")&&b.includes("guide: stays closed")&&b.includes("kit: '+dest+' → '+label"),'browser checks cover navigation, guide and kit');
  console.log('PASS: v0.6.73 survival kit 13 countries + typed destination matching, menu guide, behaviour navigation checks');}
 
 // v0.6.76: 새 주소(trip.icheong.com) 이사 준비. 주소 전환은 GitHub Pages 설정에서 하고, 앱은 옛·새 주소 모두에서 그대로 동작해야 한다.
