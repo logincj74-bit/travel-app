@@ -36,10 +36,14 @@ jobs:
       - run: node tests/photo-storage-checks.cjs
       - run: node tests/personal-photo-checks.cjs
       - run: node tests/one-id-browser.cjs
+      - run: node tests/sso-browser.cjs
       - run: npx playwright install --with-deps webkit
       - run: node tests/one-id-browser.cjs
         env:
           ONE_ID_BROWSER: webkit
+      - run: node tests/sso-browser.cjs
+        env:
+          SSO_BROWSER: webkit
   sql:
     runs-on: ubuntu-latest
     timeout-minutes: 10

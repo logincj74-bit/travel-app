@@ -165,7 +165,10 @@
       '<div class="one-id-actions"><button type="submit">비밀번호 변경</button><button type="button" data-one-id="forgot">비밀번호 찾기</button></div></form>' +
       '<p class="one-id-hint">어느 서비스에서 바꾸든 이청닷컴·이청 Edu·이청 Trip 모두 새 비밀번호를 써요. 변경하면 이 기기를 뺀 모든 기기의 관리자 로그인이 끝나요.</p>' +
       '<p data-one-id-note role="status" aria-live="polite"></p>' +
-      '<div class="one-id-actions"><button type="button" data-one-id="logout">로그아웃</button></div>';
+      '<div class="one-id-actions"><button type="button" data-one-id="logout">이 기기에서 로그아웃</button>' +
+      '<button type="button" data-one-id="logout-all">모든 기기에서 로그아웃</button></div>' +
+      '<p class="one-id-hint">이 기기에서 로그아웃하면 이 기기의 이청닷컴·이청 Edu·이청 Trip 관리자 로그인이 함께 끝나요. ' +
+      '모든 기기에서 로그아웃하면 다른 기기의 관리자 로그인도 모두 끝나요. 학생·여행 회원 계정에는 영향이 없어요.</p>';
     wireEyes(box);
     const note = noteOf(box), form = box.querySelector('[data-one-id="password"]');
     const pendingBox = box.querySelector('[data-one-id="pending"]'), nonceField = box.querySelector('[data-one-id="nonce-field"]');
@@ -219,7 +222,15 @@
     }));
     box.querySelector('[data-one-id="logout"]').addEventListener('click', () => run(async () => {
       if (opts.onLogout) await opts.onLogout();
+      else if (window.IcheongSso) await window.IcheongSso.logoutDevice(central);
       else await central.auth.signOut({ scope: 'local' });
+    }));
+    // 모든 기기: Trip 운영자 세션 폐기 + 중앙 세션 전부 폐기 (이 관리자 계정만)
+    box.querySelector('[data-one-id="logout-all"]').addEventListener('click', () => run(async () => {
+      if (!confirm('모든 기기의 이청닷컴·이청 Edu·이청 Trip 관리자 로그인을 끝낼까요?')) return;
+      if (opts.onLogoutAll) await opts.onLogoutAll();
+      else if (window.IcheongSso) await window.IcheongSso.logoutAll(central);
+      else await central.auth.signOut({ scope: 'global' });
     }));
     return box;
   }
