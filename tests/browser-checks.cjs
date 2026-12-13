@@ -74,20 +74,20 @@ const status=async p=>{await p.evaluate(()=>{location.hash='#/my'});await p.wait
   const swipe=async dir=>{const y=420,x0=dir==='right'?60:330,dx=dir==='right'?24:-24;await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x0,y}]});for(let i=1;i<=10;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x0+dx*i,y:y+1}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await p.waitForTimeout(1300);};
   const where=()=>p.evaluate(()=>location.pathname.split('/').pop()+location.hash);
   await p.locator('nav.tabs a[href="#/trip"]').click();await p.waitForTimeout(600);ok('nav: tab moves to 내 여행',(await where()).endsWith('#/trip'),await where());
-  await swipe('right');ok('nav: right swipe goes back to home',(await where()).endsWith('#/home'),await where());
-  await swipe('left');ok('nav: left swipe goes forward to 내 여행',(await where()).endsWith('#/trip'),await where());
-  await swipe('left');ok('nav: left swipe with no forward history stays',(await where()).endsWith('#/trip'),await where());
+  await swipe('left');ok('nav: left swipe goes back to home',(await where()).endsWith('#/home'),await where());
+  await swipe('right');ok('nav: right swipe goes forward to 내 여행',(await where()).endsWith('#/trip'),await where());
+  await swipe('right');ok('nav: right swipe with no forward history stays',(await where()).endsWith('#/trip'),await where());
   await p.locator('.trip-subnav a[href="shared.html"]').first().click();await p.waitForURL(/shared\.html/);await p.waitForTimeout(1500);ok('nav: sub menu opens 함께 여행 page',(await where()).startsWith('shared.html'),await where());
   ok('nav: 함께 여행 highlights its sub menu',(await p.locator('.trip-subnav a[aria-current="page"]').textContent()).includes('함께 여행'));
-  await swipe('right');await p.waitForURL(/index\.html|travel-app\/#|#\/trip/,{timeout:5000}).catch(()=>{});await p.waitForTimeout(1500);ok('nav: right swipe on 함께 여행 returns to 나의 여행 (other page)',(await where()).endsWith('#/trip'),await where());
-  await swipe('left');await p.waitForTimeout(1500);ok('nav: left swipe returns to 함께 여행',(await where()).startsWith('shared.html'),await where());
+  await swipe('left');await p.waitForURL(/index\.html|travel-app\/#|#\/trip/,{timeout:5000}).catch(()=>{});await p.waitForTimeout(1500);ok('nav: left swipe on 함께 여행 returns to 나의 여행 (other page)',(await where()).endsWith('#/trip'),await where());
+  await swipe('right');await p.waitForTimeout(1500);ok('nav: right swipe returns to 함께 여행',(await where()).startsWith('shared.html'),await where());
   await p.goBack();await p.waitForTimeout(1500);await p.locator('nav.tabs a[href="#/kit"]').click();await p.waitForTimeout(800);
-  await swipe('left');ok('nav: new visit after going back clears forward history',(await where()).endsWith('#/kit'),await where());
-  await swipe('right');ok('nav: right swipe after branch returns to 내 여행',(await where()).endsWith('#/trip'),await where());
+  await swipe('right');ok('nav: new visit after going back clears forward history',(await where()).endsWith('#/kit'),await where());
+  await swipe('left');ok('nav: left swipe after branch returns to 내 여행',(await where()).endsWith('#/trip'),await where());
   ok('nav: no errors',!p.errs.length,p.errs.join('|'));await p.context().close();}
  {const p=await open(b,'Pixel 7',14,{url:'#/home'});const cdp=await p.context().newCDPSession(p);
-  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:60,y:420}]});for(let i=1;i<=10;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:60+24*i,y:421}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await p.waitForTimeout(1200);
-  ok('nav: first screen right swipe does not leave the app',(await p.evaluate(()=>location.hash))==='#/home');await p.context().close();}
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:330,y:420}]});for(let i=1;i<=10;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:330-24*i,y:421}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await p.waitForTimeout(1200);
+  ok('nav: first screen left swipe does not leave the app',(await p.evaluate(()=>location.hash))==='#/home');await p.context().close();}
  // 7) v0.6.73 메뉴 안내: 내 여행 4개 화면에 한 번 보이고, '알겠어요' 뒤에는 어느 화면에도 안 보이며, 마이에서 다시 볼 수 있음
  for(const [dev,hour] of [['iPhone SE',14],['Pixel 7',22]]){const tag=dev+' '+(hour===14?'light':'dark');const p=await open(b,dev,hour,{url:'#/trip'});
   ok(tag+' guide: shown under sub menu',await p.locator('.trip-subnav + .menu-guide').count()===1);ok(tag+' guide: current menu highlighted',(await p.locator('.menu-guide .here dt').textContent())==='나의 여행');
@@ -122,6 +122,6 @@ const status=async p=>{await p.evaluate(()=>{location.hash='#/my'});await p.wait
   for(const doc of ['terms.html','privacy.html']){await p.locator('#app a.item[href="'+doc+'"]').click();await p.waitForURL('**/'+doc);await p.waitForTimeout(500);
    ok(tag+' '+doc+' back enabled',await p.locator('[data-page-back]').isEnabled());await p.evaluate(()=>scrollTo(0,500));await p.waitForTimeout(200);ok(tag+' '+doc+' sticky nav visible',await p.locator('.policy-nav').evaluate(el=>el.getBoundingClientRect().top>=-1&&el.getBoundingClientRect().top<100));
    await p.locator('[data-page-back]').click();await p.waitForURL('**/#/my');await p.waitForTimeout(400);ok(tag+' '+doc+' back returns to my',(await p.evaluate(()=>location.hash))==='#/my');
-   await swipe('left');ok(tag+' '+doc+' swipe forward',p.url().endsWith(doc));await swipe('right');ok(tag+' '+doc+' swipe back',(await p.evaluate(()=>location.hash))==='#/my');}
+   await swipe('right');ok(tag+' '+doc+' swipe forward',p.url().endsWith(doc));await swipe('left');ok(tag+' '+doc+' swipe back',(await p.evaluate(()=>location.hash))==='#/my');}
   ok(tag+' no errors',!p.errs.length,p.errs.join('|'));await p.context().close();}
  await b.close();for(const r of results)if(r[0]==='FAIL')console.log(r.join(' | '));const failed=results.filter(r=>r[0]==='FAIL').length;console.log((failed?'FAIL':'PASS')+': browser checks',results.length-failed+'/'+results.length);process.exit(failed?1:0);})().catch(e=>{console.error(e);process.exit(1);});
