@@ -26,7 +26,7 @@ assert.ok(latin.startsWith('%PDF-1.4'));assert.ok(latin.includes('/Count 2'));
 const offset=Number(latin.match(/startxref\n(\d+)/)[1]);assert.equal(latin.slice(offset,offset+4),'xref');
 const refs=latin.slice(offset).split('\n');for(let i=1;i<=8;i++){const off=Number(refs[i+2].slice(0,10));assert.ok(latin.startsWith(i+' 0 obj',off));}
 const shared=read('shared.html'),sw=read('sw.js');for(const name of ['shared-expenses.js','travel-pdf.js','shared-report.js','shared.js']){assert.ok(shared.includes(name+'?v=0.6.84'));assert.ok(sw.includes(name+'?v=0.6.84'));}
-assert.ok(read('groups.html').includes('groups.js?v=0.6.84'));assert.ok(sw.includes("const VERSION = 'v0.6.84-line1'"));
+assert.ok(read('groups.html').includes('groups.js?v=0.6.84'));assert.ok(sw.includes("const VERSION = 'v0.6.84-nav1'"));
 console.log('PASS: syntax, 1000 settlement cases, currency rounding, markup escaping, PDF xref structure, cache wiring. Browser, JPEG rendering and live RPC are not tested.');
 
 const app=read('app.js'),sharedJs=read('shared.js'),groups=read('groups.js');
