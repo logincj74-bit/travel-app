@@ -397,7 +397,7 @@ console.log('PASS: eight new login photos are registered, metadata-free, rotate 
  assert.ok(a.includes("    viewingArchive=['/trip','/money'].includes(route)&&archivedTrips().some(t=>t.id===archiveId)?archiveId:null;"),'leaving an archived detail for the kit drops the archived trip');
  // 길동무 / 함께 여행: current only, past via 지난 여행
  assert.ok(!g.includes('기존 친구여행 보기')&&!g.includes('id="group-archive"'));assert.ok(s.includes("const pastLink=document.querySelector('#shared-past-link [data-past-count]');"));
- assert.ok(read('index.html').indexOf('past-trips.js?v=0.6.84')>0&&read('index.html').indexOf('past-trips.js?v=0.6.84')<read('index.html').indexOf('app.js?v=0.6.84'));assert.ok(sw.includes("'past-trips.js?v=0.6.84'")&&sw.includes("const VERSION = 'v0.6.84-line1'"));
+ assert.ok(read('index.html').indexOf('past-trips.js?v=0.6.84')>0&&read('index.html').indexOf('past-trips.js?v=0.6.84')<read('index.html').indexOf('app.js?v=0.6.84'));assert.ok(sw.includes("'past-trips.js?v=0.6.84'")&&sw.includes("const VERSION = 'v0.6.84-nav1'"));
  console.log('PASS: v0.6.70 4-item sub menu, 지난 여행 route/history/swipe, account isolation, kit without completed trips, current-only lists');}
 {// 지난 여행 screen actually rendered from app.js source with real past-trips.js
  const a=read('app.js');const w={};vm.runInNewContext(read('past-trips.js'),{window:w,Intl,Date,Promise});
