@@ -27,7 +27,7 @@ function unsaved(scope){
  for(const field of scope.querySelectorAll('form input,form textarea,textarea')){
   if(!edited.has(field)||field.closest('[data-swipe-ignore-dirty]'))continue;
   const type=(field.type||'').toLowerCase();
-  if(type==='file'?field.files?.length>0:/^(text|search|tel|email|url|number|time|date|datetime-local|month|textarea|)$/.test(type)&&field.value!==field.defaultValue)return true;
+  if(type==='file'?field.files?.length>0:/^(text|password|search|tel|email|url|number|time|date|datetime-local|month|textarea|)$/.test(type)&&field.value!==field.defaultValue)return true;
  }
  return false;
 }
@@ -37,6 +37,7 @@ function mount(root,{index,navigate,count=6,enabled=()=>true,surface,label=()=>'
  root.classList.add('menu-swipe-root');
  const parts=()=>{const s=surface?surface():null;return (Array.isArray(s)?s:s?[s]:[root]).filter(Boolean);};
  const leaveOk=()=>canLeave?canLeave():!unsaved(root);
+ const historyDirection=dir=>historyBack?-dir:dir; // left swipe = previous; right swipe = next
  let g=null,suppress=0,frame=0,lastScroll=0,leaving=false,peek=null;
  window.addEventListener('scroll',()=>{lastScroll=performance.now();},{passive:true});
  const syncZoom=()=>root.classList.toggle('menu-swipe-zoomed',zoomed());
@@ -50,7 +51,7 @@ function mount(root,{index,navigate,count=6,enabled=()=>true,surface,label=()=>'
   frame=0;if(!g)return;
   const x=g.shown;
   for(const el of g.els)el.style.transform='translate3d('+x+'px,0,0)';
-  const p=peekEl(),next=g.i+(x<0?1:-1),ok=g.allowed&&x!==0;
+  const p=peekEl(),next=g.i+historyDirection(x<0?1:-1),ok=g.allowed&&x!==0;
   p.textContent=ok?label(next):(g.blockedReason||'');
   p.dataset.side=x<0?'right':'left';
   p.classList.toggle('ready',ok&&Math.abs(x)>=g.commitAt);
@@ -116,8 +117,8 @@ function mount(root,{index,navigate,count=6,enabled=()=>true,surface,label=()=>'
    }else{g=null;return;} // vertical (or a scroller's) gesture: hand back to the browser untouched
   }
   if(e.cancelable)e.preventDefault();
-  const raw=t.clientX-g.x,next=g.i+(raw<0?1:-1);
-  g.allowed=(canNavigate?canNavigate(raw<0?1:-1):next>=0&&next<count)&&!g.dirty;
+  const raw=t.clientX-g.x,next=g.i+historyDirection(raw<0?1:-1);
+  g.allowed=(canNavigate?canNavigate(historyDirection(raw<0?1:-1)):next>=0&&next<count)&&!g.dirty;
   g.blockedReason=g.dirty&&next>=0&&next<count?'입력 중인 내용이 있어요':'';
   // rubber band at the first/last menu or with unsaved input
   g.shown=g.allowed?raw:Math.sign(raw)*Math.min(70,Math.abs(raw)*.28);
@@ -141,7 +142,7 @@ function mount(root,{index,navigate,count=6,enabled=()=>true,surface,label=()=>'
   if(!s.allowed||!(Math.abs(x)>=s.commitAt&&Math.sign(v||x)===Math.sign(x)||flick)||window.getSelection()?.toString()){settleBack(s);return;}
   if(e.cancelable)e.preventDefault();
   if(peek){peek.style.opacity='0';peek.classList.remove('ready');}
-  if(historyBack?.(dir)){clear(s.els);return;}
+  if(historyBack?.(historyDirection(dir))){clear(s.els);return;}
   if(canNavigate){settleBack(s);return;}
   if(reduce()){clear(s.els);navigate(next,dir);return;}
   const target=-dir*s.width,remaining=Math.abs(target-s.shown);

@@ -176,15 +176,15 @@ textarea.input { font: inherit; padding: 10px 14px; resize: vertical; }
 .contact-action { font-size: 13px; }
 
 .travel-controls {
-  position: sticky; top: 0; z-index: 11; display: flex; align-items: center; gap: 4px;
+  position: sticky; top: 0; z-index: 11; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); align-items: center; gap: 4px;
   padding: var(--safe-t) clamp(12px, 4vw, 32px) 0; background: var(--page); border-bottom: 1px solid var(--line);
 }
 .travel-controls button, .travel-controls a {
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-  min-height: 44px; padding: 0 9px; color: var(--accent); font-weight: 700; font-size: 13px; border-radius: 9px;
+  min-height: 44px; min-width: 0; padding: 0 4px; color: var(--accent); font-weight: 700; font-size: 12px; border-radius: 9px;
 }
 .travel-controls button:disabled { opacity: .5; cursor: default; }
-.travel-controls a { margin-left: auto; }
+.travel-controls a { margin-left: 0; }
 #app > .screen, #app > .welcome { padding-top: 16px; }
 .diary-screen { max-width: 650px; width: 100%; align-self: center; }
 #diary-view { gap: 14px; }
