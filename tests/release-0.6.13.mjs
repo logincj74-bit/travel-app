@@ -535,7 +535,9 @@ console.log('PASS: eight new login photos are registered, metadata-free, rotate 
  assert.ok(d.includes("const NEW_HOST = 'trip.icheong.com';"));for(const f of ['index.html','shared.html','groups.html'])assert.ok(read(f).includes('domain-move.js?v=0.6.84'),f);assert.ok(sw.includes("'domain-move.js?v=0.6.84'"));
  assert.ok(!fs.existsSync(new URL('CNAME',root)),'CNAME is set at cut-over in Pages settings, not by this release');
  // 앱이 옛 경로(/travel-app/)나 옛 주소를 직접 쓰지 않아야 새 주소 루트(/)에서 동작한다
- for(const f of fs.readdirSync(new URL('./',root)).filter(n=>/\.(js|html|webmanifest|json)$/.test(n)&&!n.startsWith('supabase-')&&n!=='domain-move.js'))assert.ok(!/github\.io|\/travel-app\//.test(read(f)),f+' has no hard-coded old address');
+ for(const f of fs.readdirSync(new URL('./',root)).filter(n=>/\.(js|html|webmanifest|json)$/.test(n)&&!n.startsWith('supabase-')&&n!=='domain-move.js'&&n!=='icheong-sso.js'))assert.ok(!/github\.io|\/travel-app\//.test(read(f)),f+' has no hard-coded old address');
+ // icheong-sso.js 는 세 서비스 공통 SSO 복귀 주소 허용 목록(서버 icheong_sso_redirect_ok 와 같은 정확한 주소)만 담고, 자기 주소는 location 으로 정한다
+ {const s=read('icheong-sso.js');assert.ok(s.includes("trip: ['https://logincj74-bit.github.io/travel-app/sso.html', 'https://trip.icheong.com/sso.html']"));assert.ok(s.includes('location.origin + location.pathname'));assert.equal((s.match(/github\.io/g)||[]).length,2);}
  const m=JSON.parse(read('manifest.webmanifest'));assert.equal(m.start_url,'./');assert.equal(m.scope,'./');
  const b=read('tests/browser-checks.cjs');assert.ok(b.includes("new address: app works at site root")&&b.includes("old address: move notice"));
  console.log('PASS: v0.6.76 domain move notice (old and new address), no hard-coded address, app runs at the new site root');}

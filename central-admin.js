@@ -14,6 +14,8 @@
   const centralClient = () => central ??= supabase.createClient(CENTRAL_URL, CENTRAL_KEY,
     { auth: { storageKey: 'icheong-central-admin-v1', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
   const oneId = () => window.IcheongOneId;
+  // 이 기기의 Trip 세션을 자동 로그인(SSO)으로 만들었다는 표시 (sso.html 이 남긴다). 값은 Trip 계정 id 뿐.
+  const SSO_FLAG = 'icheong-sso-trip';
 
   async function callFunction(app, action, token) {
     const { data, error } = await app.functions.invoke('travel-central-admin', { body: { action, central_token: token } });
@@ -32,6 +34,9 @@
     if (verified.error) throw new Error('Trip 로그인을 마치지 못했어요. 다시 시도해 주세요.');
   }
 
+  // sso.html(자동 로그인)이 쓰는 연결부
+  window.icheongCentralAdmin = { client: centralClient, exchange, SSO_FLAG };
+
   // 로그인 전·운영자가 아닐 때: 통합 관리자 로그인
   window.mountCentralLogin = (host, app) => oneId()?.mountLogin(host, {
     central: centralClient(), redirectTo: RESET_REDIRECT,
@@ -46,12 +51,25 @@
       central: c, service: 'trip', redirectTo: RESET_REDIRECT,
       revokeTrip: token => callFunction(app, 'revoke', token),
       rejoin: () => exchange(app),
+      // 이 기기: Trip 운영자 세션 폐기 + 이 기기 묶음의 중앙 세션(이청닷컴·Edu 포함) 폐기 (icheong-sso.js)
       onLogout: async () => {
         try {
-          const { data } = await c.auth.refreshSession();
-          if (data?.session) await callFunction(app, 'revoke', data.session.access_token).catch(() => {});
+          if (window.IcheongSso) await window.IcheongSso.logoutDevice(c);
+          else {
+            const { data } = await c.auth.refreshSession();
+            if (data?.session) await callFunction(app, 'revoke', data.session.access_token).catch(() => {});
+            await c.auth.signOut({ scope: 'local' });
+          }
         } finally {
-          await c.auth.signOut({ scope: 'local' });
+          localStorage.removeItem(SSO_FLAG);
+          await app.auth.signOut({ scope: 'local' });
+          location.href = 'account.html';
+        }
+      },
+      onLogoutAll: async () => {
+        try { if (window.IcheongSso) await window.IcheongSso.logoutAll(c); else await c.auth.signOut({ scope: 'global' }); }
+        finally {
+          localStorage.removeItem(SSO_FLAG);
           await app.auth.signOut({ scope: 'local' });
           location.href = 'account.html';
         }
