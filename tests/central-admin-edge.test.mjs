@@ -19,13 +19,15 @@ function fake(over = {}) {
     async centralSession(token) {
       calls.push(['central', token]);
       if (state.revoked || token !== TOKEN) return null;
-      return { user_id: CENTRAL, session_id: SESSION, issued_at: state.iat ?? NOW / 1000 - 10, edu_admin: true, home_admin: true };
+      return { user_id: CENTRAL, session_id: SESSION, issued_at: state.iat ?? NOW / 1000 - 10, edu_admin: state.admin !== false, home_admin: state.admin !== false, one_id_admin: state.admin !== false };
     },
     async service(input) {
       calls.push(['service', input]);
       if (!state.linked) return { ok: false, reason: 'not_linked' };
       if (input.action === 'revoke') return { ok: true, ended: 2 };
       if (!state.operator) return { ok: false, reason: 'not_operator' };
+      if (state.inactive) return { ok: false, reason: 'inactive' };
+      if (state.revokedAt && input.token_iat < state.revokedAt) return { ok: false, reason: 'revoked' };
       if (state.rate) return { ok: false, reason: 'rate' };
       const key = input.central_session_id + ':' + input.token_iat;
       if (used.has(key)) return { ok: false, reason: 'replay' };
@@ -98,6 +100,35 @@ const call = async (h, body, opt) => { const r = await h(req(body, opt)); return
     assert.deepEqual(deps.calls[1][1], { action: 'revoke', central_user_id: CENTRAL }); pass('Trip 운영자 세션 폐기');
     deps.state.revoked = true;
     assert.equal((await call(handle, { action: 'revoke', central_token: TOKEN })).status, 401); pass('폐기된 중앙 세션으로 revoke 불가');
+  }
+  {
+    const { deps, handle } = fake(); deps.state.admin = false;
+    const r = await call(handle, { action: 'exchange', central_token: TOKEN });
+    assert.deepEqual([r.status, r.body], [403, { error: 'forbidden' }]);
+    assert.ok(!deps.calls.some(c => c[0] === 'service' || c[0] === 'link')); pass('중앙 관리자 권한 취소(비활성) → 연결이 있어도 교환 거부, 서버 함수·링크 호출 없음');
+  }
+  {
+    const { deps, handle } = fake(); deps.state.inactive = true;
+    const r = await call(handle, { action: 'exchange', central_token: TOKEN });
+    assert.deepEqual([r.status, r.body], [403, { error: 'forbidden' }]); assert.ok(!deps.calls.some(c => c[0] === 'link')); pass('Trip 연결 비활성 → 교환 거부');
+  }
+  {
+    const { deps, handle } = fake(); deps.state.revokedAt = NOW / 1000;
+    const r = await call(handle, { action: 'exchange', central_token: TOKEN });
+    assert.deepEqual([r.status, r.body], [401, { error: 'revoked_token' }]); assert.ok(!deps.calls.some(c => c[0] === 'link')); pass('세션 폐기 이전에 발급된 중앙 토큰은 교환 거부');
+  }
+  {
+    for (const origin of ['https://icheong.com', 'https://www.icheong.com', 'https://edu.icheong.com', 'https://logincj74-bit.github.io', 'https://trip.icheong.com']) {
+      const { handle } = fake();
+      const r = await call(handle, { action: 'revoke', central_token: TOKEN }, { origin });
+      assert.equal(r.status, 200); assert.equal(r.headers.get('access-control-allow-origin'), origin);
+    }
+    for (const origin of ['https://evil.example', 'https://icheong.com.evil.example', 'http://icheong.com', 'null']) {
+      const { deps, handle } = fake();
+      const r = await call(handle, { action: 'revoke', central_token: TOKEN }, { origin });
+      assert.equal(r.status, 403); assert.equal(r.headers.get('access-control-allow-origin'), null); assert.equal(deps.calls.length, 0);
+    }
+    pass('세 서비스 관리자 출처만 허용(정확히 일치), 그 밖의 출처는 서버 호출 없이 거부');
   }
   {
     const { handle } = fake({ async service() { throw Object.assign(new Error('boom secret'), { code: 'XX' }); } });

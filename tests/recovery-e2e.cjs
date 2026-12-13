@@ -274,7 +274,9 @@ async function as(role, claims, sql, args = []) {
     ok('회원: 4단계 안내', (await text(m, '.recovery-steps')).includes('본인 확인') && (await text(m, '.recovery-steps')).includes('새 비밀번호'));
     await m.locator('form[data-action="recovery-request"] input[name=identity]').fill('010-1234-5678');
     await m.locator('form[data-action="recovery-request"] input[name=memo]').fill('저녁 7시 이후 통화 가능해요');
-    await m.locator('form[data-action="recovery-request"] button[type=submit]').click(); await m.waitForTimeout(800);
+    await m.locator('form[data-action="recovery-request"] button[type=submit]').click();
+    // 느린 CI 에서도 고정 대기 대신 화면이 바뀔 때까지 기다린다(최대 10초). 검증 내용은 그대로.
+    await m.locator('[data-request-sent]').waitFor({ timeout: 10000 }).catch(() => {}); await settle();
     ok('회원: 요청 보냄 화면', await m.locator('[data-request-sent]').count() === 1 && (await text(m, '[data-request-sent]')).includes('등록한 휴대폰 번호'));
     const req = (await q('select * from travel_shared.password_recovery_requests'))[0];
     ok('서버: 요청 접수(회원 연결, 메모)', req && req.account === KIM && req.via === 'phone' && req.memo === '저녁 7시 이후 통화 가능해요', JSON.stringify(req));
