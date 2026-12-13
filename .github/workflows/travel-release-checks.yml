@@ -138,3 +138,19 @@ jobs:
       - run: node tests/recovery-e2e.cjs
         env:
           PGURL: postgres://postgres@localhost:5432/e2e
+
+  navigation:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      NAV_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.63.0
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: node tests/navigation-browser.cjs
