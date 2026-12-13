@@ -1575,12 +1575,14 @@
     const home = homeRoute();
     $app.className = (html.includes('class="tabs"') ? 'with-nav ' : '') + 'premium-app' + (!memberSession?' guest-app':'');
     syncBarColor();
-    if(!memberSession){$app.innerHTML=html;diary.mount(null);mountCinematic();lastRoute=route;lastScreen=screen;window.scrollTo(0,0);return;}
-    const markup = `<nav class="travel-controls" aria-label="화면 이동">
+    const controls = `<nav class="travel-controls" aria-label="화면 이동">
       <button type="button" data-history="-1" ${!navigation.can(-1) ? 'disabled' : ''}>${svg('back', 17)}<span>뒤로</span></button>
       <button type="button" data-history="1" ${!navigation.can(1) ? 'disabled' : ''}>${svg('forward', 17)}<span>앞으로</span></button>
+      <a href="https://icheong.com/" aria-label="이청닷컴 홈페이지로 가기"><span>이청닷컴</span></a>
       <a href="#${home}" aria-label="홈 화면 가기">${svg('home', 17)}<span>홈 화면</span></a>
-    </nav>${viewingArchive?'<div class="screen" style="padding-bottom:0"><a class="btn line" href="#/past?tab=mine">‹ 지난 여행</a></div>':''}${html}`;
+    </nav>`;
+    if(!memberSession){$app.innerHTML=controls+html;diary.mount(null);mountCinematic();lastRoute=route;lastScreen=screen;window.scrollTo(0,0);return;}
+    const markup = `${controls}${viewingArchive?'<div class="screen" style="padding-bottom:0"><a class="btn line" href="#/past?tab=mine">‹ 지난 여행</a></div>':''}${html}`;
     const template=document.createElement('template');template.innerHTML=markup;
     const previousTop=$app.querySelector(':scope > .travel-controls');
     const previousTabs=$app.querySelector(':scope > .tabs');
@@ -1638,7 +1640,7 @@
 
   // v0.6.57: the page body (not the top bar, tabs or fixed background) follows the finger.
   window.travelMenuSwipe.mount($app,{
-    enabled:()=>!!memberSession,
+    enabled:()=>true,
     index:()=>1,count:3,
     surface:()=>Array.from($app.querySelectorAll(':scope > .screen')),handoff:true,
     label:next=>next===0?'이전 화면':'다음 화면',
