@@ -13,13 +13,13 @@ const engine=browserName==='webkit'?webkit:chromium;
   const page=await context.newPage();
   const sdk=edu?'<script src="navigation.js"></script>':'<script src="travel-history.js"></script><script src="menu-swipe.js"></script><script src="page-nav.js"></script><script>travelMenuSwipe.mount(document.body,{index:()=>1,count:3,canNavigate:d=>travelHistory.can(d),historyBack:d=>travelHistory.step(d),surface:()=>[document.querySelector("main")],navigate:()=>false});document.addEventListener("click",e=>{const a=e.target.closest("a[data-route]");if(a){e.preventDefault();travelHistory.push(a.href);dispatchEvent(new PopStateEvent("popstate"));}});</script>';
   const css=edu?fs.readFileSync('index.html','utf8').match(/<style>([\s\S]*?)<\/style>/)[1]:'';
-  const html='<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+' main{padding:16px;max-width:100%;box-sizing:border-box} #surface{height:300px;background:#eee} #scroller{width:180px;overflow-x:auto} #wide{width:900px} [data-page-nav]{display:flex;flex-wrap:wrap;gap:6px}</style><main><nav data-page-nav><button data-page-back>뒤로</button><button data-page-forward>앞으로</button><a href="./">앱 홈</a></nav><a data-route href="#a">첫째</a> <a data-route href="#b">둘째</a> <a data-route href="#c">셋째</a><div id="a"></div><div id="b"></div><div id="c"></div><div id="surface">스와이프 영역</div><div id="scroller"><div id="wide">가로 스크롤</div></div><form><input id="draft" aria-label="검사 입력"></form></main>'+sdk;
+  const html='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+' main{padding:16px;max-width:100%;box-sizing:border-box} #surface{height:300px;background:#eee} #scroller{width:180px;overflow-x:auto} #wide{width:900px} [data-page-nav]{display:flex;flex-wrap:wrap;gap:6px}</style><main><nav data-page-nav><button data-page-back>뒤로</button><button data-page-forward>앞으로</button><a href="./">앱 홈</a></nav><a data-route href="#a">첫째</a> <a data-route href="#b">둘째</a> <a data-route href="#c">셋째</a><div id="a"></div><div id="b"></div><div id="c"></div><div id="surface">스와이프 영역</div><div id="scroller"><div id="wide">가로 스크롤</div></div><form><input id="draft" aria-label="검사 입력"></form></main>'+sdk;
   await page.route('**/*',async route=>{
    const u=new URL(route.request().url());
-   if(u.origin===new URL(home).origin)return route.fulfill({contentType:'text/html',body:'<a href="'+base+'">앱 열기</a>'});
+   if(u.origin===new URL(home).origin)return route.fulfill({contentType:'text/html; charset=utf-8',body:'<a href="'+base+'">앱 열기</a>'});
    const file=u.pathname.split('/').pop();
    if(file&&fs.existsSync(file)&&file.endsWith('.js'))return route.fulfill({contentType:'application/javascript',body:fs.readFileSync(file)});
-   return route.fulfill({contentType:'text/html',body:html});
+   return route.fulfill({contentType:'text/html; charset=utf-8',body:html});
   });
   const back=()=>page.locator(edu?'[data-edu-back]':'[data-page-back]');
   const forward=()=>page.locator(edu?'[data-edu-forward]':'[data-page-forward]');
