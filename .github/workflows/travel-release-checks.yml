@@ -62,6 +62,9 @@ jobs:
         with:
           node-version: '22'
       - run: psql -h localhost -U postgres -c 'create database pr'
+      - run: psql -h localhost -U postgres -c 'create database ep'
+      - run: psql -h localhost -U postgres -d ep -v ON_ERROR_STOP=1 -f tests/sql/expense-participants-mock.sql
+      - run: psql -h localhost -U postgres -d ep -v ON_ERROR_STOP=1 -f tests/sql/expense-participants-checks.sql
       - run: psql -h localhost -U postgres -d pr -v ON_ERROR_STOP=1 -f tests/sql/password-recovery-mock.sql
       - run: psql -h localhost -U postgres -d pr -v ON_ERROR_STOP=1 -f db-drafts/password-recovery.sql
       - run: psql -h localhost -U postgres -d pr -v ON_ERROR_STOP=1 -f db-drafts/recovery-push-keys.sql
