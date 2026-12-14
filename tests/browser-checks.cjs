@@ -63,7 +63,7 @@ const status=async p=>{await p.evaluate(()=>{location.hash='#/my'});await p.wait
   ok('new phone: diary note mentions backup',txt.includes('서버에 자동 백업'));
   ok('new phone: restore does not re-upload',rec(A).rev===1,String(rec(A).rev));ok('new phone: no errors',!p.errs.length,p.errs.join('|'));await p.context().close();}
  // 4) 서버 오류: 상태만 알리고 기록 유지
- server.fail=true;{const p=await open(b,'iPhone 15 Pro',22);const st=await status(p);ok('server error: status says retry',st.includes('다시 시도'),st);ok('server error: trips kept',(await p.locator('#app').innerText()).includes('서울'));ok('server error: no page errors',!p.errs.length,p.errs.join('|'));await p.context().close();}
+ server.fail=true;{const p=await open(b,'iPhone 15 Pro',22);await status(p);await p.locator('[data-sync-status]').filter({hasText:'다시 시도'}).waitFor({state:'visible',timeout:30000});const st=(await p.locator('[data-sync-status]').textContent()).trim();ok('server error: status says retry',st.includes('다시 시도'),st);ok('server error: trips kept',(await p.locator('#app').innerText()).includes('서울'));ok('server error: no page errors',!p.errs.length,p.errs.join('|'));await p.context().close();}
  server.fail=false;
  // 5) 모든 화면이 오류 없이 열리고 가로로 넘치지 않음(라이트·다크, 작은 화면)
  for(const [dev,hour] of [['iPhone SE',14],['Pixel 7',22]])for(const url of ['#/home','#/trip','#/past','#/kit','#/money','#/diary','#/my','shared.html','groups.html','account.html','privacy.html','terms.html']){
