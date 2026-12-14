@@ -2,7 +2,8 @@
 
 개인 여행과 함께 여행, 길동무 모임의 일정·준비물·경비·일기를 관리하는 회원제 PWA.
 
-- 운영 주소: https://logincj74-bit.github.io/travel-app/
+- 운영 주소: https://trip.icheong.com/ (2026-12 이사. 옛 주소 https://logincj74-bit.github.io/travel-app/ 는 GitHub Pages가 새 주소로 자동 이동)
+- 대표 페이지: https://icheong.com/ (별도 저장소 logincj74-bit/icheong-home, 시안은 icheong-home/ 폴더)
 - 저장소: logincj74-bit/travel-app, 운영 브랜치 main
 - 이 문서 갱신 버전: v0.6.83 캐리어 아이콘 배포판 기준. v0.6.84 변경은 PR에서 검토 중
 
