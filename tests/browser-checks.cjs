@@ -124,4 +124,17 @@ const status=async p=>{await p.evaluate(()=>{location.hash='#/my'});await p.wait
    await p.locator('[data-page-back]').click();await p.waitForURL('**/#/my');await p.waitForTimeout(400);ok(tag+' '+doc+' back returns to my',(await p.evaluate(()=>location.hash))==='#/my');
    await swipe('right');ok(tag+' '+doc+' swipe forward',p.url().endsWith(doc));await swipe('left');ok(tag+' '+doc+' swipe back',(await p.evaluate(()=>location.hash))==='#/my');}
   ok(tag+' no errors',!p.errs.length,p.errs.join('|'));await p.context().close();}
+ // v0.6.86 개인 여행: 일부 일행만 부담하는 지출 입력 → 1인 부담·송금 표시
+ {const p=await open(b,'iPhone 13',14,{url:'#/money'});
+  await p.evaluate(uid=>{const k='travel-app-v1:'+uid,s=JSON.parse(localStorage.getItem(k));Object.assign(s.trips[0],{people:3,members:['나','일행1','일행2'],expenses:[]});localStorage.setItem(k,JSON.stringify(s));},A);
+  await p.reload({waitUntil:'networkidle'});await p.waitForTimeout(1500);
+  await p.locator('[data-act="editExp"]').first().click();await p.waitForTimeout(300);
+  const boxes=p.locator('.sheet input[name="share"]');ok('share: 일행 3명 부담자 선택 표시',await boxes.count()===3&&await boxes.nth(2).isChecked());
+  await p.fill('.sheet [name="title"]','택시');await p.fill('.sheet [name="amount"]','9000');await boxes.nth(2).uncheck();
+  await p.locator('.sheet button[type="submit"], .sheet .btn.primary').last().click();await p.waitForTimeout(600);
+  const txt=await p.locator('.screen').innerText();
+  ok('share: 부담 표시·1인 부담·송금', /부담 나, 일행1/.test(txt)&&/일행1 ₩4,500/.test(txt)&&/일행2 ₩0/.test(txt)&&/일행1\s*→\s*나[\s\S]*4,500/.test(txt),txt.slice(0,300));
+  const saved=await p.evaluate(uid=>JSON.parse(localStorage.getItem('travel-app-v1:'+uid)).trips[0].expenses[0],A);
+  ok('share: 저장 형식(일부만 share 배열)',JSON.stringify(saved.share)==='[0,1]',JSON.stringify(saved));
+  ok('share: no errors',!p.errs.length,p.errs.join(' | '));await p.context().close();}
  await b.close();for(const r of results)if(r[0]==='FAIL')console.log(r.join(' | '));const failed=results.filter(r=>r[0]==='FAIL').length;console.log((failed?'FAIL':'PASS')+': browser checks',results.length-failed+'/'+results.length);process.exit(failed?1:0);})().catch(e=>{console.error(e);process.exit(1);});
