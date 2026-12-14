@@ -42,8 +42,8 @@ window.travelCreatePdf=async ({view,start,end,records,chosen,expenses})=>{
  for(const i of plans)text([i.day,i.at_time?.slice(0,5),i.name].filter(Boolean).join(' · '));
  heading('공동 경비 (전체 여행)');
  if(!expenses)text('경비 조회 불가');else if(!expenses.expenses.length)text('등록된 경비 없음');
- for(const x of expenses?.expenses||[])text(x.title+' · '+x.payer_label+' · '+x.amount+' '+x.currency);
- if(expenses){const result=window.travelSettlement(expenses.members||[],expenses.expenses||[]);for(const t of result.totals)text('총 '+t.total+' '+t.currency,30,true);heading('정산 내역');for(const m of result.moves)text(m.fromLabel+' → '+m.toLabel+' · '+m.amount+' '+m.currency);for(const w of result.warnings)text(w);text('입금 완료 상태는 정산 금액에 반영되지 않습니다.',24);}
+ for(const x of expenses?.expenses||[])text(x.title+' · '+x.payer_label+' · '+x.amount+' '+x.currency+(x.participants?.length?' · 부담 '+x.participants.map(id=>(expenses.members||[]).find(p=>p.id===id)?.label||'이전 참여자').join(', '):''));
+ if(expenses){const result=window.travelSettlement(expenses.members||[],expenses.expenses||[]);for(const t of result.totals){text('총 '+t.total+' '+t.currency,30,true);if(t.partial)text('1인 부담: '+t.shares.map(x=>x.label+' '+x.amount+' '+t.currency).join(', '));}heading('정산 내역');for(const m of result.moves)text(m.fromLabel+' → '+m.toLabel+' · '+m.amount+' '+m.currency);for(const w of result.warnings)text(w);text('입금 완료 상태는 정산 금액에 반영되지 않습니다.',24);}
  heading('여행 일기와 사진');
  for(let i=0;i<records.length;i++){const r=records[i];if(y+100>limit)page();text(r.day,33,true);for(const l of r.lines)text(l.name+' · '+l.line);
  if(chosen.has(i)&&r.photo){const im=new Image();im.src=r.photo;try{await im.decode();const k=Math.min((W-M*2)/im.width,650/im.height,1.5),w=im.width*k,h=im.height*k;if(y+h>limit)page();ctx.drawImage(im,M,y,w,h);y+=h+24;}catch{text('사진을 표시할 수 없습니다.',24);}}
