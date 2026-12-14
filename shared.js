@@ -582,6 +582,12 @@
       if (action === 'line' || action === 'line-trash' || action === 'photo') fields.day = day;
       if (['expense-trash','item-trash','claim-trash','line-trash'].includes(action) && !confirm('이 기록을 휴지통으로 이동할까요?')) return;
       if (action === 'expense-claim' && !confirm('이 회원에게 정산 내역을 청구할까요?')) return;
+      if (action === 'expense-save') {
+        // 부담자: 모두 선택하면 null(전원, 나중에 합류한 회원 포함), 일부면 그 회원 id 목록
+        const boxes = [...target.querySelectorAll('input[name="participants"]')], picked = boxes.filter(b => b.checked).map(b => b.value);
+        if (boxes.length && !picked.length) { say('함께 부담한 사람을 한 명 이상 선택해 주세요.'); return; }
+        fields.participants = boxes.length && picked.length < boxes.length ? picked : null;
+      }
       if (action === 'expense-claim' || (action === 'expense-save' && !fields.id)) {
         const key = JSON.stringify(fields);
         const old = action === 'expense-claim' ? claimAttempt : expenseAttempt;

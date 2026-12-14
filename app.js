@@ -271,7 +271,7 @@
     plane: '<path d="M2 16l20-8-8 14-2-6z"/><path d="M12 16l10-8"/>'
   };
   const svg = (k, s) => `<svg width="${s || 24}" height="${s || 24}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[k]}</svg>`;
-  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.85#${k}"></use></svg>`;
+  const art = (k,s=40) => `<svg class="journey-art" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><use href="journey-icons.svg?v=0.6.86#${k}"></use></svg>`;
   const menus = [['home', '홈'], ['trip', '내 여행'], ['kit', '생존 키트'], ['money', '경비'], ['diary', '세줄일기'], ['my', '마이']];
   function tabs(active) {
     return `<nav class="tabs" aria-label="메뉴">${menus.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}" ${k === active ? 'aria-current="page"' : ''}><span class="tab-art">${art(k,29)}</span><span class="tab-label">${l}</span></a>`).join('')}</nav>`;
@@ -340,7 +340,7 @@
   function mountCinematic(){for(const img of $app.querySelectorAll('.photo-media img')){img.addEventListener('error',()=>img.hidden=true,{once:true});if(img.complete&&!img.naturalWidth)img.hidden=true;}}
   function vWelcome() {
     return `<div class="welcome"><div class="photo-stage welcome-stage" data-cinematic>${cinematicLayer("welcome")}<div class="cinematic-shade"></div>
-      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.85" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}<p class="welcome-policy"><a href="terms.html">이용약관</a> · <a href="privacy.html"><b>개인정보 처리방침</b></a></p></div></section></div></div>`;
+      <section class="cinematic-welcome welcome-refined"><div class="cinematic-brand"><img class="welcome-brand-icon" src="welcome-brand.svg?v=0.6.86" alt="" width="112" height="112"><div class="welcome-copy"><h1 class="welcome-wordmark"><span>이청(以聽)</span> <em>Trip</em></h1><span class="cinematic-kicker">JOURNEY &amp; MEMORIES</span><p>함께 떠나고,<br>오래 남기는 여행 기록.</p></div></div><div class="cinematic-actions"><a class="cinematic-primary" href="account.html?view=signup">무료로 시작하기 · 회원가입</a><a class="cinematic-secondary" href="account.html">로그인</a>${cinematicControls("welcome")}<p class="welcome-policy"><a href="terms.html">이용약관</a> · <a href="privacy.html"><b>개인정보 처리방침</b></a></p></div></section></div></div>`;
   }
 
   function stepHead(step, back) {
@@ -637,7 +637,7 @@
   // 이전에는 소수 계산 후 0.5 미만 차이를 버려 화면과 PDF 결과가 다를 수 있었다.
   function settle(t) {
     const r = window.travelSettlement(t.members.map((label, i) => ({ id: String(i), label })),
-      t.expenses.map((x) => ({ payer: String(x.payer), amount: x.amount, currency: x.cur })));
+      t.expenses.map((x) => ({ payer: String(x.payer), amount: x.amount, currency: x.cur, participants: x.share?.map(String) })));
     return { moves: r.moves.map((m) => ({ from: m.fromLabel, to: m.toLabel, amt: m.amount, cur: m.currency })), totals: r.totals, warnings: r.warnings };
   }
   const cash = (n, cur) => Number(n).toLocaleString('ko-KR', { maximumFractionDigits: (window.travelCurrencyScale?.(cur) ?? 1) === 1 ? 0 : 2 });
@@ -652,11 +652,11 @@
       </div>
       <section class="bluecard">
         <span style="font-size:12px;opacity:.85">총 지출 · 1인당</span>
-        ${result.totals.length ? result.totals.map((x) => `<div class="between"><span class="big accent">${curSym(x.currency)}${cash(x.total, x.currency)}</span><b>${curSym(x.currency)}${cash(x.minimum, x.currency)}${x.minimum !== x.maximum ? ' ~ ' + cash(x.maximum, x.currency) : ''}</b></div>`).join('') : '<span class="big accent">0</span>'}
+        ${result.totals.length ? result.totals.map((x) => `<div class="between"><span class="big accent">${curSym(x.currency)}${cash(x.total, x.currency)}</span><b>${x.partial ? '' : curSym(x.currency) + cash(x.minimum, x.currency) + (x.minimum !== x.maximum ? ' ~ ' + cash(x.maximum, x.currency) : '')}</b></div>${x.partial ? `<span style="font-size:12px">${x.shares.map((p) => esc(p.label) + ' ' + curSym(x.currency) + cash(p.amount, x.currency)).join(' · ')}</span>` : ''}`).join('') : '<span class="big accent">0</span>'}
       </section>
       <section class="col"><h2>지출 내역</h2>
         ${t.expenses.length ? `<div class="list">${t.expenses.slice().reverse().map((e) => `<div class="item">
-          <span class="grow"><span class="title">${esc(e.title)}</span><span class="sub" style="font-size:12px">${esc(t.members[e.payer] || '')} 결제</span></span>
+          <span class="grow"><span class="title">${esc(e.title)}</span><span class="sub" style="font-size:12px">${esc(t.members[e.payer] || '')} 결제${e.share?.length ? ' · 부담 ' + esc(e.share.map((i) => t.members[i] || '').join(', ')) : ''}</span></span>
           <b>${curSym(e.cur)}${cash(e.amount, e.cur)}</b><button class="link" data-act="editExp" data-v="${esc(e.id)}" aria-label="${esc(e.title)} 지출 수정">수정</button></div>`).join('')}</div>`
           : '<div class="card empty">쓴 돈을 적으면 누가 얼마 보낼지 계산해 드려요</div>'}
       </section>
@@ -760,7 +760,7 @@
           <a class="item" href="terms.html"><span class="grow"><span class="title">이용약관</span></span></a>
           <a class="item" href="privacy.html"><span class="grow"><span class="title">개인정보 처리방침</span><span class="sub" style="font-size:12px">수집 항목 · 보관 기간 · 서버 백업과 기기 저장</span></span></a>
         </div>
-        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.85 · <span data-sync-footer>${esc(syncFooter())}</span></p>
+        <p class="small muted" style="text-align:center">${esc(D.appName)} · 버전 0.6.86 · <span data-sync-footer>${esc(syncFooter())}</span></p>
       </section>
     </div>${tabs('my')}`;
   }
@@ -1098,7 +1098,7 @@
       const date=(d)=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
       const items=Object.entries(t.plan||{}).flatMap(([offset,plans])=>{const d=parseDate(t.start);if(d)d.setDate(d.getDate()+Number(offset));return plans.map(p=>({kind:'plan',day:d?date(d):'',at_time:p.time,name:[p.place,p.memo].filter(Boolean).join(' · ')}));});
       const members=t.members.map((label,i)=>({id:String(i),label}));
-      const expenses={members,expenses:t.expenses.map(x=>({payer:String(x.payer),payer_label:t.members[x.payer],title:x.title,amount:x.amount,currency:x.cur}))};
+      const expenses={members,expenses:t.expenses.map(x=>({payer:String(x.payer),payer_label:t.members[x.payer],title:x.title,amount:x.amount,currency:x.cur,participants:x.share?.map(String)}))};
       const rpc=async(action,{day})=>{const entry=await diary.readReportEntry(day);return {lines:(entry?.lines||[]).map(line=>({name:entry.place||'개인 일기',line})),photo:entry?.photo?await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(entry.photo);}):''};};
       window.travelReport({rpc,view:{title:t.dest,items,start:t.start,end:t.end},day:t.start||date(today()),expenses,say:toast,personal:true});
     },
@@ -1215,7 +1215,7 @@
         const candidate = { start, end };
         const hiddenPlan = Object.entries(t.plan).some(([day, entries]) => Number(day) >= dayCount(candidate) && entries.length);
         if (hiddenPlan) { toast('기간 밖 일정이 있어요. 먼저 일정을 다른 날로 옮겨 주세요'); return false; }
-        if (t.expenses.some((entry) => entry.payer >= people)) { toast('줄이려는 일행의 지출이 있어요. 먼저 결제자를 바꿔 주세요'); return false; }
+        if (t.expenses.some((entry) => entry.payer >= people || entry.share?.some((i) => i >= people))) { toast('줄이려는 일행의 지출이나 부담 내역이 있어요. 먼저 결제자·부담자를 바꿔 주세요'); return false; }
         const members = Array.from({ length: people }, (_, index) => t.members[index] || `일행${index}`);
         Object.assign(t, { dest, start, end, people, members, manualReopen:false });
         save(); render();
@@ -1357,10 +1357,14 @@
         <div class="grid2"><label class="field">금액<input class="input" name="amount" inputmode="decimal" value="${esc(entry.amount)}" required></label>
         <label class="field">통화<select class="input" name="cur">${curs.map((cur) => `<option>${esc(cur)}</option>`).join('')}</select></label></div>
         <label class="field">누가 냈나요<select class="input" name="payer">${t.members.map((member, i) => `<option value="${i}" ${i === entry.payer ? 'selected' : ''}>${esc(member)}</option>`).join('')}</select></label>
+        ${t.members.length > 1 ? `<fieldset class="field"><legend>함께 부담한 사람 (모두 선택하면 전원 균등)</legend>${t.members.map((member, i) => `<label><input type="checkbox" name="share" value="${i}" ${!entry.share?.length || entry.share.includes(i) ? 'checked' : ''}> ${esc(member)}</label>`).join(' ')}</fieldset>` : ''}
         ${old ? `<button class="btn danger" type="button" data-act="delExp" data-v="${esc(old.id)}">지출 삭제</button>` : ''}`, (f) => {
         const amount = Number(f.get('amount').replace(/[, ]/g, '')), title = f.get('title').trim();
         if (!title || !Number.isFinite(amount) || amount <= 0) { toast('지출 이름과 금액을 확인해 주세요'); return false; }
+        const share = f.getAll('share').map(Number);
+        if (t.members.length > 1 && !share.length) { toast('함께 부담한 사람을 한 명 이상 선택해 주세요'); return false; }
         const updated = { id: old?.id || uid(), title, amount, cur: f.get('cur'), payer: Number(f.get('payer')) };
+        if (share.length && share.length < t.members.length) updated.share = share;
         t.expenses = old ? t.expenses.map((item) => item.id === old.id ? updated : item) : [...t.expenses, updated];
         save(); render();
       });
