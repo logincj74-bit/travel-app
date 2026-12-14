@@ -15,6 +15,7 @@ jobs:
         with:
           node-version: '22'
       - run: node tests/release-0.6.13.mjs
+      - run: node tests/settlement.test.mjs
       - run: node tests/password-edge.test.mjs
       - run: node tests/photo-migration-edge.test.mjs
       - run: node tests/central-admin-edge.test.mjs
