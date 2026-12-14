@@ -633,39 +633,18 @@
   }
 
   // ---------- 경비 ----------
+  // v0.6.85 개인 여행 정산: PDF·공동 여행과 같은 계산(통화 최소 단위 정수, 나머지 1단위씩 배분)을 쓴다.
+  // 이전에는 소수 계산 후 0.5 미만 차이를 버려 화면과 PDF 결과가 다를 수 있었다.
   function settle(t) {
-    // 통화별로 나눠서 계산해요
-    const members = t.members;
-    const byCur = {};
-    t.expenses.forEach((e) => { (byCur[e.cur] = byCur[e.cur] || []).push(e); });
-    const out = [];
-    Object.keys(byCur).forEach((cur) => {
-      const list = byCur[cur];
-      const total = list.reduce((s, e) => s + e.amount, 0);
-      const share = total / members.length;
-      const bal = members.map((m, i) => ({ i, v: list.filter((e) => e.payer === i).reduce((s, e) => s + e.amount, 0) - share }));
-      const cred = bal.filter((b) => b.v > 0.5).sort((a, b) => b.v - a.v);
-      const debt = bal.filter((b) => b.v < -0.5).sort((a, b) => a.v - b.v);
-      let ci = 0;
-      debt.forEach((d) => {
-        let owe = -d.v;
-        while (owe > 0.5 && ci < cred.length) {
-          const pay = Math.min(owe, cred[ci].v);
-          out.push({ from: members[d.i], to: members[cred[ci].i], amt: pay, cur });
-          owe -= pay; cred[ci].v -= pay;
-          if (cred[ci].v <= 0.5) ci++;
-        }
-      });
-    });
-    return out;
+    const r = window.travelSettlement(t.members.map((label, i) => ({ id: String(i), label })),
+      t.expenses.map((x) => ({ payer: String(x.payer), amount: x.amount, currency: x.cur })));
+    return { moves: r.moves.map((m) => ({ from: m.fromLabel, to: m.toLabel, amt: m.amount, cur: m.currency })), totals: r.totals, warnings: r.warnings };
   }
+  const cash = (n, cur) => Number(n).toLocaleString('ko-KR', { maximumFractionDigits: (window.travelCurrencyScale?.(cur) ?? 1) === 1 ? 0 : 2 });
   const curSym = (cur) => ({ KRW: '₩', JPY: '¥', USD: '$', EUR: '€', VND: '₫', THB: '฿', TWD: 'NT$', CNY: 'CN¥', HKD: 'HK$', SGD: 'S$', PHP: '₱', IDR: 'Rp ', GBP: '£', AUD: 'A$' }[cur] || cur + ' ');
   function vMoney() {
     const t = trip(); if (!t) return vNoTrip('money');
-    const totals = {};
-    t.expenses.forEach((e) => { totals[e.cur] = (totals[e.cur] || 0) + e.amount; });
-    const curs = Object.keys(totals);
-    const moves = settle(t);
+    const result = settle(t), moves = result.moves;
     return `<div class="screen feature-screen feature-money">
       <div class="between feature-heading active-heading" style="align-items:center">${art("money",44)}
         <div class="col" style="gap:4px"><h1>경비</h1><p class="sub">${esc(t.dest)} · ${t.members.length}명</p></div>
@@ -673,16 +652,16 @@
       </div>
       <section class="bluecard">
         <span style="font-size:12px;opacity:.85">총 지출 · 1인당</span>
-        ${curs.length ? curs.map((c) => `<div class="between"><span class="big accent">${curSym(c)}${num(totals[c])}</span><b>${curSym(c)}${num(totals[c] / t.members.length)}</b></div>`).join('') : '<span class="big accent">0</span>'}
+        ${result.totals.length ? result.totals.map((x) => `<div class="between"><span class="big accent">${curSym(x.currency)}${cash(x.total, x.currency)}</span><b>${curSym(x.currency)}${cash(x.minimum, x.currency)}${x.minimum !== x.maximum ? ' ~ ' + cash(x.maximum, x.currency) : ''}</b></div>`).join('') : '<span class="big accent">0</span>'}
       </section>
       <section class="col"><h2>지출 내역</h2>
         ${t.expenses.length ? `<div class="list">${t.expenses.slice().reverse().map((e) => `<div class="item">
           <span class="grow"><span class="title">${esc(e.title)}</span><span class="sub" style="font-size:12px">${esc(t.members[e.payer] || '')} 결제</span></span>
-          <b>${curSym(e.cur)}${num(e.amount)}</b><button class="link" data-act="editExp" data-v="${esc(e.id)}" aria-label="${esc(e.title)} 지출 수정">수정</button></div>`).join('')}</div>`
+          <b>${curSym(e.cur)}${cash(e.amount, e.cur)}</b><button class="link" data-act="editExp" data-v="${esc(e.id)}" aria-label="${esc(e.title)} 지출 수정">수정</button></div>`).join('')}</div>`
           : '<div class="card empty">쓴 돈을 적으면 누가 얼마 보낼지 계산해 드려요</div>'}
       </section>
       <a class="btn line claim-banner" href="shared.html?view=claims">${art("group",32)}<span>공동 여행 비용 청구 · 입금</span><span aria-hidden="true">›</span></a><button class="btn line" data-act="localReport">개인 여행 PDF 저장 · 공유</button>${!viewingArchive&&archivedTrips().length?pastLink('mine','지난 여행 경비 · 정산','완료한 여행 '+archivedTrips().length+'개 · 지난 여행에서 열기'):''}<section class="col"><div class="between"><h2>정산하기</h2><button class="link" data-act="names">이름 바꾸기</button></div>
-        ${moves.length ? moves.map((m) => `<div class="card between" style="padding:12px 14px"><span><b>${esc(m.from)}</b> → <b>${esc(m.to)}</b></span><b style="color:var(--accent)">${curSym(m.cur)}${num(m.amt)}</b></div>`).join('')
+        ${moves.length ? moves.map((m) => `<div class="card between" style="padding:12px 14px"><span><b>${esc(m.from)}</b> → <b>${esc(m.to)}</b></span><b style="color:var(--accent)">${curSym(m.cur)}${cash(m.amt, m.cur)}</b></div>`).join('')
           : `<div class="card empty">${t.expenses.length ? '모두 똑같이 냈어요. 보낼 돈이 없어요' : '아직 정산할 지출이 없어요'}</div>`}
       </section>
     </div>${tabs('money')}`;

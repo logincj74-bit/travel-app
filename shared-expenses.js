@@ -20,6 +20,7 @@ function settlement(members,expenses){
  return {moves,totals,warnings};
 }
 window.travelSettlement=settlement;
+window.travelCurrencyScale=scale;
 window.travelExpenseMarkup=(data,me,owner=false)=>{
  const members=data.members||[],expenses=data.expenses||[],claims=data.claims||[],result=settlement(members,expenses);
  const hidden=(n,v)=>'<input type="hidden" name="'+n+'" value="'+e(v)+'">';
