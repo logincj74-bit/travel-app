@@ -191,6 +191,19 @@
     return matchCountry(t.dest) || 'other';
   }
   function kitOf(t) { return D.kits[countryKey(t)]; }
+
+  // Only allowlisted country codes and generic topics leave Trip. Never share trip IDs, dates, or addresses.
+  function talkLink(t, stage) {
+    if (t.kind === 'home') return '';
+    const codes = {japan:'JP', china:'CN', taiwan:'TW', usa:'US', uk:'GB', australia:'AU', singapore:'SG'};
+    const code = codes[countryKey(t)];
+    const url = new URL('https://icheong-japanese.logincj.chatgpt.site/');
+    if (code) {
+      url.searchParams.set('country', code);
+      url.searchParams.set('topic', stage === 'prep' || stage === 'depart' ? 'airport' : 'transit');
+    }
+    return externalLink(url.href, '🗣 여행 회화 연습 · 이청 Talk', 'btn line');
+  }
   const mobileMaps = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
     || (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   function naverAppURL(query = '') {
@@ -433,6 +446,7 @@
       </section>
       <div class="premium-home-actions"><a class="btn primary" href="#/trip">여행 일정 보기 ${svg("forward",18)}</a><button class="btn line" data-act="finishTrip">여행 마무리</button></div></div>
       ${sharedNowSlot}
+      ${talkLink(t, st)}
       <a class="btn line archive-banner" href="#/past">${art("archive")}<span>지난 여행 · 나의 여행 ${archivedTrips().length}개<small>나의 여행 · 함께 여행 · 길동무 기록과 사진</small></span><span aria-hidden="true">›</span></a>
       <section class="col dashboard-next">
         <div class="between"><h2>다음 일정</h2><button class="link" data-act="openPlan" data-v="${nextDay ?? Math.min(focusDay, dayCount(t) - 1)}">일정표 보기</button></div>
