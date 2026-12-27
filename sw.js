@@ -1,6 +1,6 @@
 // 오프라인에서도 열리도록 앱 파일을 저장해 둬요.
 // 앱 파일을 고쳐서 다시 올릴 때는 VERSION 숫자를 하나 올리세요.
-const VERSION = 'v0.6.86-nav1';
+const VERSION = 'v0.6.86-talk1';
 const CACHE = 'travel-' + VERSION;
 const FILES = [
   'menu-swipe.js?v=0.6.86', 'travel-history.js?v=0.6.86', 'account-swipe.js?v=0.6.86', 'past-trips.js?v=0.6.86', 'personal-sync.js?v=0.6.86', 'menu-guide.js?v=0.6.86', 'domain-move.js?v=0.6.86',
