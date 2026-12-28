@@ -1,6 +1,6 @@
 // 오프라인에서도 열리도록 앱 파일을 저장해 둬요.
 // 앱 파일을 고쳐서 다시 올릴 때는 VERSION 숫자를 하나 올리세요.
-const VERSION = 'v0.6.86-logo1';
+const VERSION = 'v0.6.86-logo2';
 const CACHE = 'travel-' + VERSION;
 const FILES = [
   'menu-swipe.js?v=0.6.86', 'travel-history.js?v=0.6.86', 'account-swipe.js?v=0.6.86', 'past-trips.js?v=0.6.86', 'personal-sync.js?v=0.6.86', 'menu-guide.js?v=0.6.86', 'domain-move.js?v=0.6.86',
@@ -9,11 +9,11 @@ const FILES = [
   'journey-icons.svg?v=0.6.86', 'journey-scene.svg',
   'welcome-brand.svg?v=0.6.86',
   'welcome-photos.js?v=0.6.86', 'welcome-manager.js?v=0.6.86', 'welcome-settings.json', 'premium.css?v=0.6.86', 'premium-landscape.svg',
-  './', 'index.html', 'app.css?v=0.4.1', 'app.css?v=0.6.1', 'data.js?v=0.6.86', 'diary.js?v=0.6.86', 'app.js?v=0.6.86', 'manifest.webmanifest?v=openc',
+  './', 'index.html', 'app.css?v=0.4.1', 'app.css?v=0.6.1', 'data.js?v=0.6.86', 'diary.js?v=0.6.86', 'app.js?v=0.6.86', 'manifest.webmanifest?v=person',
   'account.html', 'privacy.html', 'terms.html', 'account.css?v=0.6.86', 'account-native.js?v=0.6.86', 'auth-client.js?v=0.5.1', 'auth-client.js?v=0.6.7', 'operator.html', 'device-check.html', 'device-check.js?v=0.6.86', 'photo-store.js?v=0.6.86', 'password-admin.js?v=0.6.86', 'recovery-inbox.js?v=0.6.86', 'operator.js?v=0.6.86', 'page-nav.js?v=0.6.86', 'trip-subnav.js?v=0.6.86', 'page-theme.js?v=0.6.86', 'settlement-sms.js?v=0.6.86', 'shared.html', 'shared.css?v=0.6.86', 'shared.js?v=0.6.86-line1', 'shared-expenses.js?v=0.6.86', 'shared-report.js?v=0.6.86', 'travel-pdf.js?v=0.6.86', 'place-links.js?v=0.6.9', 'supabase-2.120.0.js',
   'groups.html', 'groups.css?v=0.6.86', 'groups.js?v=0.6.86', 'group-notifications.js?v=0.6.86',
   'collection-manager.js?v=0.6.2', 'collection-manager.css?v=0.6.2',
-  'icon-192.png?v=openc', 'icon-512.png?v=openc', 'icon-maskable-512.png?v=openc', 'apple-touch-icon.png?v=openc'
+  'icon-192.png?v=person', 'icon-512.png?v=person', 'icon-maskable-512.png?v=person', 'apple-touch-icon.png?v=person'
 ];
 
 self.addEventListener('install', (e) => {
