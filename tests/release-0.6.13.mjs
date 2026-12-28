@@ -26,7 +26,7 @@ assert.ok(latin.startsWith('%PDF-1.4'));assert.ok(latin.includes('/Count 2'));
 const offset=Number(latin.match(/startxref\n(\d+)/)[1]);assert.equal(latin.slice(offset,offset+4),'xref');
 const refs=latin.slice(offset).split('\n');for(let i=1;i<=8;i++){const off=Number(refs[i+2].slice(0,10));assert.ok(latin.startsWith(i+' 0 obj',off));}
 const shared=read('shared.html'),sw=read('sw.js');for(const name of ['shared-expenses.js','travel-pdf.js','shared-report.js','shared.js']){assert.ok(shared.includes(name+'?v=0.6.86'));assert.ok(sw.includes(name+'?v=0.6.86'));}
-assert.ok(read('groups.html').includes('groups.js?v=0.6.86'));assert.ok(sw.includes("const VERSION = 'v0.6.86-logo2'"));
+assert.ok(read('groups.html').includes('groups.js?v=0.6.86'));assert.ok(sw.includes("const VERSION = 'v0.6.86-logo3'"));
 console.log('PASS: syntax, 1000 settlement cases, currency rounding, markup escaping, PDF xref structure, cache wiring. Browser, JPEG rendering and live RPC are not tested.');
 
 const app=read('app.js'),sharedJs=read('shared.js'),groups=read('groups.js');
@@ -156,13 +156,13 @@ for(const date of ['2027-04-15','2027-07-15','2027-10-15','2027-01-15']){for(con
  else assert.ok(![...seen].some(id=>id.startsWith('photos/all-')),'home keeps seasonal photos only '+date);}}
 console.log('PASS: eight new login photos are registered, metadata-free, rotate on the login screen in every season and stay off the home screen');}
 
-// 2026-12-27: 이청 앱 아이콘 (2026-12-28 글자 속의 사람)
+// 2026-12-27: 이청 앱 아이콘 (2026-12-28 C와 i)
 {const fs=await import('node:fs');const png=f=>{const b=fs.readFileSync(new URL('../'+f,import.meta.url));assert.equal(b.toString('latin1',1,4),'PNG',f+' is PNG');return {w:b.readUInt32BE(16),h:b.readUInt32BE(20),type:b[25],size:b.length,b}};
  for(const [f,s] of [['apple-touch-icon.png',180],['icon-192.png',192],['icon-512.png',512],['icon-1024.png',1024],['icon-maskable-512.png',512]]){const p=png(f);assert.equal(p.w,s,f);assert.equal(p.h,s,f);assert.equal(p.type,2,f+' is opaque RGB (iOS shows transparency as black)');assert.ok(p.size<200*1024,f+' stays small');}
- const man=JSON.parse(read('manifest.webmanifest'));for(const i of man.icons)assert.ok(i.src.endsWith('?v=person'),'manifest icon cache-busted '+i.src);assert.ok(man.icons.some(i=>i.purpose==='maskable'));
- const idx=read('index.html');assert.ok(idx.includes('href="icon-192.png?v=person"'));assert.ok(idx.includes('href="apple-touch-icon.png?v=person"'));
- for(const f of ['account.html','device-check.html','groups.html','operator.html','privacy.html','shared.html','terms.html'])assert.ok(read(f).includes('rel="apple-touch-icon" href="apple-touch-icon.png?v=person"'),f+' uses the current touch icon');
- for(const f of ['icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'])assert.ok(sw.includes(`'${f}?v=person'`),'sw precaches new '+f);
+ const man=JSON.parse(read('manifest.webmanifest'));for(const i of man.icons)assert.ok(i.src.endsWith('?v=ci'),'manifest icon cache-busted '+i.src);assert.ok(man.icons.some(i=>i.purpose==='maskable'));
+ const idx=read('index.html');assert.ok(idx.includes('href="icon-192.png?v=ci"'));assert.ok(idx.includes('href="apple-touch-icon.png?v=ci"'));
+ for(const f of ['account.html','device-check.html','groups.html','operator.html','privacy.html','shared.html','terms.html'])assert.ok(read(f).includes('rel="apple-touch-icon" href="apple-touch-icon.png?v=ci"'),f+' uses the current touch icon');
+ for(const f of ['icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'])assert.ok(sw.includes(`'${f}?v=ci'`),'sw precaches new '+f);
  for(const f of ['index.html','manifest.webmanifest','sw.js'])assert.ok(!read(f).includes('?v=0.4.0'),f+' has no stale icon version');
  console.log('PASS: app icon at all five sizes, opaque, and cache-busted in html, manifest and service worker');}
 // v0.6.54: 함께 여행 · 길동무를 '내 여행' 하위 메뉴로 정리 (서버 변경 없음)
@@ -397,7 +397,7 @@ console.log('PASS: eight new login photos are registered, metadata-free, rotate 
  assert.ok(a.includes("    viewingArchive=['/trip','/money'].includes(route)&&archivedTrips().some(t=>t.id===archiveId)?archiveId:null;"),'leaving an archived detail for the kit drops the archived trip');
  // 길동무 / 함께 여행: current only, past via 지난 여행
  assert.ok(!g.includes('기존 친구여행 보기')&&!g.includes('id="group-archive"'));assert.ok(s.includes("const pastLink=document.querySelector('#shared-past-link [data-past-count]');"));
- assert.ok(read('index.html').indexOf('past-trips.js?v=0.6.86')>0&&read('index.html').indexOf('past-trips.js?v=0.6.86')<read('index.html').indexOf('app.js?v=0.6.86'));assert.ok(sw.includes("'past-trips.js?v=0.6.86'")&&sw.includes("const VERSION = 'v0.6.86-logo2'"));
+ assert.ok(read('index.html').indexOf('past-trips.js?v=0.6.86')>0&&read('index.html').indexOf('past-trips.js?v=0.6.86')<read('index.html').indexOf('app.js?v=0.6.86'));assert.ok(sw.includes("'past-trips.js?v=0.6.86'")&&sw.includes("const VERSION = 'v0.6.86-logo3'"));
  console.log('PASS: v0.6.70 4-item sub menu, 지난 여행 route/history/swipe, account isolation, kit without completed trips, current-only lists');}
 {// 지난 여행 screen actually rendered from app.js source with real past-trips.js
  const a=read('app.js');const w={};vm.runInNewContext(read('past-trips.js'),{window:w,Intl,Date,Promise});
